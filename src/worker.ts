@@ -21,6 +21,14 @@ const VERSION = '1.0';
 const json = (b: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 const cookie = (req: Request, k: string) => (req.headers.get('cookie') || '').split(/;\s*/).find((c) => c.startsWith(`${k}=`))?.slice(k.length + 1) || null;
 const setCookie = (k: string, v: string) => `${k}=${v}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=172800`;
+// Security headers on every response. The page loads fonts from Google Fonts only; no inline scripts.
+function secure(r: Response) {
+  const h = new Headers(r.headers);
+  h.set('x-content-type-options', 'nosniff'); h.set('referrer-policy', 'strict-origin-when-cross-origin'); h.set('x-frame-options', 'DENY');
+  h.set('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+  if (!h.has('content-security-policy')) h.set('content-security-policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+}
 const withCookies = (r: Response, cookies: string[]) => { for (const c of cookies) r.headers.append('set-cookie', c); return r; };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const todayKsa = (env: Env) => env.TODAY || new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);
@@ -31,8 +39,8 @@ async function body(req: Request) { try { return (await req.json()) as any; } ca
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
-    try { return await api(req, env, url); }
+    if (!url.pathname.startsWith('/api/')) return secure(await env.ASSETS.fetch(req));
+    try { return secure(await api(req, env, url)); }
     catch (e: any) {
       if (e instanceof Denied) return json({ error: e.message }, 403);
       console.error(e); return json({ error: 'Something went wrong. Nothing was changed.' }, 500);
@@ -45,6 +53,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const p = url.pathname, M = req.method;
   if (p === '/api/health') return json({ ok: true, version: VERSION, engine: ENGINE_VERSION });
   if (p === '/api/sandbox/new' && M === 'POST') {
+    // Free-tier protection: at most 60 new sandboxes a minute across all visitors.
+    const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM sandboxes WHERE created_utc > ?').bind(new Date(Date.now() - 60_000).toISOString()).first<{ n: number }>();
+    if ((recent?.n ?? 0) > 60) return json({ error: 'Too many new demo copies right now. Try again in a minute.' }, 429);
     const sb = await newSandbox(env.DB, todayKsa(env));
     const who = (await body(req)).user || 'U-CC';
     return withCookies(json({ ok: true, sandbox: sb.id }), [setCookie('kulfa_sb', sb.id), setCookie('kulfa_user', d0(who))]);
@@ -364,6 +375,47 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const m: Movement = { id: uid('MV'), type: 'reversal', item_id: rv.m.item_id, qty_base: rv.m.qty_base, from_loc: rv.m.from_loc, to_loc: rv.m.to_loc, event_at: at, recorded_at: at, ref_type: 'reversal', ref_id: rv.m.id, actor: user.id, approved_by: user.id, idem_key: `reversal:${rv.m.id}`, reverses: rv.m.id };
     await db.batch([putMovement(db, S, m), audit(db, S, user, 'movement_reversed', 'movement', rv.m.id, { reversal: m.id, reason })]);
     return ok({ reversal: m });
+  }
+
+  // --- Spot counts: counted on the phone, approved by someone else, then posted as adjustments --------------------------
+  if (p === '/api/counts' && M === 'GET') {
+    const rows = (await db.prepare("SELECT * FROM stock_counts WHERE sb = ? AND kind = 'spot' ORDER BY count_date DESC LIMIT 50").bind(S).all<any>()).results.filter((c) => sees(user, c.location_id));
+    const lines = rows.length ? (await db.prepare('SELECT * FROM stock_count_lines WHERE sb = ?').bind(S).all<any>()).results : [];
+    return ok({ counts: rows.map((c) => ({ ...c, lines: lines.filter((l) => l.count_id === c.id) })), can_approve: can(user, 'movement_reverse') });
+  }
+  if (p === '/api/counts' && M === 'POST') {
+    const b = await body(req);
+    if (!loc(b.location) || !sees(user, b.location) || !(can(user, 'waste_log') || can(user, 'transfer_receive'))) return bad('You can count only at your own locations.', 403);
+    const lines = (Array.isArray(b.lines) ? b.lines : []).filter((l: any) => d.items.some((i) => i.id === l.item_id) && Number(l.qty) >= 0 && l.qty !== '' && l.qty != null).slice(0, 60);
+    if (!lines.length) return bad('Count at least one item');
+    const pos = positions(d), id = uid('CNT');
+    const detail = lines.map((l: any) => ({ item_id: l.item_id, counted: r2(Number(l.qty)), book: pos.find((x) => x.location === b.location && x.item_id === l.item_id)?.on_hand ?? 0 }));
+    await db.batch([db.prepare('INSERT INTO stock_counts (sb, id, location_id, count_date, kind, status, counted_by, approved_by) VALUES (?,?,?,?,?,?,?,?)').bind(S, id, b.location, at, 'spot', 'submitted', user.id, null),
+      ...detail.map((x: any) => db.prepare('INSERT INTO stock_count_lines (sb, count_id, item_id, qty_base) VALUES (?,?,?,?)').bind(S, id, x.item_id, x.counted)),
+      audit(db, S, user, 'count_submitted', 'count', id, { location: b.location, lines: detail })]);
+    return ok({ id, lines: detail.map((x: any) => ({ ...x, difference: r2(x.counted - x.book) })) });
+  }
+  const cntM = p.match(/^\/api\/counts\/(CNT-[A-Z0-9]+)\/(approve|reject)$/);
+  if (cntM && M === 'POST') {
+    require(user, 'movement_reverse');
+    const c = await db.prepare("SELECT * FROM stock_counts WHERE sb = ? AND id = ? AND kind = 'spot'").bind(S, cntM[1]).first<any>();
+    if (!c) return bad('No such count', 404);
+    if (c.status !== 'submitted') return bad(`This count is already ${c.status}.`, 409);
+    const sod = separate(user.id, c.counted_by); if (sod) return bad(sod, 403);
+    const stmts: D1PreparedStatement[] = [db.prepare('UPDATE stock_counts SET status = ?, approved_by = ? WHERE sb = ? AND id = ?').bind(cntM[2] === 'approve' ? 'approved' : 'rejected', user.id, S, c.id)];
+    let posted = 0;
+    if (cntM[2] === 'approve') {
+      const lines = (await db.prepare('SELECT * FROM stock_count_lines WHERE sb = ? AND count_id = ?').bind(S, c.id).all<any>()).results, pos = positions(d);
+      for (const l of lines) {
+        const diff = r2(l.qty_base - (pos.find((x) => x.location === c.location_id && x.item_id === l.item_id)?.on_hand ?? 0));
+        if (Math.abs(diff) < 0.001) continue;
+        posted++;
+        stmts.push(putMovement(db, S, { id: uid('MV'), type: 'count_adjustment', item_id: l.item_id, qty_base: diff, from_loc: c.location_id, event_at: c.count_date, recorded_at: at, ref_type: 'spot_count', ref_id: c.id, actor: c.counted_by, approved_by: user.id, idem_key: `count:${c.id}:${l.item_id}` }));
+      }
+    }
+    stmts.push(audit(db, S, user, `count_${cntM[2]}d`, 'count', c.id, { adjustments: posted }));
+    await db.batch(stmts);
+    return ok({ ok: true, adjustments: posted });
   }
 
   // --- Recipes -------------------------------------------------------------------------------------------------------

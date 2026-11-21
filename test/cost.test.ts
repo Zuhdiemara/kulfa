@@ -108,7 +108,7 @@ test('A duplicate item code splits usage until the merge; merging puts it back t
   d.merges = duplicateProposals(d);
   assert.ok(before.gaps.length >= 1);
   assert.ok(costRun(d, 'B2').gaps.some((g) => g.code === 'duplicate_codes'));
-  const it = d.items.find((i) => i.id === 'I-MOZ2')!; it.status = 'merged'; it.merged_into = 'I-MOZ';
+  d.items = d.items.map((i) => (i.id === 'I-MOZ2' ? { ...i, status: 'merged' as const, merged_into: 'I-MOZ' } : i)); // a merge replaces the record
   d.merges = d.merges.map((m) => (m.drop_id === 'I-MOZ2' ? { ...m, status: 'approved' } : m));
   const after = costRun(d, 'B2'), merged = after.lines.find((l) => l.item_id === 'I-MOZ')!;
   assert.ok(Math.abs(merged.variance_value) < 400, `merged variance ${merged.variance_value}`);
