@@ -18,7 +18,8 @@ The principle: **AI reads, matches, forecasts and drafts. Deterministic rules co
 | Branch dashboard: actual vs theoretical, traceable drivers | Morning brief, Cost variance (click any line for its source records) | e2e 9 |
 | Assistant explains a variance from engine outputs with references | Assistant | e2e 10 · `assistant.test.ts` |
 | Unauthorised users can't approve or post | Switch role in the header and try | e2e 2, 5, 7, 12, 13, 15, 17 · `auth.ts` |
-| Critical formulas and state transitions tested | — | 33 unit tests, 17 end-to-end steps |
+| Mobile spot counts, approved by someone else | Inventory → Count items here | e2e 16b |
+| Critical formulas and state transitions tested | — | 33 unit tests, 19 end-to-end steps |
 
 Planted in the fictional data for the demo to find: Branch A over-portions mozzarella and cooked chicken; Branch B's mozzarella sits under a duplicate item code (merge it and the "variance" disappears); the poultry supplier raised chicken 15%; two event platters have no recipe; one kitchen-to-branch transfer was only partly received; the kitchen uses more raw chicken than its recipe (yield).
 
@@ -51,7 +52,7 @@ npm run typecheck
 npm test               # 33 unit tests
 npx wrangler d1 migrations apply kulfa --local
 npx wrangler dev --port 8812 --var LLM_CHAIN:none --var VISION_CHAIN:none
-node eval/e2e.mjs http://127.0.0.1:8812   # 17 end-to-end acceptance steps
+node eval/e2e.mjs http://127.0.0.1:8812   # 19 end-to-end acceptance steps
 ```
 
 ## Deploy (Cloudflare free plan)
@@ -78,6 +79,8 @@ npx wrangler deploy
 - **Reading photos** uses free-tier general vision models whose accuracy on real Saudi supplier invoices has **not been measured**; the sample invoices use a pre-recorded extraction and say so. PDFs go to manual entry (a document-AI service is a paid component).
 - **Data residency**: D1 and the free AI tiers are not in-Kingdom. Acceptable for fictional data only.
 - **No malware scanning** (an integration point is marked in the upload route), no backups beyond the platform's, sandbox data deleted after 48 hours.
+- **Free-plan CPU**: a warm request uses up to ~8 ms of the 10 ms free-plan budget; the first request of the day in a new isolate also builds the fictional dataset (~12 ms) and may occasionally be cut off. A retry succeeds. (Workers Paid removes this; it was kept at $0 on purpose.)
+- Security headers (CSP, frame denial, nosniff) are set on pages and API; styles allow inline attributes, scripts do not.
 - **Forecasts** are transparent baselines (moving average, same-weekday) on 4 weeks of fictional data; advanced models are deliberately out of scope until history exists.
 - Engine explanations (facts, gaps) are in English; the interface is Arabic and English.
 

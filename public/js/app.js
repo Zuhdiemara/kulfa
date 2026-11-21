@@ -197,6 +197,24 @@ const VIEWS = {
       (j.note ? `<p class="note">${esc(j.note)}</p>` : '') + `<div class="card"><div class="scroll"><table><thead><tr><th>${t('item')}</th><th class="n">${t('on_hand')}</th><th class="n">${t('reserved')}</th><th class="n">${t('available')}</th><th class="n">${t('in_transit')}</th><th>${t('unit')}</th><th class="n">${t('value')}</th></tr></thead><tbody>
       ${j.rows.map((r) => `<tr><td>${esc(nm(r))} ${r.status !== 'active' ? pill(r.status, 'warn') : ''}</td><td class="n">${num(r.on_hand)}</td><td class="n">${num(r.reserved)}</td><td class="n">${num(r.available)}</td><td class="n">${num(r.in_transit)}</td><td>${esc(r.unit)}</td><td class="n">${money(r.value)}</td></tr>`).join('')}</tbody></table></div></div>`;
     $('#inloc').onchange = (e) => (location.hash = `inventory/${e.target.value}`);
+    // Spot counts: count on the phone; someone else approves; the difference posts as an adjustment.
+    const canCount = (can('waste_log') || can('transfer_receive')) && S.user.locations.some((x) => x === '*' || x === l);
+    const c = await api('/api/counts');
+    const box = document.createElement('div'); box.className = 'card'; box.style.marginTop = '14px';
+    box.innerHTML = `<div class="row" style="justify-content:space-between"><h2>${A('Spot counts', 'الجرد الجزئي')}</h2>${canCount ? `<button id="cstart">${A('Count items here', 'جرد أصناف هنا')}</button>` : ''}</div>
+      <p class="small muted">${A('Counting key items often is what makes a daily actual food cost possible. A count is approved by someone other than the counter before the difference is posted.', 'الجرد المتكرر للأصناف الرئيسية هو ما يجعل تكلفة الطعام الفعلية اليومية ممكنة. يعتمد الجرد شخص غير من جرد قبل ترحيل الفرق.')}</p>
+      ${c.counts.length ? `<ul class="list">${c.counts.map((k) => `<li><span class="ref">${esc(k.id)}</span> ${esc(locName(k.location_id))} · ${esc(k.count_date.replace('T', ' ').slice(0, 16))} · ${k.lines.length} ${A('items', 'أصناف')} · ${statusPill(k.status)} <span class="small muted">${A('by', 'بواسطة')} ${esc(k.counted_by)}</span>
+        ${k.status === 'submitted' && c.can_approve ? `<button class="small" data-capp="${k.id}">${t('approve')}</button> <button class="small ghost" data-crej="${k.id}">${t('reject')}</button>` : ''}</li>`).join('')}</ul>` : ''}`;
+    main.append(box);
+    box.querySelectorAll('[data-capp],[data-crej]').forEach((b) => b.onclick = async () => { try { const r = await api(`/api/counts/${b.dataset.capp || b.dataset.crej}/${b.dataset.capp ? 'approve' : 'reject'}`, { body: {} }); toast(`${t('done')}${r.adjustments != null ? ` · ${r.adjustments} ${A('adjustments', 'تسويات')}` : ''}`); route(); } catch (e) { toast(e.message); } });
+    if ($('#cstart')) $('#cstart').onclick = () => {
+      const rows = j.rows.filter((r) => r.on_hand > 0).slice(0, 25);
+      drawer(`<h2>${A('Spot count', 'جرد جزئي')} · ${esc(j.name)}</h2><p class="small muted">${A('Leave an item empty if you did not count it.', 'اترك الصنف فارغًا إن لم تجرده.')}</p><div class="mobile-card">${rows.map((r) => `<label class="row" style="justify-content:space-between;margin-bottom:6px"><span>${esc(nm(r))} <span class="muted small">(${esc(r.unit)})</span></span><input type="number" min="0" step="0.1" data-cnt="${r.item_id}"></label>`).join('')}<button id="csend">${t('submit')}</button></div>`);
+      $('#csend').onclick = async () => {
+        const lines = [...document.querySelectorAll('[data-cnt]')].filter((i) => i.value !== '').map((i) => ({ item_id: i.dataset.cnt, qty: Number(i.value) }));
+        try { const r = await api('/api/counts', { body: { location: l, lines } }); $('#drawer').hidden = true; toast(`${t('done')} · ${r.lines.filter((x) => Math.abs(x.difference) > 0.001).length} ${A('differences, waiting for approval', 'فروقات بانتظار الاعتماد')}`); route(); } catch (e) { toast(e.message); }
+      };
+    };
   },
 
   async transfers(main) {

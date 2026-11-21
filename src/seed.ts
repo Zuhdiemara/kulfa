@@ -400,5 +400,10 @@ const cache = new Map<string, Data>();
 /** The base dataset for a day, built once per isolate (it is pure, so every sandbox of that day shares it). */
 export function base(today: string): Data {
   if (!cache.has(today)) { if (cache.size > 3) cache.clear(); cache.set(today, seed(today)); }
-  return structuredClone(cache.get(today)!);
+  // A shallow copy: lists are new arrays (overlays push into them), shared records are never mutated by the engine.
+  // Only recipes (versions are appended) and the policy are copied deeply.
+  const b = cache.get(today)!;
+  return { ...b, items: [...b.items], supplierItems: [...b.supplierItems], merges: [], prices: [...b.prices], recipes: structuredClone(b.recipes),
+    movements: [...b.movements], transfers: [...b.transfers], sales: [...b.sales], counts: [...b.counts], waste: [...b.waste], batches: [...b.batches],
+    invoices: [...b.invoices], orders: [], policy: structuredClone(b.policy) };
 }

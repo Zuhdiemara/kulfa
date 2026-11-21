@@ -164,11 +164,27 @@ await step('16. CSV import of POS sales validates before saving', async () => {
   const good = await call('/api/import/pos', { csv: 'sale_date,location_id,menu_item_id,qty,gross,discount,vat,net,flag\n2099-01-01,B1,M-BURG,2,64,0,8.35,55.65,normal', commit: true });
   ok(good.committed && good.rows === 1, 'imported');
 });
+await step('16b. Spot count: a branch manager counts, the same person cannot approve, the cost controller approves and the difference posts', async () => {
+  await as('U-BM1');
+  const before = await pos('B1', 'I-FLOUR');
+  const r = await call('/api/counts', { location: 'B1', lines: [{ item_id: 'I-FLOUR', qty: Math.max(0, before.on_hand - 3) }] });
+  ok(Math.abs(r.lines[0].difference + Math.min(3, before.on_hand)) < 0.01, JSON.stringify(r.lines));
+  await call(`/api/counts/${r.id}/approve`, {}, 403);
+  await as('U-CC');
+  const a = await call(`/api/counts/${r.id}/approve`, {});
+  ok(a.adjustments === 1, 'one adjustment');
+  const after = await pos('B1', 'I-FLOUR'); ok(Math.abs(after.on_hand - Math.max(0, before.on_hand - 3)) < 0.01, 'book now equals the count');
+  await call(`/api/counts/${r.id}/approve`, {}, 409);
+});
+await step('16c. Security headers are sent on pages and API responses', async () => {
+  const res = await fetch(BASE + '/'); const api = await fetch(BASE + '/api/health');
+  for (const r of [res, api]) ok(r.headers.get('x-content-type-options') === 'nosniff' && /frame-ancestors 'none'/.test(r.headers.get('content-security-policy') || ''), 'headers');
+});
 await step('17. Everything above is in the audit log, with actors', async () => {
   await as('U-CC');
   const a = await call('/api/audit');
   const acts = new Set(a.events.map((e) => e.action));
-  for (const k of ['invoice_uploaded', 'invoice_approved', 'invoice_edited', 'transfer_receive', 'transfer_close', 'merge_approve', 'merge_reverse', 'recommendations_approved', 'policy_changed', 'recipe_version_added', 'batch_recorded', 'pos_imported']) ok(acts.has(k), `missing ${k}`);
+  for (const k of ['invoice_uploaded', 'invoice_approved', 'invoice_edited', 'transfer_receive', 'transfer_close', 'merge_approve', 'merge_reverse', 'recommendations_approved', 'policy_changed', 'recipe_version_added', 'batch_recorded', 'pos_imported', 'count_submitted', 'count_approved']) ok(acts.has(k), `missing ${k}`);
   ok(a.agent_runs.length >= 2, 'assistant runs logged');
   await as('U-BM1'); await call('/api/audit', null, 403);
 });

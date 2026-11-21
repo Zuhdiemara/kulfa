@@ -12,10 +12,16 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000;
 const START = (d: string) => `${d}T00:00:00`, END = (d: string) => `${d}T23:59:59`;
 
 /** Follow merges to the canonical item (a merged code reports under the item it was merged into). */
+const canonCache = new WeakMap<object, Map<string, string>>();
 export function canonical(d: Pick<Data, 'items'>, id: string): string {
-  let cur = id;
-  for (let i = 0; i < 5; i++) { const it = d.items.find((x) => x.id === cur); if (!it?.merged_into || it.status !== 'merged') break; cur = it.merged_into; }
-  return cur;
+  // Memoised per items list (a merge replaces the item, so the list identity or content changes with it).
+  let m = canonCache.get(d.items);
+  if (!m || m.size === 0 && d.items.length) {
+    m = new Map(); const byId = new Map(d.items.map((x) => [x.id, x]));
+    for (const it of d.items) { let cur = it.id; for (let i = 0; i < 5; i++) { const x = byId.get(cur); if (!x?.merged_into || x.status !== 'merged') break; cur = x.merged_into; } m.set(it.id, cur); }
+    canonCache.set(d.items, m);
+  }
+  return m.get(id) ?? id;
 }
 export const versionOn = (r: Recipe, day: string): RecipeVersion | null =>
   r.versions.filter((v) => v.effective_from <= day && (!v.effective_to || v.effective_to >= day)).sort((a, b) => b.version - a.version)[0] || null;
