@@ -1,0 +1,113 @@
+// D1 storage. The fictional base dataset is generated in code (seed.ts); D1 holds only what each sandbox changes
+// or adds, as an overlay. Append-only records (movements, prices, documents, audit) are only ever inserted.
+import { base, DEFAULT_POLICY } from './seed.ts';
+import type { Batch, Data, Invoice, Item, MergeProposal, Movement, PricePoint, PurchaseOrder, Recipe, Sale, SupplierItem, Transfer, Waste } from './types.ts';
+
+export const now = () => new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 19); // KSA local time
+export const uid = (p: string) => `${p}-${crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase()}`;
+const J = (s: string | null | undefined, d: any) => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
+
+export interface Sandbox { id: string; today: string }
+export async function sandbox(db: D1Database, id: string | null): Promise<Sandbox | null> {
+  if (!id || !/^SB-[A-F0-9]{10}$/.test(id)) return null;
+  return db.prepare('SELECT id, today FROM sandboxes WHERE id = ?').bind(id).first<Sandbox>();
+}
+export async function newSandbox(db: D1Database, today: string): Promise<Sandbox> {
+  const sb = { id: uid('SB'), today };
+  await db.prepare('INSERT INTO sandboxes (id, today, created_utc) VALUES (?,?,?)').bind(sb.id, today, new Date().toISOString()).run();
+  return sb;
+}
+
+export async function load(db: D1Database, sb: Sandbox): Promise<Data & { alerts: any[] }> {
+  const d = base(sb.today);
+  const q = (sql: string) => db.prepare(sql).bind(sb.id);
+  const [items, sis, merges, prices, rv, rec, rl, inv, il, tr, tl, mv, ws, bt, po, pol, sales, settings, alerts] = (await db.batch([
+    q('SELECT * FROM items WHERE sb = ?'), q('SELECT * FROM supplier_items WHERE sb = ?'), q('SELECT * FROM merge_proposals WHERE sb = ?'),
+    q('SELECT * FROM price_history WHERE sb = ?'), q('SELECT * FROM recipe_versions WHERE sb = ?'), q('SELECT * FROM recipes WHERE sb = ?'),
+    q('SELECT * FROM recipe_lines WHERE sb = ?'), q('SELECT * FROM invoices WHERE sb = ?'), q('SELECT * FROM invoice_lines WHERE sb = ? ORDER BY invoice_id, line_no'),
+    q('SELECT * FROM transfers WHERE sb = ?'), q('SELECT * FROM transfer_lines WHERE sb = ?'), q('SELECT * FROM stock_movements WHERE sb = ?'),
+    q('SELECT * FROM waste_events WHERE sb = ?'), q('SELECT * FROM production_batches WHERE sb = ?'), q('SELECT * FROM purchase_orders WHERE sb = ?'),
+    q('SELECT * FROM purchase_order_lines WHERE sb = ?'), q('SELECT * FROM sales_lines WHERE sb = ?'), q('SELECT * FROM settings WHERE sb = ?'),
+    q("SELECT * FROM alerts WHERE sb = ? ORDER BY at DESC LIMIT 100"),
+  ])).map((r) => r.results as any[]);
+  const replace = <T extends { id: string }>(list: T[], rows: T[]) => { for (const r of rows) { const i = list.findIndex((x) => x.id === r.id); if (i >= 0) list[i] = r; else list.push(r); } };
+  replace(d.items, items.map((r): Item => ({ ...r, food: !!r.food || r.category !== 'packaging', merged_into: r.merged_into || null })) as Item[]);
+  for (const r of d.items) if (r.food === undefined) r.food = r.category !== 'packaging';
+  replace(d.supplierItems, sis as SupplierItem[]);
+  d.merges = merges.map((m): MergeProposal => ({ ...m, evidence: J(m.evidence, []) }));
+  d.prices.push(...(prices as PricePoint[]));
+  for (const r of rec as any[]) if (!d.recipes.some((x) => x.id === r.id)) d.recipes.push({ id: r.id, kind: r.kind, menu_item_id: r.menu_item_id, output_item_id: r.output_item_id, name_en: r.name_en, versions: [] } as Recipe);
+  for (const v of rv as any[]) {
+    const r = d.recipes.find((x) => x.id === v.recipe_id); if (!r) continue;
+    const ver = { ...v, lines: rl.filter((l) => l.version_id === v.id).map((l) => ({ item_id: l.item_id, qty_base: l.qty_base })) };
+    const i = r.versions.findIndex((x) => x.id === v.id); if (i >= 0) r.versions[i] = ver; else r.versions.push(ver);
+  }
+  d.invoices.push(...inv.map((i): Invoice => ({ ...i, extraction: J(i.extraction, null), flags: J(i.flags, []), lines: il.filter((l) => l.invoice_id === i.id).map((l) => ({ ...l, flags: J(l.flags, []) })) })));
+  replace(d.transfers, tr.map((t): Transfer => ({ ...t, urgent: !!t.urgent, lines: tl.filter((l) => l.transfer_id === t.id) })));
+  d.movements.push(...(mv as Movement[]));
+  d.waste.push(...(ws as Waste[]));
+  d.batches.push(...(bt as Batch[]));
+  replace(d.orders, po.map((o): PurchaseOrder => ({ ...o, lines: pol.filter((l) => l.po_id === o.id) })));
+  d.sales.push(...(sales as Sale[]));
+  const pset = settings.find((s) => s.key === 'policy');
+  if (pset) d.policy = { ...DEFAULT_POLICY, ...J(pset.value, {}) };
+  return Object.assign(d, { alerts: alerts.map((a) => ({ ...a, detail: J(a.detail, {}) })) });
+}
+
+// --- Writes (each one also writes an audit event in the same batch) ------------------------------------------------------
+type Stmt = D1PreparedStatement;
+export const audit = (db: D1Database, sb: string, actor: { id: string; role: string }, action: string, subject_type: string | null, subject_id: string | null, detail?: unknown): Stmt =>
+  db.prepare('INSERT INTO audit_events (sb, id, actor, role, action, subject_type, subject_id, detail, at) VALUES (?,?,?,?,?,?,?,?,?)')
+    .bind(sb, uid('AU'), actor.id, actor.role, action, subject_type, subject_id, detail == null ? null : JSON.stringify(detail).slice(0, 4000), now());
+
+export const putMovement = (db: D1Database, sb: string, m: Movement): Stmt =>
+  db.prepare('INSERT OR IGNORE INTO stock_movements (sb, id, type, item_id, qty_base, from_loc, to_loc, unit_cost, event_at, recorded_at, ref_type, ref_id, actor, approved_by, idem_key, reverses) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(sb, m.id, m.type, m.item_id, m.qty_base, m.from_loc ?? null, m.to_loc ?? null, m.unit_cost ?? null, m.event_at, m.recorded_at, m.ref_type ?? null, m.ref_id ?? null, m.actor, m.approved_by ?? null, m.idem_key, m.reverses ?? null);
+export const putPrice = (db: D1Database, sb: string, p: PricePoint): Stmt =>
+  db.prepare('INSERT OR IGNORE INTO price_history (sb, id, item_id, supplier_id, price_base, qty_base, effective, invoice_id) VALUES (?,?,?,?,?,?,?,?)').bind(sb, p.id, p.item_id, p.supplier_id, p.price_base, p.qty_base, p.effective, p.invoice_id ?? null);
+export const putAlert = (db: D1Database, sb: string, a: { kind: string; location_id?: string | null; item_id?: string | null; severity: string; detail: unknown }): Stmt =>
+  db.prepare('INSERT INTO alerts (sb, id, kind, location_id, item_id, severity, detail, status, at) VALUES (?,?,?,?,?,?,?,?,?)').bind(sb, uid('AL'), a.kind, a.location_id ?? null, a.item_id ?? null, a.severity, JSON.stringify(a.detail), 'open', now());
+
+export function putInvoice(db: D1Database, sb: string, inv: Invoice): Stmt[] {
+  return [
+    db.prepare('INSERT OR REPLACE INTO invoices (sb, id, document_id, supplier_id, supplier_raw, invoice_no, invoice_date, location_id, subtotal, vat, total, status, confidence, flags, extraction, doc_hash, adapter, created_by, created_at, approved_by, approved_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(sb, inv.id, inv.document_id ?? null, inv.supplier_id, inv.supplier_raw, inv.invoice_no, inv.invoice_date, inv.location_id, inv.subtotal, inv.vat, inv.total, inv.status, inv.confidence, JSON.stringify(inv.flags), (inv as any).extraction ? JSON.stringify((inv as any).extraction).slice(0, 20000) : null, inv.doc_hash ?? null, inv.adapter ?? null, inv.created_by, inv.created_at, inv.approved_by ?? null, inv.approved_at ?? null),
+    db.prepare('DELETE FROM invoice_lines WHERE sb = ? AND invoice_id = ?').bind(sb, inv.id),
+    ...inv.lines.map((l) => db.prepare('INSERT INTO invoice_lines (sb, invoice_id, line_no, source_desc, qty, unit, unit_price, line_total, item_id, factor, confidence, match_score, flags) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(sb, inv.id, l.line_no, l.source_desc, l.qty, l.unit, l.unit_price, l.line_total, l.item_id, l.factor, l.confidence, l.match_score, JSON.stringify(l.flags))),
+  ];
+}
+export function putTransfer(db: D1Database, sb: string, t: Transfer): Stmt[] {
+  return [
+    db.prepare('INSERT OR REPLACE INTO transfers (sb, id, code, from_loc, to_loc, status, requested_by, approved_by, allocated_by, dispatched_by, received_by, created_at, dispatched_at, received_at, sla_due, urgent) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(sb, t.id, t.code, t.from_loc, t.to_loc, t.status, t.requested_by ?? null, t.approved_by ?? null, t.allocated_by ?? null, t.dispatched_by ?? null, t.received_by ?? null, t.created_at, t.dispatched_at ?? null, t.received_at ?? null, t.sla_due ?? null, t.urgent ? 1 : 0),
+    db.prepare('DELETE FROM transfer_lines WHERE sb = ? AND transfer_id = ?').bind(sb, t.id),
+    ...t.lines.map((l) => db.prepare('INSERT INTO transfer_lines (sb, transfer_id, item_id, qty_requested, qty_allocated, qty_dispatched, qty_received, qty_damaged, note) VALUES (?,?,?,?,?,?,?,?,?)')
+      .bind(sb, t.id, l.item_id, l.qty_requested, l.qty_allocated, l.qty_dispatched, l.qty_received, l.qty_damaged, l.note ?? null)),
+  ];
+}
+export const putItem = (db: D1Database, sb: string, i: Item): Stmt =>
+  db.prepare('INSERT OR REPLACE INTO items (sb, id, name_en, name_ar, category, base_unit, kind, status, merged_into, pack_size, moq, shelf_days, default_supplier, effective_to) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(sb, i.id, i.name_en, i.name_ar, i.category, i.base_unit, i.kind, i.status, i.merged_into ?? null, i.pack_size, i.moq, i.shelf_days ?? null, i.default_supplier ?? null, i.effective_to ?? null);
+export const putSupplierItem = (db: D1Database, sb: string, s: SupplierItem): Stmt =>
+  db.prepare('INSERT OR REPLACE INTO supplier_items (sb, id, supplier_id, item_id, source_desc, source_sku, unit, factor, mapped_by, mapped_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .bind(sb, s.id, s.supplier_id, s.item_id, s.source_desc, s.source_sku ?? null, s.unit, s.factor, s.mapped_by ?? null, s.mapped_at ?? null);
+export const putMerge = (db: D1Database, sb: string, m: MergeProposal): Stmt =>
+  db.prepare('INSERT OR REPLACE INTO merge_proposals (sb, id, keep_id, drop_id, score, evidence, status, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?,?)')
+    .bind(sb, m.id, m.keep_id, m.drop_id, m.score, JSON.stringify(m.evidence), m.status, m.decided_by ?? null, m.decided_at ?? null);
+
+/** Delete sandboxes older than the retention window (the base dataset needs no clean-up: it is code). */
+export async function purge(db: D1Database, hours: number) {
+  const cutoff = new Date(Date.now() - hours * 3_600_000).toISOString();
+  const old = (await db.prepare('SELECT id FROM sandboxes WHERE created_utc < ? LIMIT 50').bind(cutoff).all<{ id: string }>()).results.map((r) => r.id);
+  const tables = ['items', 'supplier_items', 'merge_proposals', 'price_history', 'recipes', 'recipe_versions', 'recipe_lines', 'documents', 'invoices', 'invoice_lines', 'review_actions', 'transfers', 'transfer_lines', 'stock_movements', 'stock_counts', 'stock_count_lines', 'pos_imports', 'sales_lines', 'production_batches', 'waste_events', 'cost_runs', 'cost_run_lines', 'purchase_orders', 'purchase_order_lines', 'recommendations', 'alerts', 'settings', 'agent_runs', 'audit_events'];
+  for (const id of old) await db.batch([...tables.map((t) => db.prepare(`DELETE FROM ${t} WHERE sb = ?`).bind(id)), db.prepare('DELETE FROM sandboxes WHERE id = ?').bind(id)]);
+  return old.length;
+}
+
+/** A daily cap on model calls across all visitors, so the free tiers are never exceeded (the rules answer instead). */
+export async function aiBudget(db: D1Database, cap: number): Promise<boolean> {
+  const day = new Date().toISOString().slice(0, 10);
+  const r = await db.prepare('INSERT INTO ai_usage (day, calls) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET calls = calls + 1 RETURNING calls').bind(day).first<{ calls: number }>();
+  return (r?.calls ?? 0) <= cap;
+}

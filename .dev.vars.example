@@ -1,0 +1,4 @@
+# Optional for local development (never commit real keys)
+LLM_CHAIN=none
+VISION_CHAIN=none
+# GROQ_API_KEY=

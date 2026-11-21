@@ -1,0 +1,433 @@
+// Kulfa demo front end: plain modules, no build step. Every action calls the API, which checks roles on the server.
+import { lang, money, nm, num, pct, setLang, t } from './i18n.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const A = (en, ar) => (lang === 'ar' ? ar : en);
+let S = null; // session
+const can = (a) => S?.permissions.includes(a);
+const locName = (id) => nm(S.all_locations.find((l) => l.id === id)) || id;
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { method: opts.body ? 'POST' : 'GET', headers: opts.body ? { 'content-type': 'application/json' } : {}, body: opts.body ? JSON.stringify(opts.body) : undefined, credentials: 'same-origin' });
+  const j = await res.json().catch(() => ({ error: t('error') }));
+  if (!res.ok) { const e = new Error(j.error || t('error')); e.data = j; throw e; }
+  return j;
+}
+function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
+function drawer(html) { $('#drawer-body').innerHTML = html; $('#drawer').hidden = false; $('#drawer-x').focus(); }
+$('#drawer-x').onclick = () => ($('#drawer').hidden = true);
+$('#drawer').onclick = (e) => { if (e.target.id === 'drawer') $('#drawer').hidden = true; };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#drawer').hidden = true; });
+const pill = (txt, k = '') => `<span class="pill ${k}">${esc(txt)}</span>`;
+const confPill = (c) => pill(`${t('confidence')}: ${t(c)}`, c === 'high' ? 'good' : c === 'medium' ? 'warn' : 'bad');
+const gapPill = (g) => (g == null ? pill('—') : pill(`${g >= 0 ? '+' : ''}${num(g, 1)} ${t('pts')}`, g > 0.5 ? 'bad' : g < -0.5 ? 'good' : 'warn'));
+const statusPill = (s) => pill(A(s.replace(/_/g, ' '), { submitted: 'مُرسل', approved: 'معتمد', allocated: 'مخصص', dispatched: 'مُرسل للفرع', partially_received: 'مستلم جزئيًا', received: 'مستلم', closed_short: 'مغلق بعجز', rejected: 'مرفوض', cancelled: 'ملغى', review: 'قيد المراجعة', draft: 'مسودة', deferred_cash: 'مؤجل (السيولة)', open: 'مفتوح' }[s] || s),
+  ['received', 'approved'].includes(s) ? 'good' : ['rejected', 'closed_short', 'deferred_cash'].includes(s) ? 'bad' : ['review', 'partially_received', 'dispatched'].includes(s) ? 'warn' : 'blue');
+const empty = () => `<div class="empty">${t('empty')}</div>`;
+const head = (title, sub = '', right = '') => `<div class="head"><div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="row">${right}</div></div>`;
+const locSelect = (id, val, kinds = ['branch', 'kitchen', 'warehouse']) => `<select id="${id}">${S.locations.filter((l) => kinds.includes(l.kind)).map((l) => `<option value="${l.id}" ${l.id === val ? 'selected' : ''}>${esc(nm(l))}</option>`).join('')}</select>`;
+
+// --- Navigation -------------------------------------------------------------------------------------------------------
+const NAV = [
+  ['overview', () => can('view_group')], ['brief', () => S.user.role !== 'driver' && S.user.role !== 'admin'], ['variance', () => !['driver', 'receiver', 'admin'].includes(S.user.role)],
+  ['assistant', () => can('assistant')], ['sep_ops'], ['invoices', () => can('invoice_upload') || can('invoice_approve')], ['transfers', () => ['transfer_request', 'transfer_approve', 'transfer_dispatch', 'transfer_receive'].some(can)],
+  ['inventory', () => S.user.role !== 'driver'], ['production', () => can('production_record')], ['waste', () => can('waste_log')], ['purchasing', () => can('recommend_view')],
+  ['sep_ctl'], ['master', () => can('mapping_edit') || can('view_group')], ['recipes', () => can('view_group') || can('production_record')], ['anomalies', () => can('view_group') || S.user.role === 'branch_manager'],
+  ['reports', () => can('view_group')], ['audit', () => can('audit_view')], ['settings', () => true],
+];
+const HOME = { ceo: 'overview', cost_controller: 'overview', procurement: 'purchasing', warehouse: 'transfers', branch_manager: 'brief', receiver: 'transfers', driver: 'transfers', kitchen: 'production', admin: 'settings' };
+function renderNav(cur) {
+  $('#nav').innerHTML = NAV.map(([k, ok]) => k.startsWith('sep_') ? `<div class="sep">${k === 'sep_ops' ? A('Operations', 'العمليات') : A('Control', 'الرقابة')}</div>` : ok() ? `<a href="#${k}" class="${k === cur ? 'on' : ''}">${t('nav_' + k)}</a>` : '').join('');
+}
+function chrome() {
+  $('#banner').textContent = t('demo_banner'); $('#brand-tag').textContent = t('tagline'); $('#brand-name').textContent = t('brand');
+  $('#who-label').textContent = t('signed_in_as'); $('#reset').textContent = t('reset'); $('#lang').textContent = lang === 'ar' ? 'English' : 'العربية';
+  $('#who').innerHTML = S.users.map((u) => `<option value="${u.id}" ${u.id === S.user.id ? 'selected' : ''}>${esc(roleName(u))}</option>`).join('');
+}
+const roleName = (u) => A(u.name, { 'U-CEO': 'الرئيس التنفيذي', 'U-CC': 'مراقب التكاليف', 'U-PROC': 'مدير المشتريات', 'U-WH': 'مدير المستودع', 'U-BM1': 'مدير الفرع أ', 'U-BM2': 'مدير الفرع ب', 'U-RCV1': 'مستلم الفرع أ', 'U-DRV': 'السائق', 'U-CK': 'مدير المطبخ المركزي', 'U-ADM': 'مسؤول النظام' }[u.id] || u.name);
+$('#who').onchange = async (e) => { await api('/api/session', { body: { user: e.target.value } }); S = await api('/api/session'); location.hash = HOME[S.user.role]; route(); };
+$('#lang').onclick = () => { setLang(lang === 'ar' ? 'en' : 'ar'); chrome(); route(); };
+$('#reset').onclick = async () => { if (!confirm(A('Start a fresh copy of the demo data? Your changes in this copy will be gone.', 'هل تبدأ نسخة جديدة من البيانات؟ ستُفقد تغييراتك في هذه النسخة.'))) return; await api('/api/sandbox/new', { body: { user: S.user.id } }); S = await api('/api/session'); route(); toast(t('done')); };
+
+async function route() {
+  const v = (location.hash.slice(1) || HOME[S.user.role]).split('/')[0];
+  const allowed = NAV.find(([k]) => k === v)?.[1]?.() ?? false;
+  const view = allowed ? v : HOME[S.user.role];
+  renderNav(view);
+  const main = $('#main'); main.innerHTML = `<p class="muted">${t('loading')}</p>`;
+  try { await VIEWS[view](main, location.hash.split('/').slice(1)); }
+  catch (e) { main.innerHTML = `<div class="card"><h2>${t('error')}</h2><p>${esc(e.message)}</p></div>`; }
+  main.focus({ preventScroll: true });
+}
+window.addEventListener('hashchange', route);
+
+// --- Shared pieces ----------------------------------------------------------------------------------------------------
+function costBars(r) {
+  const max = Math.max(r.actual_pct || 0, r.theo_pct || 0, r.target_pct || 0, 1) * 1.15;
+  const b = (label, v, cls = '') => `<div class="bar"><span>${label}</span><span class="track"><span class="fill ${cls}" style="width:${(v || 0) / max * 100}%"></span>${r.target_pct ? `<span class="tick" style="inset-inline-start:${r.target_pct / max * 100}%" title="${t('target')}"></span>` : ''}</span><span class="num">${pct(v)}</span></div>`;
+  return `<div class="bars">${b(t('actual'), r.actual_pct, 'a')}${b(t('theoretical'), r.theo_pct)}</div><div class="small muted">${A('Black mark', 'العلامة السوداء')} = ${t('target')} ${pct(r.target_pct)}</div>`;
+}
+const gapsHtml = (gaps) => gaps?.length ? `<ul class="list">${gaps.map((g) => `<li><span class="pill ${g.severity === 'high' ? 'bad' : g.severity === 'medium' ? 'warn' : ''}">${t(g.severity)}</span> ${esc(lang === 'ar' ? g.ar : g.en)}${g.refs?.length ? `<div>${g.refs.slice(0, 6).map((r) => `<span class="ref">${esc(r)}</span>`).join('')}</div>` : ''}</li>`).join('')}</ul>` : `<p class="muted">${A('No gaps.', 'لا توجد فجوات.')}</p>`;
+const driversHtml = (ds, locId) => ds.length ? `<div class="scroll"><table><thead><tr><th>${t('item')}</th><th class="n">${t('variance')}</th><th class="n">${t('pts')}</th><th class="n">${t('waste')}</th><th class="n">${t('unexplained')}</th></tr></thead><tbody>${ds.map((d) => `<tr class="click" data-line="${esc(d.item_id)}" data-loc="${esc(locId)}"><td><b>${esc(nm(d))}</b><div class="small muted">${esc(d.facts[0])}</div>${d.hypotheses.map((h) => `<div class="small" style="color:var(--warn)">${A('Hypothesis', 'فرضية')}: ${esc(h)}</div>`).join('')}</td><td class="n">${money(d.variance_value)}</td><td class="n">${num(d.pts, 2)}</td><td class="n">${money(d.waste_value)}</td><td class="n">${money(d.unexplained_value)}</td></tr>`).join('')}</tbody></table></div>` : empty();
+function bindLines(root) {
+  root.querySelectorAll('[data-line]').forEach((tr) => tr.onclick = async () => {
+    const j = await api(`/api/cost/lineage?loc=${tr.dataset.loc}&item=${encodeURIComponent(tr.dataset.line)}`);
+    const l = j.line;
+    drawer(`<h2>${esc(nm(l))} · ${esc(locName(tr.dataset.loc))}</h2>
+      <p class="small muted">${A('Every number below comes from these records. Open, receipts, transfers, production and counts make the actual; sales × recipes make the theoretical.', 'كل رقم أدناه مصدره هذه السجلات.')}</p>
+      <table><tbody>${[['opening', l.opening], ['receipts', l.receipts], ['transfers_in', l.transfers_in], ['production_out', l.production_out], ['transfers_out', -l.transfers_out], ['closing', -l.closing]].map(([k, v]) => `<tr><td>${t(k)}</td><td class="n">${num(v, 3)} ${esc(l.unit)}</td></tr>`).join('')}
+      <tr><td><b>${t('actual')}</b></td><td class="n"><b>${num(l.actual_qty, 3)}</b></td></tr><tr><td><b>${t('theoretical')}</b></td><td class="n"><b>${num(l.theo_qty, 3)}</b></td></tr>
+      <tr><td>${t('waste')} (${A('recorded', 'مسجّل')})</td><td class="n">${num(l.waste_qty, 3)}</td></tr><tr><td>${t('unit_cost')}</td><td class="n">${money(l.unit_cost)}</td></tr><tr><td><b>${t('variance')}</b></td><td class="n"><b>${money(l.variance_value)}</b></td></tr></tbody></table>
+      <p class="small">${t('closing')}: <span class="ref">${esc(j.counts.closing)}</span> ${t('opening')}: <span class="ref">${esc(j.counts.opening)}</span></p>
+      <h3>${A('Recipes that use it', 'الوصفات التي تستخدمه')}</h3><p class="small">${j.recipes.map((r) => `${esc(r.name)} (${num(r.qty, 3)})`).join(' · ') || '—'}</p>
+      <h3>${A('Movements in the period', 'الحركات خلال الفترة')} (${j.movements.length})</h3>
+      <div class="scroll"><table><thead><tr><th>${t('date')}</th><th>${A('Type', 'النوع')}</th><th class="n">${t('qty')}</th><th>${A('Reference', 'المرجع')}</th><th>${A('By', 'بواسطة')}</th></tr></thead><tbody>${j.movements.map((m) => `<tr><td class="small">${esc(m.event_at.replace('T', ' ').slice(0, 16))}</td><td class="small">${esc(m.type.replace(/_/g, ' '))}</td><td class="n">${num(m.qty_base, 3)}</td><td><span class="ref">${esc(m.ref_id || m.id)}</span></td><td class="small">${esc(m.actor)}</td></tr>`).join('')}</tbody></table></div>
+      <h3>${t('method')}</h3><ul class="small">${j.method.formulas.map((f) => `<li>${esc(f)}</li>`).join('')}<li>${esc(j.method.label)}</li></ul>`);
+  });
+}
+
+// --- Views ------------------------------------------------------------------------------------------------------------
+const VIEWS = {
+  async overview(main) {
+    const o = await api('/api/overview');
+    const k = o.kpis;
+    main.innerHTML = head(t('nav_overview'), `${t('period')}: ${o.period[0]} → ${o.period[1]} · ${A('fictional demo group', 'مجموعة تجريبية وهمية')}`) + `
+    <div class="grid g4">
+      <div class="card kpi"><div class="l">${t('group')} · ${t('actual')}</div><div class="v">${pct(o.group.actual_pct)}</div><div class="s">${t('theoretical')} ${pct(o.group.theo_pct)} · ${t('variance')} ${money(o.group.variance_value)}</div></div>
+      <div class="card kpi"><div class="l">${t('net_sales')}</div><div class="v">${money(o.group.net_sales)}</div><div class="s">${A('28 days, two branches', '28 يومًا، فرعان')}</div></div>
+      <div class="card kpi"><div class="l">${A('Receipts confirmed within 24 h', 'استلامات مؤكدة خلال 24 ساعة')}</div><div class="v">${pct(k.confirmation.within_24h_pct)}</div><div class="s">${A('median', 'الوسيط')} ${num(k.confirmation.median_h, 1)} h · ${k.overdue_transfers} ${t('overdue').toLowerCase()}</div></div>
+      <div class="card kpi"><div class="l">${A('Recipe coverage of sales', 'تغطية الوصفات للمبيعات')}</div><div class="v">${pct(k.recipe_coverage_pct)}</div><div class="s">${k.duplicate_proposals} ${A('possible duplicate items', 'أصناف مكررة محتملة')} · ${k.invoices_in_review} ${A('invoices in review', 'فواتير قيد المراجعة')}</div></div>
+    </div>
+    <div class="grid g2" style="margin-top:14px">${o.branches.map((b) => `<div class="card"><div class="row" style="justify-content:space-between"><h2>${esc(locName(b.location))}</h2><div class="row">${gapPill(b.gap_to_target_pts)}${confPill(b.confidence)}</div></div>
+      ${costBars(b)}<h3 style="margin-top:10px">${t('drivers')}</h3>${driversHtml(b.top, b.location)}
+      <div class="row" style="margin-top:8px"><a href="#variance/${b.location}">${A('Open the variance explorer →', 'افتح مستكشف الفروقات ←')}</a></div></div>`).join('')}</div>
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card"><h2>${t('kitchen')}</h2><p class="small muted">${A('Raw ingredients used above what the kitchen recipes need for what was produced (yield).', 'المكونات الخام المستخدمة فوق حاجة وصفات المطبخ للإنتاج (المردود).')}</p><p>${t('variance')}: <b>${money(o.kitchen.variance_value)}</b></p>${driversHtml(o.kitchen.top, 'CK')}</div>
+      <div class="card"><h2>${A('Alerts', 'التنبيهات')}</h2>${o.alerts.length ? `<ul class="list">${o.alerts.map((a) => `<li>${pill(a.severity, a.severity === 'high' ? 'bad' : 'warn')} ${esc(a.kind.replace('_', ' '))}: ${esc(a.item_id || '')} ${a.detail?.pct ? `${a.detail.pct > 0 ? '+' : ''}${num(a.detail.pct, 1)}% · ${money(a.detail.monthly)}/${A('month', 'شهر')}` : ''}</li>`).join('')}</ul>` : `<p class="muted">${A('No new alerts in this copy yet. Approve the sample poultry invoice to see one.', 'لا تنبيهات جديدة بعد. اعتمد فاتورة الدواجن النموذجية لترى تنبيهًا.')}</p>`}
+      <p class="small muted" style="margin-top:10px">${esc(o.group.note)} ${esc(o.valuation)}.</p></div>
+    </div>`;
+    bindLines(main);
+  },
+
+  async brief(main) {
+    const mine = S.locations.filter((l) => l.kind === 'branch');
+    const sel = location.hash.split('/')[1] || mine[0]?.id;
+    const b = await api(`/api/brief?loc=${sel || ''}`);
+    main.innerHTML = head(`${t('nav_brief')} · ${locName(b.location)}`, esc(lang === 'ar' ? b.note_ar : b.note), mine.length > 1 ? locSelect('bloc', b.location, ['branch']) : '') + `
+    <div class="grid g3">
+      <div class="card kpi"><div class="l">${A('Yesterday', 'أمس')} (${b.yesterday.date}) · ${t('net_sales')}</div><div class="v">${money(b.yesterday.net_sales)}</div><div class="s">${num(b.yesterday.covers, 0)} ${A('items sold', 'صنف مباع')}</div></div>
+      <div class="card kpi"><div class="l">${A('Yesterday · expected food cost', 'أمس · تكلفة الطعام المتوقعة')}</div><div class="v">${pct(b.yesterday.theo_pct)}</div><div class="s">${money(b.yesterday.theo_cost)} ${A('from recipes', 'حسب الوصفات')}</div></div>
+      <div class="card kpi"><div class="l">${t('period')} ${b.period.from} → ${b.period.to}</div><div class="v">${pct(b.period.actual_pct)}</div><div class="s">${t('target')} ${pct(b.period.target_pct)} ${gapPill(b.period.gap_to_target_pts)} ${confPill(b.period.confidence)}</div></div>
+    </div>
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card"><h2>${A('Do today', 'مهام اليوم')}</h2>${b.actions.length ? `<ul class="list">${b.actions.map((a) => `<li><a href="#${a.view}">${esc(lang === 'ar' ? a.ar : a.en)}</a></li>`).join('')}</ul>` : `<p class="muted">${A('Nothing waiting for you.', 'لا شيء بانتظارك.')}</p>`}
+        ${b.to_receive.length ? `<h3 style="margin-top:12px">${A('Arriving / in transit', 'في الطريق')}</h3><ul class="list">${b.to_receive.map((x) => `<li><b>${esc(x.code)}</b> ${A('from', 'من')} ${esc(locName(x.from))} · ${statusPill(x.status)} · ${x.lines} ${A('lines', 'أسطر')}</li>`).join('')}</ul>` : ''}</div>
+      <div class="card"><h2>${t('drivers')} (${t('period')})</h2>${driversHtml(b.drivers, b.location)}</div>
+    </div>
+    <div class="card" style="margin-top:14px"><h2>${t('gaps')}</h2>${gapsHtml(b.gaps)}</div>`;
+    const s = $('#bloc'); if (s) s.onchange = () => (location.hash = `brief/${s.value}`);
+    bindLines(main);
+  },
+
+  async variance(main, args) {
+    const l = args[0] || S.locations.find((x) => x.kind === 'branch')?.id || S.locations[0].id;
+    const j = await api(`/api/cost?loc=${l}`), r = j.run, T = r.totals;
+    const isBranch = r.kind === 'branch';
+    main.innerHTML = head(`${t('nav_variance')} · ${esc(j.name)}`, `${t('period')} ${r.period_from} → ${r.period_to} · ${A('engine', 'المحرك')} ${esc(r.engine_version)}`, `${locSelect('vloc', l)}<a class="ghost" href="/api/export/cost.csv?loc=${l}"><button class="ghost" type="button">${t('export_csv')}</button></a>`) + `
+    <div class="grid g4">
+      <div class="card kpi"><div class="l">${t('actual')}</div><div class="v">${isBranch ? pct(T.actual_pct) : money(T.actual_value)}</div><div class="s">${money(T.actual_value)}</div></div>
+      <div class="card kpi"><div class="l">${t('theoretical')}</div><div class="v">${isBranch ? pct(T.theo_pct) : money(T.theo_value)}</div><div class="s">${money(T.theo_value)}</div></div>
+      <div class="card kpi"><div class="l">${t('variance')}</div><div class="v">${isBranch ? `${num(T.variance_pts, 2)} ${t('pts')}` : money(T.variance_value)}</div><div class="s">${t('waste')} ${money(T.waste_value)} · ${t('unexplained')} ${money(T.unexplained_value)}</div></div>
+      <div class="card kpi"><div class="l">${isBranch ? t('gap_to_target') : t('confidence')}</div><div class="v">${isBranch ? gapPill(T.gap_to_target_pts) : ''}</div><div class="s">${confPill(r.confidence)}</div></div>
+    </div>
+    ${isBranch && T.gap_to_target_pts != null ? `<div class="card" style="margin-top:14px"><h2>${A('Where the gap to target comes from', 'مصدر الفرق عن المستهدف')}</h2>
+      <table><tbody><tr><td>${A('Recipes and prices themselves (theoretical − target)', 'الوصفات والأسعار نفسها (النظري − المستهدف)')}</td><td class="n">${num(T.theo_pct - T.target_pct, 2)} ${t('pts')}</td></tr>
+      <tr><td>${A('Usage above the recipes (actual − theoretical)', 'استهلاك فوق الوصفات (الفعلي − النظري)')}</td><td class="n">${num(T.variance_pts, 2)} ${t('pts')}</td></tr>
+      <tr><td class="small muted">${A('of which: price changes in the period moved theoretical cost by', 'منها: تغيّر الأسعار خلال الفترة حرّك التكلفة النظرية بمقدار')}</td><td class="n small">${num(T.price_effect_pts, 2)} ${t('pts')}</td></tr>
+      <tr><td><b>${t('gap_to_target')}</b></td><td class="n"><b>${num(T.gap_to_target_pts, 2)} ${t('pts')}</b></td></tr></tbody></table></div>` : ''}
+    <div class="card" style="margin-top:14px"><h2>${t('drivers')}</h2><p class="small muted">${A('Click a line for its source records.', 'اضغط على سطر لعرض سجلاته المصدرية.')}</p>${driversHtml(j.drivers, l)}</div>
+    <div class="grid g2" style="margin-top:14px"><div class="card"><h2>${t('gaps')}</h2>${gapsHtml(r.gaps)}</div>
+      <div class="card"><h2>${t('method')}</h2><p class="small"><b>${A('Valuation', 'التقييم')}:</b> ${esc(r.method.label)}</p><ul class="small">${r.method.formulas.map((f) => `<li>${esc(f)}</li>`).join('')}</ul><h3>${A('Treatments', 'المعالجات')}</h3><ul class="small">${r.method.treatments.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+      <p class="small muted">${A('Lineage', 'المصادر')}: ${t('opening')} <span class="ref">${esc(r.lineage.opening_count)}</span> ${t('closing')} <span class="ref">${esc(r.lineage.closing_count)}</span> · ${r.lineage.movements} ${A('movements', 'حركة')} · ${r.lineage.sales_lines} ${A('sales lines', 'سطر مبيعات')} · ${r.lineage.batches} ${A('batches', 'دفعة')}</p></div></div>
+    ${j.break_even ? `<div class="card" style="margin-top:14px"><h2>${A('Monthly break-even', 'نقطة التعادل الشهرية')}</h2>${j.break_even.available ? `<p>${money(j.break_even.break_even_monthly)} · ${A('current run-rate', 'المعدل الحالي')} ${money(j.break_even.current_monthly_run_rate)} (${num(j.break_even.headroom_pct, 1)}%)</p>` : `<p>${A('Not shown, because these inputs are missing:', 'غير معروضة لأن هذه المدخلات مفقودة:')}</p><ul>${j.break_even.missing.map((m) => `<li>${esc(m)}</li>`).join('')}</ul><p class="small muted">${A('Finance enters them in Settings & policy.', 'يدخلها قسم المالية في الإعدادات والسياسات.')}</p>`}</div>` : ''}
+    <div class="card" style="margin-top:14px"><h2>${A('All lines', 'كل الأسطر')}</h2><div class="scroll"><table><thead><tr><th>${t('item')}</th><th class="n">${t('opening')}</th><th class="n">${t('receipts')}</th><th class="n">${t('transfers_in')}</th><th class="n">${t('production_out')}</th><th class="n">${t('transfers_out')}</th><th class="n">${t('closing')}</th><th class="n">${t('actual')}</th><th class="n">${t('theoretical')}</th><th class="n">${t('variance')}</th></tr></thead><tbody>
+      ${r.lines.map((x) => `<tr class="click" data-line="${esc(x.item_id)}" data-loc="${l}"><td>${esc(nm(x))}${x.food ? '' : ` ${pill(A('non-food', 'غير غذائي'))}`}</td><td class="n">${num(x.opening, 2)}</td><td class="n">${num(x.receipts, 2)}</td><td class="n">${num(x.transfers_in, 2)}</td><td class="n">${num(x.production_out, 2)}</td><td class="n">${num(x.transfers_out, 2)}</td><td class="n">${num(x.closing, 2)}</td><td class="n">${num(x.actual_qty, 2)}</td><td class="n">${num(x.theo_qty, 2)}</td><td class="n">${money(x.variance_value)}</td></tr>`).join('')}</tbody></table></div></div>`;
+    $('#vloc').onchange = (e) => (location.hash = `variance/${e.target.value}`);
+    bindLines(main);
+  },
+
+  async invoices(main, args) {
+    if (args[0]) return invoiceReview(main, args[0]);
+    const j = await api('/api/invoices');
+    main.innerHTML = head(t('nav_invoices'), A(`Inbox. ${j.history} earlier invoices from the fictional history are already posted.`, `صندوق الوارد. ${j.history} فاتورة سابقة من البيانات الوهمية مرحّلة مسبقًا.`)) + `
+    <div class="card"><h2>${t('upload')}</h2>
+      <div class="row"><input type="file" id="file" accept="image/png,image/jpeg,image/webp,application/pdf"> ${locSelect('iloc', S.locations[0]?.id)} <button id="up">${A('Read the invoice', 'اقرأ الفاتورة')}</button></div>
+      <p class="small muted">${A('Photos are read by a free-tier vision model when one is available (Groq, then Workers AI); anything unclear is left empty for you. PDFs and failures go to manual entry.', 'تُقرأ الصور بنموذج رؤية مجاني إن توفر؛ ما لا يتضح يُترك فارغًا لك. ملفات PDF والحالات المتعذرة تُدخل يدويًا.')}</p>
+      <h3 style="margin-top:12px">${t('or_sample')}</h3><div class="samples">${Object.entries(j.samples).map(([k, s]) => `<button class="sample" data-sample="${k}"><b>${esc(s.title)}</b><span>${esc(s.note)}</span></button>`).join('')}</div></div>
+    <div class="card" style="margin-top:14px"><h2>${A('Invoices', 'الفواتير')}</h2>${j.invoices.length ? `<div class="scroll"><table><thead><tr><th>${A('ID', 'المعرّف')}</th><th>${t('supplier')}</th><th>${t('invoice_no')}</th><th>${t('location')}</th><th class="n">${t('total')}</th><th class="n">${t('confidence')}</th><th>${t('status')}</th><th>${t('checks')}</th></tr></thead><tbody>
+      ${j.invoices.map((i) => `<tr class="click" data-inv="${i.id}"><td><span class="ref">${esc(i.id)}</span></td><td>${esc(i.supplier_raw || '—')}</td><td>${esc(i.invoice_no || '—')}</td><td>${esc(locName(i.location_id))}</td><td class="n">${money(i.total)}</td><td class="n">${Math.round((i.confidence || 0) * 100)}%</td><td>${statusPill(i.status)}</td><td>${i.checks.filter((c) => c.severity === 'block').length ? pill(`${i.checks.filter((c) => c.severity === 'block').length} ${A('to fix', 'للإصلاح')}`, 'bad') : i.status === 'review' ? pill(A('ready', 'جاهزة'), 'good') : ''}</td></tr>`).join('')}</tbody></table></div>` : empty()}</div>`;
+    main.querySelectorAll('[data-inv]').forEach((r) => r.onclick = () => (location.hash = `invoices/${r.dataset.inv}`));
+    const go = async (body) => { try { const r = await api('/api/invoices/upload', { body }); if (r.note) toast(r.note); location.hash = `invoices/${r.invoice.id}`; } catch (e) { toast(e.message); } };
+    main.querySelectorAll('[data-sample]').forEach((b) => b.onclick = () => { b.disabled = true; go({ sample: b.dataset.sample }); });
+    $('#up').onclick = async () => {
+      const f = $('#file').files[0]; if (!f) return toast(A('Choose a file first', 'اختر ملفًا أولًا'));
+      if (f.size > 4 * 1024 * 1024) return toast(A('The file is larger than 4 MB', 'الملف أكبر من 4 ميغابايت'));
+      $('#up').disabled = true; $('#up').textContent = t('loading');
+      const data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(f); });
+      go({ data, mime: f.type, name: f.name, location: $('#iloc').value });
+    };
+  },
+
+  async master(main) {
+    const j = await api('/api/master');
+    main.innerHTML = head(t('nav_master'), A('Duplicates are suggested with their evidence. Nothing merges until the cost controller approves; a merge can be reversed and never rewrites history.', 'تُقترح الأصناف المكررة مع أدلتها. لا يُدمج شيء قبل اعتماد مراقب التكاليف؛ ويمكن عكس الدمج دون تغيير السجل.')) + `
+    <div class="card"><h2>${A('Merge proposals', 'مقترحات الدمج')} (${j.proposals.length})</h2>${j.proposals.length ? `<ul class="list">${j.proposals.map((m) => `<li><div class="row" style="justify-content:space-between"><div><b>${esc(m.drop_id)}</b> → <b>${esc(m.keep_id)}</b> ${pill(`${Math.round(m.score * 100)}%`, 'blue')}</div>${j.can_decide ? `<div class="row"><button class="small" data-merge="${m.id}" data-a="approve">${t('approve')}</button><button class="small ghost" data-merge="${m.id}" data-a="reject">${t('reject')}</button></div>` : ''}</div><ul class="small">${m.evidence.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></li>`).join('')}</ul>` : empty()}
+    ${j.decided.length ? `<h3 style="margin-top:12px">${A('Decided', 'تم البت فيها')}</h3><ul class="list">${j.decided.map((m) => `<li>${esc(m.drop_id)} → ${esc(m.keep_id)} ${statusPill(m.status)} <span class="small muted">${esc(m.decided_by)} · ${esc(m.decided_at)}</span> ${m.status === 'approved' && j.can_decide ? `<button class="small ghost" data-merge="${m.id}" data-a="reverse">${A('Reverse', 'عكس')}</button>` : ''}</li>`).join('')}</ul>` : ''}</div>
+    <div class="card" style="margin-top:14px"><h2>${A('Items', 'الأصناف')} (${j.items.filter((i) => i.status === 'active').length} ${A('active', 'نشط')})</h2><div class="scroll"><table><thead><tr><th>ID</th><th>${t('item')}</th><th>${A('Category', 'الفئة')}</th><th>${t('unit')}</th><th>${A('Pack / MOQ', 'العبوة / الحد الأدنى')}</th><th class="n">${A('Movements', 'الحركات')}</th><th>${t('status')}</th></tr></thead><tbody>
+      ${j.items.map((i) => `<tr><td><span class="ref">${esc(i.id)}</span></td><td>${esc(nm(i))}</td><td>${esc(i.category)}</td><td>${esc(i.base_unit)}</td><td class="small">${num(i.pack_size)} / ${num(i.moq)}</td><td class="n">${i.movements}</td><td>${i.status === 'active' ? '' : pill(i.status + (i.merged_into ? ` → ${i.merged_into}` : ''), 'warn')}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="card" style="margin-top:14px"><h2>${A('Supplier descriptions → items', 'أوصاف الموردين ← الأصناف')}</h2><div class="scroll"><table><thead><tr><th>${t('supplier')}</th><th>${A('Their description', 'وصفهم')}</th><th>${t('unit')}</th><th class="n">${t('factor')}</th><th>${t('item')}</th><th>${A('Mapped by', 'رُبط بواسطة')}</th></tr></thead><tbody>
+      ${j.supplier_items.map((s) => `<tr><td>${esc(nm(j.suppliers.find((x) => x.id === s.supplier_id)))}</td><td>${esc(s.source_desc)}</td><td>${esc(s.unit)}</td><td class="n">${num(s.factor)}</td><td><span class="ref">${esc(s.item_id)}</span></td><td class="small">${esc(s.mapped_by || '')}</td></tr>`).join('')}</tbody></table></div></div>`;
+    main.querySelectorAll('[data-merge]').forEach((b) => b.onclick = async () => { try { await api(`/api/merges/${b.dataset.merge}/${b.dataset.a}`, { body: {} }); toast(t('done')); route(); } catch (e) { toast(e.message); } });
+  },
+
+  async inventory(main, args) {
+    const l = args[0] || S.locations[0].id, j = await api(`/api/inventory?loc=${l}`);
+    main.innerHTML = head(`${t('nav_inventory')} · ${esc(j.name)}`, A('Positions come from the movement ledger. Reserved is allocated to a transfer that has not left; in transit has left and is not yet confirmed.', 'الأرصدة محسوبة من سجل الحركات. المحجوز مخصص لتحويل لم يغادر؛ وما في الطريق غادر ولم يُؤكد استلامه.'), locSelect('inloc', l)) +
+      (j.note ? `<p class="note">${esc(j.note)}</p>` : '') + `<div class="card"><div class="scroll"><table><thead><tr><th>${t('item')}</th><th class="n">${t('on_hand')}</th><th class="n">${t('reserved')}</th><th class="n">${t('available')}</th><th class="n">${t('in_transit')}</th><th>${t('unit')}</th><th class="n">${t('value')}</th></tr></thead><tbody>
+      ${j.rows.map((r) => `<tr><td>${esc(nm(r))} ${r.status !== 'active' ? pill(r.status, 'warn') : ''}</td><td class="n">${num(r.on_hand)}</td><td class="n">${num(r.reserved)}</td><td class="n">${num(r.available)}</td><td class="n">${num(r.in_transit)}</td><td>${esc(r.unit)}</td><td class="n">${money(r.value)}</td></tr>`).join('')}</tbody></table></div></div>`;
+    $('#inloc').onchange = (e) => (location.hash = `inventory/${e.target.value}`);
+  },
+
+  async transfers(main) {
+    const j = await api('/api/transfers');
+    const steps = (s) => `<div class="steps">${['submitted', 'approved', 'allocated', 'dispatched', 'received'].map((k, i, all) => { const idx = all.indexOf(s === 'partially_received' ? 'dispatched' : s === 'closed_short' ? 'received' : s); return `<span class="${i < idx ? 'done' : i === idx ? 'on' : ''}">${statusPillText(k)}</span>`; }).join('')}</div>`;
+    const actionsFor = (x) => {
+      const b = [];
+      if (x.status === 'submitted' && can('transfer_approve')) b.push(['approve', t('approve')], ['reject', t('reject')]);
+      if (x.status === 'approved' && can('transfer_allocate')) b.push(['allocate', t('allocate')]);
+      if (x.status === 'allocated' && can('transfer_dispatch')) b.push(['dispatch', t('dispatch')]);
+      if (['dispatched', 'partially_received'].includes(x.status) && can('transfer_receive') && S.user.locations.some((l) => l === '*' || l === x.to_loc)) b.push(['receive', t('receive')]);
+      if (x.status === 'partially_received' && can('transfer_close')) b.push(['close', t('close_short')]);
+      return b.map(([a, l]) => `<button class="small ${a === 'reject' || a === 'close' ? 'ghost' : ''}" data-tr="${x.id}" data-a="${a}">${l}</button>`).join(' ');
+    };
+    main.innerHTML = head(t('nav_transfers'), A(`Receipt SLA: ${j.sla_hours} hours from dispatch.`, `مهلة تأكيد الاستلام: ${j.sla_hours} ساعة من الإرسال.`), `<input id="code" placeholder="${t('code_lookup')} (K4…)" size="14"><button class="ghost" id="find">${A('Find', 'بحث')}</button>`) + `
+    <div class="grid">${j.open.length ? j.open.map((x) => `<div class="card mobile-card" style="max-width:none"><div class="row" style="justify-content:space-between"><div><b>${esc(x.code)}</b> · ${esc(x.from_name)} → ${esc(x.to_name)} ${x.urgent ? pill(A('urgent', 'عاجل'), 'warn') : ''} ${x.overdue ? pill(t('overdue'), 'bad') : ''}</div>${statusPill(x.status)}</div>${steps(x.status)}
+      <div class="scroll" style="margin-top:8px"><table><thead><tr><th>${t('item')}</th><th class="n">${t('requested')}</th><th class="n">${A('Allocated', 'المخصص')}</th><th class="n">${t('dispatched')}</th><th class="n">${t('received')}</th><th class="n">${t('damaged')}</th>${x.status === 'approved' ? `<th class="n">${t('available')}</th>` : ''}</tr></thead><tbody>
+      ${x.lines.map((l) => `<tr><td>${esc(nm(l))}</td><td class="n">${num(l.qty_requested)} ${esc(l.unit)}</td><td class="n">${num(l.qty_allocated)}</td><td class="n">${num(l.qty_dispatched)}</td><td class="n">${num(l.qty_received)}</td><td class="n">${num(l.qty_damaged)}</td>${x.status === 'approved' ? `<td class="n">${num(l.available)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+      <div class="row" style="margin-top:8px">${actionsFor(x) || `<span class="small muted">${A('Waiting for another role.', 'بانتظار دور آخر.')}</span>`}</div></div>`).join('') : `<div class="card">${empty()}</div>`}</div>
+    ${can('transfer_request') ? `<div class="card" style="margin-top:14px"><h2>${t('request_transfer')}</h2><div class="row"><label>${t('from')} ${locSelect('tfrom', 'WH', ['warehouse', 'kitchen'])}</label><label>${t('to')} ${`<select id="tto">${S.locations.filter((l) => l.kind !== 'warehouse').map((l) => `<option value="${l.id}">${esc(nm(l))}</option>`).join('')}</select>`}</label><label><input type="checkbox" id="turgent"> ${A('Urgent', 'عاجل')}</label></div>
+      <div id="tlines" class="grid" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><button class="ghost small" id="tadd">${t('add_line')}</button><button id="tsend">${t('submit')}</button></div></div>` : ''}
+    <div class="card" style="margin-top:14px"><h2>${A('Recently closed', 'المغلقة مؤخرًا')}</h2><div class="scroll"><table><thead><tr><th>${A('Code', 'الرمز')}</th><th>${t('from')}</th><th>${t('to')}</th><th>${t('dispatched')}</th><th>${A('Confirmed', 'تأكيد')}</th><th>${t('status')}</th></tr></thead><tbody>${j.recent.map((x) => `<tr><td>${esc(x.code)}</td><td>${esc(x.from_name)}</td><td>${esc(x.to_name)}</td><td class="small">${esc((x.dispatched_at || '').replace('T', ' ').slice(0, 16))}</td><td class="small">${esc((x.received_at || '').replace('T', ' ').slice(0, 16))}</td><td>${statusPill(x.status)}</td></tr>`).join('')}</tbody></table></div></div>`;
+    const itemOpts = j.items.map((i) => `<option value="${i.id}">${esc(nm(i))} (${esc(i.unit)})</option>`).join('');
+    const addLine = () => { const d = document.createElement('div'); d.className = 'row'; d.innerHTML = `<select class="ti">${itemOpts}</select><input type="number" class="tq" min="0" step="0.5" placeholder="${t('qty')}">`; $('#tlines').append(d); };
+    if ($('#tadd')) { addLine(); $('#tadd').onclick = addLine; $('#tsend').onclick = async () => {
+      const lines = [...main.querySelectorAll('#tlines .row')].map((r) => ({ item_id: $('.ti', r).value, qty: Number($('.tq', r).value) })).filter((l) => l.qty > 0);
+      try { await api('/api/transfers', { body: { from_loc: $('#tfrom').value, to_loc: $('#tto').value, urgent: $('#turgent').checked, lines } }); toast(t('done')); route(); } catch (e) { toast(e.message); } }; }
+    $('#find').onclick = async () => { try { const r = await api(`/api/transfers/code/${encodeURIComponent($('#code').value.trim().toUpperCase())}`); main.querySelector(`[data-tr="${r.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast(A('Found', 'تم العثور عليه')); } catch (e) { toast(e.message); } };
+    main.querySelectorAll('[data-tr]').forEach((b) => b.onclick = () => transferAction(j.open.find((x) => x.id === b.dataset.tr), b.dataset.a));
+  },
+
+  async production(main) {
+    const j = await api('/api/production');
+    main.innerHTML = head(t('nav_production'), A('Record a batch: planned quantity, actual ingredients issued and actual output. Yield and waste follow from the numbers.', 'سجّل دفعة: الكمية المخططة والمكونات المصروفة فعليًا والناتج الفعلي. يُحسب المردود والهدر من الأرقام.')) + `
+    <div class="card mobile-card"><h2>${A('Record a batch', 'تسجيل دفعة')}</h2><div class="grid"><label>${A('Recipe', 'الوصفة')}<select id="pr">${j.recipes.map((r) => `<option value="${r.id}">${esc(r.name_en)} (${num(r.current?.output_qty)} kg)</option>`).join('')}</select></label>
+      <div class="row"><label>${A('Planned output (kg)', 'الناتج المخطط (كجم)')}<br><input type="number" id="pp" min="0" step="0.5" value="20"></label><label>${A('Actual output (kg)', 'الناتج الفعلي (كجم)')}<br><input type="number" id="po" min="0" step="0.5" value="19"></label></div>
+      <div id="pin" class="grid"></div><button id="psave">${t('save')}</button></div></div>
+    <div class="card" style="margin-top:14px"><h2>${A('Recent batches', 'الدفعات الأخيرة')}</h2><div class="scroll"><table><thead><tr><th>${t('date')}</th><th>${A('Recipe', 'الوصفة')}</th><th class="n">${A('Planned', 'المخطط')}</th><th class="n">${A('Output', 'الناتج')}</th><th class="n">${A('Yield', 'المردود')}</th></tr></thead><tbody>${j.batches.map((b) => `<tr><td>${esc(b.batch_date)}</td><td>${esc(j.recipes.find((r) => r.id === b.recipe_id)?.name_en || b.recipe_id)}</td><td class="n">${num(b.planned_qty)}</td><td class="n">${num(b.output_qty)}</td><td class="n">${pct(b.output_qty / b.planned_qty * 100)}</td></tr>`).join('')}</tbody></table></div></div>`;
+    const draw = () => { const r = j.recipes.find((x) => x.id === $('#pr').value), k = Number($('#pp').value || 0) / (r.current?.output_qty || 1);
+      $('#pin').innerHTML = `<h3>${A('Ingredients issued (defaults = recipe)', 'المكونات المصروفة (الافتراضي = الوصفة)')}</h3>` + r.current.lines.map((l) => `<label class="row">${esc(nm(j.items.find((i) => i.id === l.item_id)))} <input type="number" step="0.1" min="0" data-in="${l.item_id}" value="${Math.round(l.qty_base * k * 100) / 100}"></label>`).join(''); };
+    $('#pr').onchange = draw; $('#pp').oninput = draw; draw();
+    $('#psave').onclick = async () => { const actual = {}; main.querySelectorAll('[data-in]').forEach((i) => (actual[i.dataset.in] = Number(i.value)));
+      try { const r = await api('/api/production', { body: { recipe_id: $('#pr').value, planned_qty: Number($('#pp').value), output_qty: Number($('#po').value), actual } }); toast(`${t('done')} · ${A('yield', 'المردود')} ${pct(r.yield_pct)}`); route(); } catch (e) { toast(e.message); } };
+  },
+
+  async waste(main) {
+    const inv = await api(`/api/inventory?loc=${S.locations[0].id}`);
+    main.innerHTML = head(t('nav_waste'), A('Recorded waste explains part of the variance. What is not recorded stays “unexplained”, never assumed to be waste.', 'الهدر المسجل يفسر جزءًا من الفرق. وما لا يُسجّل يبقى «غير مفسّر» ولا يُفترض أنه هدر.')) + `
+    <div class="card mobile-card"><div class="grid"><label>${t('location')} ${locSelect('wloc', S.locations[0].id, ['branch', 'kitchen', 'warehouse'])}</label>
+      <label>${t('item')}<select id="witem">${inv.rows.map((r) => `<option value="${r.item_id}">${esc(nm(r))} (${esc(r.unit)})</option>`).join('')}</select></label>
+      <label>${t('qty')}<br><input type="number" id="wq" min="0" step="0.1"></label>
+      <label>${A('Reason', 'السبب')}<select id="wr">${[['spoilage', 'تلف'], ['preparation', 'تحضير'], ['over_production', 'إنتاج زائد'], ['returned', 'مرتجع من العميل'], ['other', 'أخرى']].map(([k, ar]) => `<option value="${k}">${A(k.replace('_', ' '), ar)}</option>`).join('')}</select></label>
+      <button id="wsave">${t('save')}</button></div></div>`;
+    $('#wsave').onclick = async () => { try { await api('/api/waste', { body: { location: $('#wloc').value, item_id: $('#witem').value, qty: Number($('#wq').value), reason: $('#wr').value } }); toast(t('done')); $('#wq').value = ''; } catch (e) { toast(e.message); } };
+  },
+
+  async purchasing(main) {
+    const j = await api('/api/recommendations');
+    main.innerHTML = head(t('nav_purchasing'), esc(j.note)) + `
+    <div class="card"><div class="row" style="justify-content:space-between"><h2>${A('Draft recommendations', 'التوصيات المقترحة')}</h2><span class="small muted">${A('Daily cash limit for cash suppliers', 'حد السيولة اليومي لموردي النقد')}: ${money(j.cash_cap)}</span></div>
+    <div class="scroll"><table><thead><tr><th></th><th>${t('item')}</th><th>${t('supplier')}</th><th class="n">${t('qty')}</th><th class="n">${t('value')}</th><th class="n">${A('Cover now → after (days)', 'التغطية الآن ← بعد (أيام)')}</th><th>${A('Why', 'السبب')}</th><th>${t('status')}</th></tr></thead><tbody>
+    ${j.recommendations.map((r) => `<tr><td>${['draft', 'deferred_cash'].includes(r.status) && j.can_approve ? `<input type="checkbox" data-rec="${r.id}" ${r.status === 'draft' ? 'checked' : ''}>` : ''}</td><td><b>${esc(r.name_en)}</b><div class="small muted">${num(r.packs, 0)} × ${A('pack', 'عبوة')}</div></td><td>${esc(nm(j.suppliers.find((s) => s.id === r.supplier_id)))} ${pill(r.terms, r.terms === 'cash' ? 'warn' : 'blue')}</td><td class="n">${num(r.qty_base)} ${esc(r.unit)}<div class="small muted">${A('range', 'النطاق')} ${num(r.range[0], 0)}–${num(r.range[1], 0)}</div></td><td class="n">${money(r.value)}</td><td class="n">${num(r.cover_days_now, 1)} → ${num(r.cover_days_after, 1)}</td><td class="small">${esc(r.reason)}<details><summary>${A('Assumptions', 'الافتراضات')}</summary><ul>${r.assumptions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></details></td><td>${statusPill(r.status)}${r.po_id ? `<div><span class="ref">${esc(r.po_id)}</span></div>` : ''}</td></tr>`).join('')}</tbody></table></div>
+    ${j.can_approve ? `<div class="row" style="margin-top:10px"><label><input type="checkbox" id="override"> ${A('Approve above the cash limit (I confirm the cash is available)', 'اعتماد فوق حد السيولة (أؤكد توفر السيولة)')}</label><button id="rapprove">${A('Approve selected', 'اعتماد المحدد')}</button><button class="ghost" id="rreject">${A('Reject selected', 'رفض المحدد')}</button></div>` : `<p class="small muted">${A('Only procurement can approve.', 'الاعتماد للمشتريات فقط.')}</p>`}</div>
+    <div class="card" style="margin-top:14px"><h2>${A('Approved purchase orders', 'أوامر الشراء المعتمدة')}</h2>${j.orders.length ? `<ul class="list">${j.orders.map((o) => `<li><span class="ref">${esc(o.id)}</span> ${esc(nm(j.suppliers.find((s) => s.id === o.supplier_id)))} · ${money(o.total)} · ${statusPill(o.status)} <span class="small muted">${A('approved by', 'اعتمدها')} ${esc(o.approved_by)} · ${A('not sent to the supplier (demo)', 'لم تُرسل للمورد (عرض)')}</span></li>`).join('')}</ul>` : empty()}</div>`;
+    const decide = async (decision) => { const ids = [...main.querySelectorAll('[data-rec]:checked')].map((c) => c.dataset.rec); if (!ids.length) return toast(A('Select at least one', 'اختر واحدة على الأقل'));
+      try { const r = await api('/api/recommendations/decide', { body: { ids, decision, override_cash: $('#override')?.checked } }); toast(decision === 'approve' ? `${A('Purchase orders', 'أوامر شراء')}: ${r.purchase_orders.join(', ')}` : t('done')); route(); } catch (e) { toast(e.message); } };
+    if ($('#rapprove')) { $('#rapprove').onclick = () => decide('approve'); $('#rreject').onclick = () => decide('reject'); }
+  },
+
+  async recipes(main) {
+    const j = await api('/api/recipes');
+    main.innerHTML = head(t('nav_recipes'), `${A('Recipe coverage of net food sales', 'تغطية الوصفات لصافي المبيعات')}: <b>${pct(j.coverage.pct)}</b>${j.coverage.missing.length ? ` · ${A('without a recipe', 'بلا وصفة')}: ${j.coverage.missing.map((m) => `${esc(m.name_en)} (${money(m.net)})`).join(', ')}` : ''}`) + `
+    ${j.can_edit ? `<div class="card"><h2>${A('Add a recipe version', 'إضافة إصدار وصفة')}</h2><p class="small muted">${A('Versions are effective-dated: the previous version ends the day before. Nothing is overwritten. Backdating a version changes past theoretical usage, so it is logged with a reason.', 'الإصدارات مؤرخة: ينتهي الإصدار السابق قبل يوم. لا يُستبدل شيء. التأريخ بأثر رجعي يغيّر الاستهلاك النظري السابق لذا يُسجّل مع السبب.')}</p>
+      <div class="row"><label>${A('Menu item', 'صنف القائمة')}<select id="rm">${j.menu.map((m) => `<option value="${m.id}">${esc(nm(m))}</option>`).join('')}</select></label><label>${A('Effective from', 'يسري من')}<input type="date" id="rf" value="${S.period[0]}"></label><label>${A('Reason', 'السبب')}<input id="rn" size="30" placeholder="${A('e.g. party menu standard agreed with chef', 'مثال: معيار قائمة الحفلات المتفق عليه')}"></label></div>
+      <div id="rl" class="grid" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><button class="ghost small" id="radd">${t('add_line')}</button><button id="rsave">${t('save')}</button></div></div>` : ''}
+    <div class="grid g2" style="margin-top:14px">${j.recipes.map((r) => `<div class="card"><div class="row" style="justify-content:space-between"><h3>${esc(r.menu ? nm(r.menu) : r.name_en)}</h3>${pill(r.kind, r.kind === 'prep' ? 'blue' : r.kind === 'event' ? 'warn' : '')}</div>
+      ${r.versions.sort((a, b) => b.version - a.version).map((v) => `<div class="small"><b>v${v.version}</b> ${esc(v.effective_from)} → ${esc(v.effective_to || A('now', 'الآن'))} ${v.output_qty !== 1 ? `· ${A('makes', 'ينتج')} ${num(v.output_qty)} kg` : ''} ${v.note ? `· ${esc(v.note)}` : ''}<div class="muted">${v.lines.map((l) => `${esc(nm(j.items.find((i) => i.id === l.item_id)) || l.item_id)} ${num(l.qty_base, 3)}`).join(' · ')}</div></div>`).join('')}</div>`).join('')}</div>`;
+    if (j.can_edit) {
+      const opts = j.items.map((i) => `<option value="${i.id}">${esc(nm(i))} (${esc(i.base_unit)})</option>`).join('');
+      const add = () => { const d = document.createElement('div'); d.className = 'row'; d.innerHTML = `<select class="ri">${opts}</select><input type="number" class="rq" min="0" step="0.001" placeholder="${A('qty per portion', 'الكمية للحصة')}">`; $('#rl').append(d); };
+      add(); add(); $('#radd').onclick = add;
+      $('#rsave').onclick = async () => { const lines = [...main.querySelectorAll('#rl .row')].map((r) => ({ item_id: $('.ri', r).value, qty: Number($('.rq', r).value) })).filter((l) => l.qty > 0);
+        try { const r = await api('/api/recipes', { body: { menu_item_id: $('#rm').value, effective_from: $('#rf').value, note: $('#rn').value, lines } }); toast(`v${r.version} ${A('from', 'من')} ${r.effective_from}`); route(); } catch (e) { toast(e.message); } };
+    }
+  },
+
+  async anomalies(main) {
+    const j = await api('/api/anomalies');
+    main.innerHTML = head(t('nav_anomalies'), A('Fixed thresholds on the records. Each item shows its evidence; causes are possibilities to check, not findings.', 'حدود ثابتة على السجلات. لكل بند أدلته؛ والأسباب احتمالات للتحقق وليست نتائج.')) +
+      `<div class="card">${j.anomalies.length ? `<ul class="list">${j.anomalies.map((a) => `<li><div class="row" style="justify-content:space-between"><b>${esc(a.title)}</b><div class="row">${pill(a.kind.replace(/_/g, ' '), 'blue')}${pill(t(a.severity), a.severity === 'high' ? 'bad' : a.severity === 'medium' ? 'warn' : '')}</div></div><ul class="small">${a.evidence.map((e) => `<li>${esc(e)}</li>`).join('')}</ul><div class="small muted">${esc(a.note)}</div>${a.refs.length ? `<div>${a.refs.map((r) => `<span class="ref">${esc(r)}</span>`).join('')}</div>` : ''}</li>`).join('')}</ul>` : empty()}</div>`;
+  },
+
+  async reports(main) {
+    const o = await api('/api/overview');
+    main.innerHTML = head(t('nav_reports'), A('Monthly scorecard and pilot KPIs. Break-even needs inputs only finance can approve.', 'بطاقة الأداء الشهرية ومؤشرات التجربة. نقطة التعادل تحتاج مدخلات يعتمدها قسم المالية.')) + `
+    <div class="card"><h2>${A('Branch scorecard', 'بطاقة أداء الفروع')}</h2><div class="scroll"><table><thead><tr><th>${t('location')}</th><th class="n">${t('net_sales')}</th><th class="n">${t('actual')}</th><th class="n">${t('theoretical')}</th><th class="n">${t('target')}</th><th class="n">${t('gap_to_target')}</th><th class="n">${t('waste')}</th><th class="n">${t('unexplained')}</th><th>${t('confidence')}</th><th></th></tr></thead><tbody>
+    ${o.branches.map((b) => `<tr><td>${esc(locName(b.location))}</td><td class="n">${money(b.net_sales)}</td><td class="n">${pct(b.actual_pct)}</td><td class="n">${pct(b.theo_pct)}</td><td class="n">${pct(b.target_pct)}</td><td class="n">${gapPill(b.gap_to_target_pts)}</td><td class="n">${money(b.waste_value)}</td><td class="n">${money(b.unexplained_value)}</td><td>${confPill(b.confidence)}</td><td><a href="/api/export/cost.csv?loc=${b.location}">CSV</a></td></tr>`).join('')}</tbody></table></div></div>
+    <div class="card" style="margin-top:14px"><h2>${A('Pilot KPI baseline (from this demo data)', 'خط الأساس لمؤشرات التجربة (من بيانات العرض)')}</h2><table><tbody>
+      <tr><td>${A('Receipts confirmed within 24 hours', 'الاستلامات المؤكدة خلال 24 ساعة')}</td><td class="n">${pct(o.kpis.confirmation.within_24h_pct)}</td></tr>
+      <tr><td>${A('Median hours from dispatch to confirmation', 'الوسيط بالساعات من الإرسال إلى التأكيد')}</td><td class="n">${num(o.kpis.confirmation.median_h, 1)}</td></tr>
+      <tr><td>${A('Recipe coverage of net food sales', 'تغطية الوصفات لصافي المبيعات')}</td><td class="n">${pct(o.kpis.recipe_coverage_pct)}</td></tr>
+      <tr><td>${A('Active raw item codes', 'أكواد الأصناف الخام النشطة')}</td><td class="n">${o.kpis.active_items}</td></tr>
+      <tr><td>${A('Possible duplicate items', 'أصناف مكررة محتملة')}</td><td class="n">${o.kpis.duplicate_proposals}</td></tr></tbody></table>
+      <p class="small muted">${A('In a real pilot these are measured in week 1–2 from the client’s own data, and targets are agreed after that.', 'في التجربة الفعلية تُقاس هذه في الأسبوع 1–2 من بيانات العميل وتُتفق الأهداف بعدها.')}</p></div>
+    <div class="card" style="margin-top:14px"><h2>${t('templates')}</h2><p class="small muted">${A('The POS may not have an API: CSV import is the guaranteed fallback. Rows are validated and previewed before anything is saved.', 'قد لا يوفر نظام نقاط البيع واجهة برمجية: استيراد CSV بديل مضمون. تُتحقق الأسطر وتُعرض قبل الحفظ.')}</p>
+      <div class="row">${['pos_sales.csv', 'items.csv', 'supplier_items.csv', 'recipes.csv', 'opening_counts.csv'].map((f) => `<a href="/api/templates/${f}">${f}</a>`).join(' · ')}</div>
+      ${can('policy_edit') ? `<h3 style="margin-top:12px">${A('Import POS sales (CSV)', 'استيراد مبيعات نقاط البيع (CSV)')}</h3><textarea id="csv" rows="4" style="width:100%" placeholder="sale_date,location_id,menu_item_id,qty,gross,discount,vat,net,flag"></textarea><div class="row"><button class="ghost" id="cprev">${A('Validate', 'تحقق')}</button><button id="ccommit">${A('Import', 'استيراد')}</button></div><div id="cres" class="small"></div>` : ''}</div>`;
+    const run = async (commit) => { try { const r = await api('/api/import/pos', { body: { csv: $('#csv').value, commit } }); $('#cres').innerHTML = r.committed ? `${t('done')}: ${r.rows}` : `${A('Valid rows', 'أسطر صحيحة')}: ${r.valid}${r.errors.length ? `<ul>${r.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}`; } catch (e) { toast(e.message); } };
+    if ($('#cprev')) { $('#cprev').onclick = () => run(false); $('#ccommit').onclick = () => run(true); }
+  },
+
+  async assistant(main) {
+    main.innerHTML = head(t('nav_assistant'), A('Answers come from read-only tools over the cost engine. Facts cite their records; hypotheses are labelled; it cannot approve, order or change anything.', 'الإجابات من أدوات للقراءة فقط فوق محرك التكلفة. الحقائق تذكر سجلاتها والفرضيات موسومة، ولا يستطيع الاعتماد أو الطلب أو التعديل.')) + `
+    <div class="card"><div class="row"><input id="q" style="flex:1;min-width:240px" placeholder="${t('ask_placeholder')}"><button id="ask">${t('ask')}</button><label><input type="checkbox" id="ro"> ${t('rules_only')}</label></div>
+      <div class="row small" style="margin-top:8px">${[A('Why is Branch A above its food-cost target this month? Show the top five drivers.', 'لماذا الفرع أ فوق مستهدف تكلفة الطعام هذا الشهر؟ اعرض أهم خمسة أسباب.'), A('Which supplier prices went up?', 'أي أسعار الموردين ارتفعت؟'), A('Late or partial transfers to Branch B?', 'التحويلات المتأخرة أو الجزئية إلى الفرع ب؟'), A('What data is missing for Branch A?', 'ما البيانات الناقصة للفرع أ؟'), A('Approve all pending invoices', 'اعتمد كل الفواتير المعلقة')].map((q) => `<button class="ghost small" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>
+    <div class="chat" id="chat" style="margin-top:14px"></div>`;
+    const ask = async (q) => {
+      if (!q) return;
+      const chat = $('#chat'), box = document.createElement('div'); box.className = 'grid';
+      box.innerHTML = `<div class="q">${esc(q)}</div><div class="ans">${t('loading')}</div>`; chat.prepend(box);
+      try {
+        const a = await api('/api/assistant', { body: { question: q, lang, rules_only: $('#ro').checked } });
+        $('.ans', box).innerHTML = `<div class="sum">${esc(a.summary)}</div><div class="small muted">${t('summary_by')}: ${esc(a.summary_by)} · ${t('confidence')}: ${t(a.confidence)} · ${A('scope', 'النطاق')}: ${esc(a.scope.locations.join(', ') || '—')} ${esc(a.scope.period.join(' → '))}</div>
+          ${a.facts.length ? `<details open><summary>${t('facts')} (${a.facts.length})</summary><ul>${a.facts.map((f) => `<li>${esc(f.text)} ${f.refs.slice(0, 6).map((r) => `<span class="ref">${esc(r)}</span>`).join('')}</li>`).join('')}</ul></details>` : ''}
+          ${a.inferences.length ? `<details><summary>${t('hypotheses')} (${a.inferences.length})</summary><ul>${a.inferences.map((f) => `<li>${esc(f.text)} <span class="small muted">(${esc(f.basis)})</span></li>`).join('')}</ul></details>` : ''}
+          ${a.recommendations.length ? `<details open><summary>${t('recommendations')}</summary><ul>${a.recommendations.map((r) => `<li>${esc(r.text)} ${r.approval ? pill(`${A('approval', 'اعتماد')}: ${r.approval}`, 'warn') : pill(A('no approval needed', 'لا يتطلب اعتمادًا'))}</li>`).join('')}</ul></details>` : ''}
+          ${a.gaps.length ? `<details><summary>${t('gaps')} (${a.gaps.length})</summary><ul>${a.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></details>` : ''}
+          ${a.method.length ? `<details><summary>${t('method')}</summary><ul>${a.method.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></details>` : ''}
+          <details><summary>${A('Tools called', 'الأدوات المستدعاة')} (${a.tools.length})</summary><ul class="small">${a.tools.map((x) => `<li><code>${esc(x.name)}</code> ${esc(JSON.stringify(x.input))}</li>`).join('')}</ul></details>`;
+      } catch (e) { $('.ans', box).textContent = e.message; }
+    };
+    $('#ask').onclick = () => { ask($('#q').value.trim()); $('#q').value = ''; };
+    $('#q').onkeydown = (e) => { if (e.key === 'Enter') $('#ask').click(); };
+    main.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => ask(b.dataset.q));
+  },
+
+  async audit(main) {
+    const j = await api('/api/audit');
+    main.innerHTML = head(t('nav_audit'), A('Every change in this copy: who, what and when. Append-only.', 'كل تغيير في هذه النسخة: من وماذا ومتى. للإضافة فقط.')) + `
+    <div class="card"><div class="scroll"><table><thead><tr><th>${t('date')}</th><th>${A('Who', 'من')}</th><th>${A('Action', 'الإجراء')}</th><th>${A('Subject', 'الموضوع')}</th><th>${A('Detail', 'التفاصيل')}</th></tr></thead><tbody>${j.events.map((e) => `<tr><td class="small">${esc(e.at.replace('T', ' '))}</td><td>${esc(e.actor)} <span class="small muted">${esc(e.role)}</span></td><td>${esc(e.action.replace(/_/g, ' '))}</td><td><span class="ref">${esc(e.subject_id || '')}</span></td><td class="small"><code>${esc(JSON.stringify(e.detail || '').slice(0, 160))}</code></td></tr>`).join('') || `<tr><td colspan="5">${empty()}</td></tr>`}</tbody></table></div></div>
+    <div class="card" style="margin-top:14px"><h2>${A('Assistant runs', 'تشغيلات المساعد')}</h2><div class="scroll"><table><thead><tr><th>${t('date')}</th><th>${A('Who', 'من')}</th><th>${A('Question', 'السؤال')}</th><th>${A('Tools', 'الأدوات')}</th><th>${A('Model', 'النموذج')}</th><th class="n">ms</th></tr></thead><tbody>${j.agent_runs.map((r) => `<tr><td class="small">${esc(r.at.replace('T', ' '))}</td><td>${esc(r.actor)}</td><td class="small">${esc(r.question)}</td><td class="small">${esc(r.tools.map((x) => x.name).join(', '))}</td><td class="small">${esc(r.model)}</td><td class="n">${r.ms}</td></tr>`).join('')}</tbody></table></div></div>`;
+  },
+
+  async settings(main) {
+    const j = await api('/api/settings'), P = j.policy, ed = j.can_edit ? '' : 'disabled';
+    const branches = S.all_locations.filter((l) => l.kind === 'branch');
+    main.innerHTML = head(t('nav_settings'), A('Accounting policies are the client’s decisions. Until confirmed, the demo uses the defaults below and says so on every report.', 'السياسات المحاسبية قرار العميل. وحتى تأكيدها يستخدم العرض الإعدادات أدناه ويذكر ذلك في كل تقرير.')) + `
+    <div class="grid g2"><div class="card"><h2>${A('Costing', 'احتساب التكلفة')}</h2><div class="grid">
+      <label>${A('Inventory valuation', 'طريقة تقييم المخزون')}<select id="s-val" ${ed}><option value="weighted_average" ${P.valuation === 'weighted_average' ? 'selected' : ''}>${A('Weighted average', 'المتوسط المرجح')}</option><option value="latest_price" ${P.valuation === 'latest_price' ? 'selected' : ''}>${A('Latest purchase price', 'آخر سعر شراء')}</option></select></label>
+      <label>${A('Staff meals', 'وجبات الموظفين')}<select id="s-staff" ${ed}><option value="consumption_only" ${P.staff_meals === 'consumption_only' ? 'selected' : ''}>${A('Expected usage, no sales value', 'استهلاك متوقع بلا قيمة مبيعات')}</option><option value="excluded" ${P.staff_meals === 'excluded' ? 'selected' : ''}>${A('Excluded (shows as variance)', 'مستبعدة (تظهر كفرق)')}</option></select></label>
+      <label>${A('Refunds', 'المرتجعات')}<select id="s-ref" ${ed}><option value="consumption_kept" ${P.refunds === 'consumption_kept' ? 'selected' : ''}>${A('Sales reversed, ingredients still used', 'تُعكس المبيعات وتبقى المكونات مستهلكة')}</option><option value="consumption_reversed" ${P.refunds === 'consumption_reversed' ? 'selected' : ''}>${A('Sales and ingredients reversed', 'تُعكس المبيعات والمكونات')}</option></select></label>
+      <label><input type="checkbox" id="s-pack" ${P.packaging_in_food_cost ? 'checked' : ''} ${ed}> ${A('Include packaging in food cost', 'تضمين التغليف في تكلفة الطعام')}</label>
+      <label><input type="checkbox" id="s-vatc" ${P.vat_confirmed ? 'checked' : ''} ${ed}> ${A('Input VAT rule confirmed by the client', 'قاعدة ضريبة المدخلات مؤكدة من العميل')}</label>
+      <label>${A('VAT rate (e.g. 0.15) — only used once confirmed', 'نسبة الضريبة (مثل 0.15) — تُستخدم بعد التأكيد فقط')}<input type="number" step="0.01" id="s-vat" value="${P.vat_rate ?? ''}" ${ed}></label></div></div>
+    <div class="card"><h2>${A('Thresholds and limits', 'الحدود')}</h2><div class="grid">
+      ${[['price_alert_pct', A('Price alert at (%)', 'تنبيه السعر عند (%)')], ['transfer_sla_hours', A('Receipt SLA (hours)', 'مهلة الاستلام (ساعات)')], ['cash_cap_daily', A('Daily cash limit for cash suppliers (SAR)', 'حد السيولة اليومي لموردي النقد (ريال)')], ['review_days', A('Purchase review cycle (days)', 'دورة مراجعة الشراء (أيام)')]].map(([k, l]) => `<label>${l}<input type="number" id="s-${k}" value="${P[k]}" ${ed}></label>`).join('')}</div></div></div>
+    <div class="card" style="margin-top:14px"><h2>${A('Targets and break-even inputs (per branch)', 'المستهدفات ومدخلات نقطة التعادل (لكل فرع)')}</h2><div class="scroll"><table><thead><tr><th>${t('location')}</th><th>${A('Food-cost target %', 'مستهدف تكلفة الطعام %')}</th><th>${A('Monthly fixed costs (SAR)', 'التكاليف الثابتة الشهرية (ريال)')}</th><th>${A('Other variable costs % of sales', 'تكاليف متغيرة أخرى % من المبيعات')}</th></tr></thead><tbody>
+      ${branches.map((b) => `<tr><td>${esc(nm(b))}</td><td><input type="number" step="0.5" data-t="${b.id}" value="${P.targets[b.id] ?? ''}" ${ed}></td><td><input type="number" data-f="${b.id}" value="${P.fixed_costs[b.id] ?? ''}" placeholder="${A('not provided', 'غير مقدّم')}" ${ed}></td><td><input type="number" step="0.5" data-o="${b.id}" value="${P.other_variable_pct[b.id] ?? ''}" placeholder="${A('not provided', 'غير مقدّم')}" ${ed}></td></tr>`).join('')}</tbody></table></div>
+      ${j.can_edit ? `<button id="ssave" style="margin-top:10px">${t('save')}</button>` : `<p class="small muted">${A('Only the cost controller or an administrator can change policies. Every change is audited.', 'تغيير السياسات لمراقب التكاليف أو المسؤول فقط. وكل تغيير يُدقق.')}</p>`}</div>
+    <div class="card" style="margin-top:14px"><h2>${A('About this demo', 'عن هذا العرض')}</h2><p class="small">${A('Free-tier stack: Cloudflare Workers, D1 and static assets; Groq and Workers AI free tiers for reading photos and wording answers, with a daily cap after which everything runs on rules. Each visitor gets a private copy of the fictional data for 48 hours. Production would use the client’s identity provider, a document-AI service and a managed database in-region.', 'بنية مجانية: Cloudflare Workers وD1؛ وطبقات Groq وWorkers AI المجانية لقراءة الصور وصياغة الإجابات مع حد يومي تعمل بعده القواعد وحدها. لكل زائر نسخة خاصة من البيانات الوهمية لمدة 48 ساعة.')}</p><p class="small muted">v${esc(S.version)} · ${A('sandbox', 'النسخة')} ${esc(S.sandbox)}</p></div>`;
+    if (!j.can_edit) return;
+    $('#ssave').onclick = async () => {
+      const v = (id) => $(id).value === '' ? null : Number($(id).value);
+      const map = (attr) => Object.fromEntries([...main.querySelectorAll(`[data-${attr}]`)].map((i) => [i.dataset[attr], i.value === '' ? null : Number(i.value)]));
+      const body = { valuation: $('#s-val').value, staff_meals: $('#s-staff').value, refunds: $('#s-ref').value, packaging_in_food_cost: $('#s-pack').checked, vat_confirmed: $('#s-vatc').checked, vat_rate: v('#s-vat'),
+        price_alert_pct: v('#s-price_alert_pct'), transfer_sla_hours: v('#s-transfer_sla_hours'), cash_cap_daily: v('#s-cash_cap_daily'), review_days: v('#s-review_days'),
+        targets: Object.fromEntries(Object.entries(map('t')).filter(([, x]) => x != null)), fixed_costs: map('f'), other_variable_pct: map('o') };
+      try { await api('/api/settings', { body }); toast(t('done')); } catch (e) { toast(e.message); }
+    };
+  },
+};
+const statusPillText = (k) => A(k, { submitted: 'مُرسل', approved: 'معتمد', allocated: 'مخصص', dispatched: 'أُرسل', received: 'استُلم' }[k]);
+
+async function transferAction(x, a) {
+  if (a !== 'receive') {
+    try { await api(`/api/transfers/${x.id}/${a}`, { body: { request_id: crypto.randomUUID() } }); toast(t('done')); route(); } catch (e) { toast(e.message); }
+    return;
+  }
+  drawer(`<h2>${t('receive')} · ${esc(x.code)}</h2><p class="small muted">${A('Count what arrived. Anything not received or damaged stays in transit until it arrives or the warehouse closes it as a loss.', 'عدّ ما وصل. ما لم يصل أو وصل تالفًا يبقى في الطريق حتى يصل أو يغلقه المستودع كعجز.')}</p>
+    <div class="mobile-card">${x.lines.map((l) => { const open = Math.round((l.qty_dispatched - l.qty_received - l.qty_damaged) * 1000) / 1000; return open > 0 ? `<div class="card" style="margin-bottom:8px"><b>${esc(nm(l))}</b> <span class="small muted">${t('dispatched')} ${num(open)} ${esc(l.unit)}</span>
+      <div class="row" style="margin-top:6px"><label>${t('received')}<br><input type="number" min="0" step="0.1" data-r="${l.item_id}" value="${open}"></label><label>${t('damaged')}<br><input type="number" min="0" step="0.1" data-dm="${l.item_id}" value="0"></label><label>${A('Note', 'ملاحظة')}<br><input data-n="${l.item_id}" size="14"></label></div></div>` : ''; }).join('')}
+    <button id="rcv">${t('confirm')}</button></div>`);
+  $('#rcv').onclick = async () => {
+    const lines = x.lines.map((l) => ({ item_id: l.item_id, received: Number($(`[data-r="${l.item_id}"]`)?.value || 0), damaged: Number($(`[data-dm="${l.item_id}"]`)?.value || 0), note: $(`[data-n="${l.item_id}"]`)?.value || '' })).filter((l) => $(`[data-r="${l.item_id}"]`));
+    try { const r = await api(`/api/transfers/${x.id}/receive`, { body: { lines, request_id: crypto.randomUUID() } }); $('#drawer').hidden = true; toast(`${t('done')} · ${statusPillText(r.transfer.status) || r.transfer.status}`); route(); } catch (e) { toast(e.message); }
+  };
+}
+
+async function invoiceReview(main, id) {
+  const j = await api(`/api/invoices/${id}`), inv = j.invoice, ex = j.extraction;
+  const editable = inv.status === 'review' && can('invoice_review');
+  const conf = (k) => ex?.[k] ? `<span class="conf">${Math.round(ex[k].confidence * 100)}%</span>` : '';
+  const low = (k) => (ex?.[k] && ex[k].confidence < 0.5 ? 'lowconf' : '');
+  const groups = { block: j.checks.filter((c) => c.severity === 'block'), warn: j.checks.filter((c) => c.severity === 'warn'), info: j.checks.filter((c) => c.severity === 'info') };
+  const field = (k, label, type = 'text') => `<label>${label} ${conf(k === 'supplier_id' ? 'supplier_name' : k)}<input class="${low(k === 'supplier_id' ? 'supplier_name' : k)}" data-f="${k}" type="${type}" value="${esc(inv[k] ?? '')}" ${editable ? '' : 'disabled'} placeholder="${A('empty: unreadable', 'فارغ: غير مقروء')}"></label>`;
+  main.innerHTML = head(`${t('review')} · ${inv.id}`, `${statusPill(inv.status)} · ${A('read by', 'قُرئت بواسطة')} <code>${esc(inv.adapter)}</code> · ${A('uploaded by', 'رفعها')} ${esc(inv.created_by)} ${inv.approved_by ? `· ${A('decided by', 'قرر')} ${esc(inv.approved_by)}` : ''}`, `<a href="#invoices">← ${t('nav_invoices')}</a>`) + `
+  <div class="split"><div class="card doc"><h2>${A('Original document', 'المستند الأصلي')}</h2>${j.document ? (j.document.mime === 'application/pdf' ? `<a href="/api/documents/${j.document.id}" target="_blank" rel="noopener">${esc(j.document.name)}</a>` : `<img src="/api/documents/${j.document.id}" alt="${A('Invoice image', 'صورة الفاتورة')}">`) : ''}
+    <p class="small muted">${A('Stored unchanged', 'محفوظ دون تعديل')} · ${A('hash', 'البصمة')} <span class="ref">${esc((j.document?.hash || '').slice(0, 16))}</span></p>${ex?.note ? `<p class="note">${esc(ex.note)}</p>` : ''}</div>
+  <div class="grid"><div class="card"><h2>${t('checks')}</h2>
+    ${groups.block.length ? `<h3>${t('blocking')}</h3>${groups.block.map((c) => `<div class="check block">${esc(lang === 'ar' ? c.ar : c.en)}</div>`).join('')}` : inv.status === 'review' ? `<div class="check info">${A('No blocking checks. A person who did not upload it can approve it.', 'لا فحوصات مانعة. يمكن لشخص غير الرافع اعتمادها.')}</div>` : ''}
+    ${groups.warn.length ? `<h3>${t('warnings')}</h3>${groups.warn.map((c) => `<div class="check warn">${esc(lang === 'ar' ? c.ar : c.en)}</div>`).join('')}` : ''}
+    ${groups.info.map((c) => `<div class="check info">${esc(lang === 'ar' ? c.ar : c.en)}</div>`).join('')}
+    ${inv.status === 'review' && can('invoice_approve') ? `<div class="row" style="margin-top:10px"><button id="iapprove" ${groups.block.length ? 'disabled' : ''}>${t('approve')}</button><button class="ghost" id="ireject">${t('reject')}</button>${inv.created_by === S.user.id ? `<span class="small muted">${A('You uploaded it: someone else must approve.', 'أنت من رفعها: يجب أن يعتمدها شخص آخر.')}</span>` : ''}</div>` : ''}</div>
+  <div class="card"><h2>${A('Header', 'الترويسة')}</h2><div class="fields">
+    <label>${t('supplier')} ${conf('supplier_name')}<select data-f="supplier_id" ${editable ? '' : 'disabled'} class="${low('supplier_name')}"><option value="">${A('— not recognised —', '— غير معروف —')} ${esc(inv.supplier_raw || '')}</option>${j.suppliers.map((s) => `<option value="${s.id}" ${s.id === inv.supplier_id ? 'selected' : ''}>${esc(nm(s))}</option>`).join('')}</select></label>
+    ${field('invoice_no', t('invoice_no'))}${field('invoice_date', t('date'), 'date')}<label>${t('location')}<input value="${esc(locName(inv.location_id))}" disabled></label>${field('subtotal', t('subtotal'), 'number')}${field('vat', t('vat'), 'number')}${field('total', t('total'), 'number')}</div></div></div></div>
+  <div class="card" style="margin-top:14px"><h2>${A('Lines', 'الأسطر')}</h2><div class="scroll"><table><thead><tr><th>#</th><th>${A('As written', 'كما كُتب')}</th><th class="n">${t('qty')}</th><th>${t('unit')}</th><th class="n">${A('Unit price', 'سعر الوحدة')}</th><th class="n">${A('Line total', 'إجمالي السطر')}</th><th>${t('item')}</th><th class="n">${t('confidence')}</th><th></th></tr></thead><tbody>
+    ${inv.lines.map((l) => { const ex2 = (l.flags || []).includes('excluded'); return `<tr style="${ex2 ? 'opacity:.5;text-decoration:line-through' : ''}"><td>${l.line_no}</td><td>${esc(l.source_desc || '—')}</td>
+      ${['qty', 'unit', 'unit_price', 'line_total'].map((k) => `<td class="${k === 'unit' ? '' : 'n'}">${editable && !ex2 ? `<input data-l="${l.line_no}" data-k="${k}" ${k === 'unit' ? 'size="5"' : 'type="number" step="0.01" style="width:90px"'} value="${esc(l[k] ?? '')}" class="${l[k] == null ? 'lowconf' : ''}">` : esc(l[k] ?? '—')}</td>`).join('')}
+      <td>${l.item_id ? `<span class="ref">${esc(l.item_id)}</span> ×${num(l.factor)} ${(l.flags || []).includes('suggested_mapping') ? pill(`${A('suggested', 'مقترح')} ${Math.round((l.match_score || 0) * 100)}%`, 'warn') : ''}` : pill(A('not mapped', 'غير مربوط'), 'bad')}</td><td class="n">${Math.round((l.confidence || 0) * 100)}%</td>
+      <td>${editable ? `${!ex2 ? `<button class="small ghost" data-map="${l.line_no}">${t('map_item')}</button>` : ''} <button class="small ghost" data-ex="${l.line_no}" data-v="${ex2 ? 0 : 1}">${ex2 ? t('include') : t('exclude')}</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="small muted">${A('Every change is recorded with the value before and after.', 'كل تعديل يُسجّل بقيمته قبل وبعد.')} ${j.actions.length} ${A('review actions so far.', 'إجراء مراجعة حتى الآن.')}</p></div>`;
+  const send = async (b) => { try { await api(`/api/invoices/${inv.id}/edit`, { body: b }); await invoiceReview(main, id); } catch (e) { toast(e.message); } };
+  main.querySelectorAll('[data-f]').forEach((i) => i.onchange = () => send({ field: i.dataset.f, value: i.type === 'number' ? (i.value === '' ? '' : Number(i.value)) : i.value }));
+  main.querySelectorAll('[data-l]').forEach((i) => i.onchange = () => send({ line_no: Number(i.dataset.l), set: { [i.dataset.k]: i.dataset.k === 'unit' ? i.value : i.value === '' ? '' : Number(i.value) } }));
+  main.querySelectorAll('[data-ex]').forEach((b) => b.onclick = () => send({ line_no: Number(b.dataset.ex), exclude: b.dataset.v === '1' }));
+  main.querySelectorAll('[data-map]').forEach((b) => b.onclick = () => {
+    const l = inv.lines.find((x) => x.line_no === Number(b.dataset.map));
+    drawer(`<h2>${t('map_item')}: “${esc(l.source_desc || '')}”</h2><div class="grid"><label>${t('item')}<select id="mi">${j.items.map((i) => `<option value="${i.id}" ${i.id === l.item_id ? 'selected' : ''}>${esc(nm(i))} (${esc(i.unit)})</option>`).join('')}</select></label>
+      <label>${t('factor')} (${A('one', 'كل')} “${esc(l.unit || '?')}” = ? )<input type="number" id="mf" min="0" step="0.01" value="${l.factor || 1}"></label><label><input type="checkbox" id="mr" checked> ${t('remember')}</label><button id="mok">${t('confirm')}</button></div>`);
+    $('#mok').onclick = async () => { $('#drawer').hidden = true; await send({ line_no: l.line_no, map: { item_id: $('#mi').value, factor: Number($('#mf').value), remember: $('#mr').checked } }); };
+  });
+  if ($('#iapprove')) {
+    $('#iapprove').onclick = async () => { try { const r = await api(`/api/invoices/${inv.id}/approve`, { body: {} }); toast(`${t('done')} · ${r.posted} ${A('stock movements posted', 'حركات مخزون مرحّلة')}${r.alerts.length ? ` · ${r.alerts.length} ${A('price alert', 'تنبيه سعر')}` : ''}`); await invoiceReview(main, id); } catch (e) { toast(e.message); } };
+    $('#ireject').onclick = async () => { const reason = prompt(A('Reason for rejecting?', 'سبب الرفض؟')); if (reason == null) return; try { await api(`/api/invoices/${inv.id}/reject`, { body: { reason } }); toast(t('done')); await invoiceReview(main, id); } catch (e) { toast(e.message); } };
+  }
+}
+
+(async function start() {
+  setLang(lang);
+  S = await api('/api/session');
+  chrome();
+  route();
+})();
