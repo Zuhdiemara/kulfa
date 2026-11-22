@@ -1,0 +1,247 @@
+<title>Kulfa Production Readiness</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (verdict → gates → architecture → cost → KSA → next), dark aurora ground like the product, coloured tiles for the four numbers that matter. */
+:root {
+  --bg: #07090C; --panel: #12161B; --panel2: #171C22; --line: rgba(255,255,255,.09); --fg: #F1F3F5; --fg2: #C4CBD2; --muted: #8E98A3;
+  --accent: #FFB547; --accent2: #2EE6C5; --good: #2EE6C5; --warn: #FFC977; --bad: #FF8A6B; --info: #8CB8FF;
+  --lime: #D7FF3A; --lime-ink: #1C2400; --saffron: #FFB547; --saffron-ink: #2A1700; --coral: #FF5A3C; --coral-ink: #FFFFFF; --teal: #2EE6C5; --teal-ink: #00241D;
+  --glow1: rgba(255,155,61,.20); --glow2: rgba(25,201,170,.14);
+  --display: 'Sora', 'Segoe UI', system-ui, sans-serif; --body: 'Inter', system-ui, -apple-system, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --bg: #F6F5F1; --panel: #FFFFFF; --panel2: #F1EFE9; --line: rgba(20,24,28,.10); --fg: #14181C; --fg2: #3B434B; --muted: #66707A;
+  --accent: #B86A00; --accent2: #0E8C78; --good: #0E8C78; --warn: #9A6200; --bad: #C2410C; --info: #2F5D8A;
+  --glow1: rgba(255,155,61,.16); --glow2: rgba(25,201,170,.12); color-scheme: light; } }
+:root[data-theme="light"] {
+  --bg: #F6F5F1; --panel: #FFFFFF; --panel2: #F1EFE9; --line: rgba(20,24,28,.10); --fg: #14181C; --fg2: #3B434B; --muted: #66707A;
+  --accent: #B86A00; --accent2: #0E8C78; --good: #0E8C78; --warn: #9A6200; --bad: #C2410C; --info: #2F5D8A;
+  --glow1: rgba(255,155,61,.16); --glow2: rgba(25,201,170,.12); color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body); }
+body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(60% 45% at 85% 0%, var(--glow1), transparent 70%), radial-gradient(55% 45% at 0% 100%, var(--glow2), transparent 70%); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 72px; display: grid; gap: 56px; }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; letter-spacing: -.02em; }
+h1 { font-size: clamp(32px, 6vw, 52px); line-height: 1.05; }
+h2 { font-size: clamp(22px, 3.2vw, 30px); line-height: 1.15; }
+h3 { font-size: 17px; }
+p { margin: 0; max-width: 68ch; }
+a { color: var(--accent2); }
+code, .mono { font-family: var(--mono); font-size: .86em; }
+.eyebrow { font: 600 12px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.muted { color: var(--muted); } .small { font-size: 13.5px; }
+section { display: grid; gap: 18px; }
+.lede { font-size: 18px; color: var(--fg2); }
+.verdict { display: grid; gap: 16px; padding: 24px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); }
+.verdict .row { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 99px; font: 600 12.5px/1.6 var(--body); border: 1px solid currentColor; white-space: nowrap; }
+.pill.good { color: var(--good); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); } .pill.info { color: var(--info); } .pill.plain { color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tile { border-radius: 18px; padding: 16px 18px; display: grid; gap: 4px; }
+.tile b { font: 700 32px/1.05 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.tile span { font-size: 13px; opacity: .85; }
+.t1 { background: var(--lime); color: var(--lime-ink); } .t2 { background: var(--saffron); color: var(--saffron-ink); } .t3 { background: var(--coral); color: var(--coral-ink); } .t4 { background: var(--teal); color: var(--teal-ink); }
+.gates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.gate { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.gate header { display: grid; gap: 6px; }
+.gate ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.gate li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; font-size: 14px; color: var(--fg2); }
+.gate li i { width: 10px; height: 10px; border-radius: 50%; margin-top: 7px; }
+.done i { background: var(--good); } .todo i { background: var(--warn); } .later i { background: var(--info); }
+.gate li small { display: block; color: var(--muted); font-size: 12.5px; }
+.diagram { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; overflow-x: auto; }
+.calc { display: grid; gap: 14px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tabs button { font: 600 14px var(--body); padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--saffron-ink); border-color: transparent; }
+button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 760px; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 11.5px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+select { width: 100%; font: 500 14px var(--body); padding: 7px 9px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); }
+.opt-price { color: var(--fg2); font-size: 13px; margin-top: 6px; } .opt-note { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+.quotes { padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--warn); color: var(--fg2); font-size: 14px; }
+.ksa { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.ksa div { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 8px; align-content: start; }
+ol.next { margin: 0; padding-left: 22px; display: grid; gap: 10px; max-width: 72ch; }
+ol.next li::marker { font: 700 15px var(--display); color: var(--accent); }
+footer { color: var(--muted); font-size: 13px; display: grid; gap: 6px; }
+@media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gates { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:14px">
+    <span class="eyebrow">Kulfa · food cost control · 22 November 2026</span>
+    <h1>Ready for a controlled pilot.<br>Not yet for production.</h1>
+    <p class="lede">The code for production is in place and tested: company sign-in, switchable AI providers, signed POS and e-invoice hooks, pilot data import, audit, backups and monitoring hooks. What remains is deployment, configuration with the client's systems, and the evidence a production go-live needs.</p>
+  </header>
+
+  <section aria-labelledby="h-status">
+    <div class="verdict">
+      <h2 id="h-status">Where it stands</h2>
+      <div class="tiles">
+        <div class="tile t1"><b>84</b><span>unit tests passing</span></div>
+        <div class="tile t2"><b>44</b><span>end-to-end checks against the running app</span></div>
+        <div class="tile t3"><b>4</b><span>pilot checks on company data (no fictional data)</span></div>
+        <div class="tile t4"><b>6</b><span>browser and accessibility tests, desktop and phone</span></div>
+      </div>
+      <div class="row">
+        <span class="pill good">Code for pilot: complete</span>
+        <span class="pill warn">Deployment and configuration: to do</span>
+        <span class="pill info">Production evidence: after the pilot</span>
+        <span class="pill plain">Demo figures are fictional</span>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-gates">
+    <h2 id="h-gates">Three gates to go live</h2>
+    <div class="gates">
+      <article class="gate">
+        <header><span class="pill good">Done in code</span><h3>Built and tested</h3></header>
+        <ul>
+          <li class="done"><i></i><span>Company sign-in: Microsoft Entra ID, Okta, Google or Keycloak (OpenID Connect), or Cloudflare Access; roles from company groups<small>Tokens verified against the provider's keys; unmapped people get no access</small></span></li>
+          <li class="done"><i></i><span>AI providers switch by setting, per capability: Claude, OpenAI, Azure OpenAI, Gemini, Groq, Workers AI, or a model hosted in the Kingdom<small>Every feature also works with no model; numbers never come from a model</small></span></li>
+          <li class="done"><i></i><span>Signed hooks for POS sales and ZATCA e-invoices; repeats ignored<small>5-minute replay window, row-by-row validation, nothing half-imported</small></span></li>
+          <li class="done"><i></i><span>Outbound events with retry, WhatsApp alerts, balanced accounting journal</span></li>
+          <li class="done"><i></i><span>Company data import with dry run; works without a central kitchen</span></li>
+          <li class="done"><i></i><span>Exact money storage, idempotent actions, append-only ledger, full audit trail</span></li>
+          <li class="done"><i></i><span>Malware-scan hook (uploads refused if the scanner is down), rate limits, security headers</span></li>
+          <li class="done"><i></i><span>Readiness checklist, provider tests and cost calculator inside the app</span></li>
+        </ul>
+      </article>
+      <article class="gate">
+        <header><span class="pill warn">Before the pilot</span><h3>Deploy and connect</h3></header>
+        <ul>
+          <li class="todo"><i></i><span>Create the pilot database and file bucket, deploy<small>Owner: Kulfa team · about 1 day</small></span></li>
+          <li class="todo"><i></i><span>Register the app in the company identity provider, map groups to roles<small>Owner: client IT · MFA enforced there</small></span></li>
+          <li class="todo"><i></i><span>Choose AI providers and set keys and the daily budget<small>Owner: client and Kulfa · decided with the data-location answer</small></span></li>
+          <li class="todo"><i></i><span>Import items, suppliers, recipes, prices and opening counts<small>Owner: cost controller with the Kulfa team</small></span></li>
+          <li class="todo"><i></i><span>POS feed: daily CSV first, then the signed relay<small>Owner: Kulfa team with the POS admin</small></span></li>
+          <li class="todo"><i></i><span>Finance confirms VAT rule, valuation, targets, fixed costs and GL codes<small>Owner: client finance</small></span></li>
+          <li class="todo"><i></i><span>Malware scanner and error monitoring switched on<small>Owner: Kulfa team</small></span></li>
+          <li class="todo"><i></i><span>Data-location decision recorded under PDPL<small>Owner: client DPO</small></span></li>
+        </ul>
+      </article>
+      <article class="gate">
+        <header><span class="pill info">Before production</span><h3>Prove it</h3></header>
+        <ul>
+          <li class="later"><i></i><span>Independent penetration test, findings fixed and re-tested</span></li>
+          <li class="later"><i></i><span>Load test at a peak month of POS lines and invoices</span></li>
+          <li class="later"><i></i><span>Backup restore drill, timed and recorded</span></li>
+          <li class="later"><i></i><span>Move to hosting in the Kingdom, if the PDPL decision requires it<small>One-off port estimated at 3–5 engineering weeks</small></span></li>
+          <li class="later"><i></i><span>Pilot results reviewed: variance found, time saved, data quality</span></li>
+          <li class="later"><i></i><span>Support model, service levels and on-call agreed</span></li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-arch">
+    <h2 id="h-arch">How it fits together</h2>
+    <p class="muted">The cost engine computes every number. AI reads, matches and drafts; a person approves. Every external system connects through a signed, documented contract.</p>
+    <div class="diagram"><pre class="mermaid">
+flowchart LR
+  U[Staff on phone or laptop] --> W[Kulfa web app]
+  W --> API[Kulfa API: roles, ledger, cost engine, autopilot, audit]
+  IDP[Company sign-in: Entra ID / Okta] -. verified token .-> API
+  POS[POS: Foodics or other] -- signed sales --> API
+  SUP[Suppliers / ERP: ZATCA e-invoices] -- signed invoices --> API
+  API --> DB[(Database)]
+  API --> SCAN[Malware scan] --> FILES[(Invoice files)]
+  API -- drafts and readings only --> AI[AI providers, switchable]
+  API -- journal --> FIN[Accounting]
+  API -- signed events --> MSG[Teams / WhatsApp]
+</pre></div>
+  </section>
+
+  <section aria-labelledby="h-cost">
+    <h2 id="h-cost">Monthly running cost, by component</h2>
+    <p class="muted">Pick an option for each component; the total updates. List prices in USD checked on 22 November 2026, at assumed volumes (to be confirmed by the client). ★ marks the recommended option. Items that need a vendor quote are listed separately and never guessed.</p>
+    <div class="calc">
+      <div class="tabs" role="tablist" aria-label="Scenario">
+        <button role="tab" id="tab-pilot" data-s="pilot" aria-selected="false">Pilot on Cloudflare</button>
+        <button role="tab" id="tab-production" data-s="production" aria-selected="true">Production on Cloudflare</button>
+        <button role="tab" id="tab-ksa" data-s="ksa" aria-selected="false">Production in the Kingdom</button>
+      </div>
+      <p class="small muted" id="volumes"></p>
+      <div class="tiles" id="totals"></div>
+      <div class="quotes" id="quotes" hidden></div>
+      <div class="scroll"><table>
+        <thead><tr><th style="width:24%">Component</th><th>Option</th><th style="width:13%">Data processed in</th><th style="width:14%" class="n">Per month</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <p class="small muted">Not included: the one-off in-Kingdom port, the POS relay build, the penetration test, and onboarding. Prompt caching would lower AI input costs further.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-ksa">
+    <h2 id="h-ksa">If data must stay in the Kingdom</h2>
+    <div class="ksa">
+      <div><h3>Oracle Cloud, Riyadh / Jeddah</h3><span class="pill good">Available</span><p class="small muted">Hosting and OCI Generative AI both in Riyadh (AI since August 2025): one in-Kingdom provider for app and models.</p></div>
+      <div><h3>Google Cloud, Dammam</h3><span class="pill good">Available</span><p class="small muted">Bought through CNTXT. Gemini is not listed for Dammam, so pair it with a self-hosted model.</p></div>
+      <div><h3>Microsoft Azure, Saudi East</h3><span class="pill warn">Not yet GA</span><p class="small muted">Microsoft targets Q4 2026. Attractive with Microsoft 365; confirm Azure OpenAI in-region first.</p></div>
+      <div><h3>AWS, Saudi Arabia</h3><span class="pill warn">Planned Dec 2026</span><p class="small muted">Bedrock planned, including HUMAIN's ALLaM Arabic model.</p></div>
+    </div>
+    <p class="small muted">AI models in the Kingdom connect through the existing OpenAI-compatible adapter: no code change. Hosting needs a one-off port of the storage layer to PostgreSQL and object storage, estimated at 3–5 engineering weeks.</p>
+  </section>
+
+  <section aria-labelledby="h-next">
+    <h2 id="h-next">Next steps</h2>
+    <ol class="next">
+      <li>Agree volumes and the data-location answer with the client (decision record in <code>docs/INFRASTRUCTURE_AND_PRICING.md</code>).</li>
+      <li>Deploy the pilot environment and connect company sign-in.</li>
+      <li>Two-week diagnostic on the client's sample data: import, POS CSV, first variance report.</li>
+      <li>Pilot at two branches and the central kitchen with the signed POS feed and e-invoices.</li>
+      <li>Security and load tests, restore drill, then the production decision.</li>
+    </ol>
+  </section>
+
+  <footer>
+    <span>Technical documents in the repository: <code>docs/INFRASTRUCTURE_AND_PRICING.md</code>, <code>docs/INTEGRATIONS.md</code>, <code>docs/CONFIGURATION.md</code>, <code>docs/SECURITY.md</code>, <code>docs/DEPLOYMENT.md</code>, <code>docs/RUNBOOK.md</code>.</span>
+    <span>Prices marked "verify" come from third-party sources and must be confirmed with the vendor before procurement.</span>
+  </footer>
+</div>
+
+<script>
+const DATA = /*DATA*/;
+const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const usd = (c) => c == null ? 'quote' : Array.isArray(c) ? (c[0] === c[1] ? `$${fmt(c[0])}` : `$${fmt(c[0])}–${fmt(c[1])}`) : `$${fmt(c, c < 10 && c % 1 ? 2 : 0)}`;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const BASIS = { official: ['good', 'vendor price'], 'third-party': ['warn', 'verify'], estimate: ['info', 'estimate'], quote: ['plain', 'quote needed'] };
+let scenario = 'production'; const choice = {};
+try { const s = JSON.parse(localStorage.getItem('kulfa-readiness') || 'null'); if (s) { scenario = s.scenario || scenario; Object.assign(choice, s.choice || {}); } } catch {}
+const save = () => { try { localStorage.setItem('kulfa-readiness', JSON.stringify({ scenario, choice })); } catch {} };
+function draw() {
+  const scale = scenario === 'pilot' ? 'pilot' : 'production', w = DATA.workloads[scale];
+  document.querySelectorAll('[data-s]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.s === scenario)));
+  document.getElementById('volumes').textContent = `${w.label}. ${fmt(w.invoices)} invoices read, ${fmt(w.assistant_calls)} AI answers, ${fmt(w.speech_hours)} hours of voice and ${fmt(w.notifications)} notifications a month.`;
+  let lo = 0, hi = 0, ksa = 0; const quotes = [];
+  document.getElementById('rows').innerHTML = DATA.components.map((c) => {
+    const id = choice[`${scenario}:${c.id}`] || c.pick[scenario], o = c.options.find((x) => x.id === id) || c.options[0], cost = o.cost[scale], b = BASIS[o.basis];
+    if (cost == null) quotes.push(o.name); else if (Array.isArray(cost)) { lo += cost[0]; hi += cost[1]; } else { lo += cost; hi += cost; }
+    if (o.residency === 'Saudi Arabia') ksa++;
+    const res = o.residency === 'Saudi Arabia' ? ['good', 'Saudi Arabia'] : o.residency === 'Outside KSA' ? ['warn', 'Outside KSA'] : ['info', 'Depends on setup'];
+    return `<tr><td><b>${esc(c.name)}</b><div class="opt-note">${esc(c.what)}</div></td>
+      <td><select id="sel-${c.id}" data-c="${c.id}" aria-label="${esc(c.name)}">${c.options.map((x) => `<option value="${x.id}"${x.id === o.id ? ' selected' : ''}>${esc(x.name)}${x.id === c.pick[scenario] ? ' ★' : ''}</option>`).join('')}</select>
+        <div class="opt-price">${esc(o.price)}</div>${o.note ? `<div class="opt-note">${esc(o.note)}</div>` : ''}</td>
+      <td><span class="pill ${res[0]}">${res[1]}</span></td>
+      <td class="n"><b>${usd(cost)}</b><div style="margin-top:6px"><span class="pill ${b[0]}">${b[1]}</span></div>${o.source ? `<div style="margin-top:6px"><a class="small" href="${esc(o.source)}" target="_blank" rel="noopener noreferrer">source</a></div>` : ''}</td></tr>`;
+  }).join('');
+  document.getElementById('totals').innerHTML = `<div class="tile t1"><b>${usd([Math.round(lo), Math.round(hi)])}</b><span>per month (USD)</span></div>
+    <div class="tile t2"><b>${fmt(lo * 3.75)}–${fmt(hi * 3.75)}</b><span>per month (SAR, at 3.75)</span></div>
+    <div class="tile t4"><b>${ksa} of ${DATA.components.length}</b><span>components processed in Saudi Arabia</span></div>
+    <div class="tile t3"><b>${quotes.length}</b><span>need a vendor quote</span></div>`;
+  const q = document.getElementById('quotes'); q.hidden = !quotes.length; q.textContent = quotes.length ? `Not in the total, quote needed: ${quotes.join(' · ')}` : '';
+  document.querySelectorAll('select[data-c]').forEach((s) => s.addEventListener('change', () => { choice[`${scenario}:${s.dataset.c}`] = s.value; save(); draw(); }));
+}
+document.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { scenario = b.dataset.s; save(); draw(); }));
+draw();
+</script>
