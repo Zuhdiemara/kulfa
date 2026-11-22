@@ -3,6 +3,10 @@
 #   npx wrangler secret put NAME --env pilot
 # Every variable is described in docs/CONFIGURATION.md. Leave a line empty to switch that feature off.
 
+# Local development without any model (rules only):
+LLM_CHAIN=none
+VISION_CHAIN=none
+
 # --- Sign-in (AUTH_MODE=oidc) -----------------------------------------------------------------------------------------
 SESSION_SECRET=                 # 32+ random characters: openssl rand -base64 48
 OIDC_ISSUER=                    # e.g. https://login.microsoftonline.com/<tenant-id>/v2.0
