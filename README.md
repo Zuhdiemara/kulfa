@@ -19,9 +19,29 @@ The principle: **AI reads, matches, forecasts and drafts. Deterministic rules co
 | Assistant explains a variance from engine outputs with references | Assistant | e2e 10 · `assistant.test.ts` |
 | Unauthorised users can't approve or post | Switch role in the header and try | e2e 2, 5, 7, 12, 13, 15, 17 · `auth.ts` |
 | Mobile spot counts, approved by someone else | Inventory → Count items here | e2e 16b |
-| Critical formulas and state transitions tested | — | 33 unit tests, 19 end-to-end steps |
+| Critical formulas and state transitions tested | — | 49 unit tests, 32 end-to-end steps |
 
 Planted in the fictional data for the demo to find: Branch A over-portions mozzarella and cooked chicken; Branch B's mozzarella sits under a duplicate item code (merge it and the "variance" disappears); the poultry supplier raised chicken 15%; two event platters have no recipe; one kitchen-to-branch transfer was only partly received; the kitchen uses more raw chicken than its recipe (yield).
+
+## AI features (AI tools screen; each also works with no model)
+
+The rule for all of them: **the AI drafts or ranks, rules compute, a person confirms** anything that changes stock, money or records. Model output is untrusted input: it is validated, and any number a model writes must already exist in the engine's results.
+
+| # | Feature | Model use (free tier) | Rules-only fallback | Tests |
+|---|---|---|---|---|
+| 1 | Recipe card → draft recipe (photo or text) | Vision/LLM structures the card | Line parser + Arabic/English vocabulary | ai 1, e2e AI-1 |
+| 2 | Voice logging, Arabic or English → draft waste or receipt | Whisper speech-to-text; LLM structures the sentence | Intent words, numbers (Arabic digits and words), units, item matching, open-transfer lookup | ai 2, e2e AI-2 |
+| 3 | What to count today | — | Score: unexplained usage, value, days since count, risk category | ai 3, e2e AI-3 |
+| 4 | Morning message (AR/EN) | LLM rewording, number-checked | Template from engine figures | ai 4, e2e AI-4 |
+| 5 | Smarter item matching | Multilingual embeddings (bge-m3) for hard lines | Bilingual kitchen vocabulary + similarity | ai 5, e2e AI-5 |
+| 6 | Variance investigator | — | Cross-checks dishes, other branch (duplicate codes merged), portion checks, waste rate, events, deliveries, voids, prices | ai 6, e2e AI-6 |
+| 7 | Portion checks (scale or plate photo) | Vision estimate with confidence; < 0.6 is inconclusive | Weighed checks vs recipe standard | ai 7, e2e AI-7 |
+| 8 | Menu engineering + price scenarios | — | Cost per portion, margin, popularity, four classes, priced options | ai 8, e2e AI-8 |
+| 9 | Event and party costing → planned demand | LLM reads the booking | Guests, weekday/date, dish matching; purchase drafts include saved events | ai 9, e2e AI-9 |
+| 10 | Forecast with the Saudi calendar | — (a regression) | Umm al-Qura Ramadan/Eid, salary days; used only if it beats the baselines | ai 10, e2e AI-10 |
+| 11 | Supplier benchmark + negotiation draft | LLM rewording, number-checked | Cheaper quotes, price-creep slope, templates in AR/EN | ai 11, e2e AI-11 |
+| 12 | Use before expiry | — | FIFO age vs shelf life, only surplus that won't be used in time; dish or transfer suggestion | ai 12, e2e AI-12 |
+| 13 | POS pattern alerts | — | Exact Poisson test vs same-shift peers; **off until an HR policy is confirmed**; pseudonymous; managers only | ai 13, e2e AI-13 |
 
 ## Architecture ($0)
 
@@ -49,10 +69,10 @@ Key rules in code:
 ```bash
 npm install            # TypeScript + types (wrangler via npx)
 npm run typecheck
-npm test               # 33 unit tests
+npm test               # 49 unit tests
 npx wrangler d1 migrations apply kulfa --local
 npx wrangler dev --port 8812 --var LLM_CHAIN:none --var VISION_CHAIN:none
-node eval/e2e.mjs http://127.0.0.1:8812   # 19 end-to-end acceptance steps
+node eval/e2e.mjs http://127.0.0.1:8812   # 32 end-to-end steps (acceptance criteria + 13 AI features)
 ```
 
 ## Deploy (Cloudflare free plan)

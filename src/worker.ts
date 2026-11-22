@@ -1,5 +1,20 @@
 // Kulfa demo API (Cloudflare Worker + D1). Every route resolves the visitor's sandbox and demo persona, checks the
 // role and location on the server, and writes an audit event with every change.
+import { briefMessage } from './ai/message.ts';
+import { countPlan } from './ai/countplan.ts';
+import { parseBooking } from './ai/events.ts';
+import { nearExpiry } from './ai/expiry.ts';
+import { investigate } from './ai/investigate.ts';
+import { menuEngineering } from './ai/menu.ts';
+import { estimateFromPhoto, PLATE_SAMPLES, portionSummary, standardGrams } from './ai/portion.ts';
+import { posPatterns } from './ai/pos.ts';
+import { readCard, RECIPE_SAMPLES } from './ai/recipecard.ts';
+import { calendar, seasonalForecast } from './ai/seasonal.ts';
+import { benchmark, negotiationDraft } from './ai/suppliers.ts';
+import { parseVoice } from './ai/voice.ts';
+import { dailyUsage } from './forecast.ts';
+import { semanticMatch } from './matching.ts';
+import { transcribe } from './llm.ts';
 import { anomalies } from './anomalies.ts';
 import { answer } from './assistant.ts';
 import { can, Denied, permissions, require, sees, separate, visibleLocations } from './auth.ts';
@@ -176,6 +191,12 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     }
     const inv = buildInvoice(d, ex!, { id: uid('INV'), location, by: user.id, at, document_id: docId, doc_hash: hash });
     (inv as any).extraction = ex;
+    // Idea 5: lines the word rules could not map confidently get an embedding suggestion (still to be confirmed).
+    const weak = inv.lines.filter((l) => l.source_desc && (!l.item_id || (l.match_score ?? 1) < 0.6));
+    if (weak.length && (await aiBudget(db, Number(env.AI_DAILY_CAP || 150)))) for (const l of weak.slice(0, 6)) {
+      const sm = await semanticMatch(env, d, l.source_desc!).catch(() => null);
+      if (sm && sm.best.score >= 0.75 && sm.margin >= 0.03 && sm.best.score > (l.match_score ?? 0)) { l.item_id = sm.best.item_id; l.match_score = sm.best.score; l.factor ||= null; l.flags = [...new Set([...l.flags, 'suggested_mapping', 'semantic'])]; }
+    }
     d.invoices.push(inv);
     const checks = validate(d, inv);
     inv.flags = checks.map((c) => c.code);
@@ -489,6 +510,128 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     return ok(a);
   }
 
+  // --- AI features (each has a rules-only path; models only draft, and their output is validated) ------------------------
+  if (p.startsWith('/api/ai/')) {
+    const aiOn = async () => !url.searchParams.get('rules_only') && (await aiBudget(db, Number(env.AI_DAILY_CAP || 150)));
+    const aiEnv = async () => ({ ...env, AI_OFF: !(await aiOn()) });
+    const lang = url.searchParams.get('lang') === 'ar' ? 'ar' : 'en';
+    const locParam = (fallbackKinds = ['branch']) => { const l = url.searchParams.get('loc') || visibleLocations(user, d.locations.filter((x) => fallbackKinds.includes(x.kind)).map((x) => x.id))[0]; if (!l || !loc(l)) throw new Denied('Choose a location'); if (!sees(user, l)) throw new Denied('This location is outside your access.'); return l; };
+    // 1. Recipe card → draft recipe
+    if (p === '/api/ai/recipe-samples') return ok({ samples: RECIPE_SAMPLES });
+    if (p === '/api/ai/recipe-draft' && M === 'POST') {
+      if (!can(user, 'policy_edit') && !can(user, 'production_record')) return bad('Your role cannot draft recipes.', 403);
+      const b = await body(req);
+      const text = b.sample ? RECIPE_SAMPLES[b.sample]?.text : typeof b.text === 'string' ? b.text.slice(0, 3000) : undefined;
+      const image = typeof b.data === 'string' && ['image/png', 'image/jpeg', 'image/webp'].includes(b.mime) && b.data.length < 5_600_000 ? { mime: b.mime, b64: b.data } : undefined;
+      if (!text && !image) return bad('Paste the recipe card text, choose a sample, or upload a photo.');
+      const draft = await readCard(await aiEnv(), d, { text, image });
+      await db.batch([audit(db, S, user, 'ai_recipe_drafted', 'recipe', draft.menu_item_id, { by: draft.by, lines: draft.lines.length })]);
+      return ok(draft);
+    }
+    // 2. Voice or typed sentence → draft waste entry or receipt line
+    if (p === '/api/ai/voice' && M === 'POST') {
+      const b = await body(req), l = b.location || user.locations.find((x) => x !== '*') || 'B1';
+      if (!loc(l) || !sees(user, l) || !(can(user, 'waste_log') || can(user, 'transfer_receive'))) return bad('You can log only at your own locations.', 403);
+      let text = typeof b.text === 'string' ? b.text.slice(0, 300) : '', heard: string | null = null;
+      if (!text && typeof b.audio === 'string' && b.audio.length < 3_000_000) {
+        if (!(await aiOn())) return bad('Speech-to-text is not available right now: type the sentence instead.', 503);
+        const bytes = Uint8Array.from(atob(b.audio), (c) => c.charCodeAt(0));
+        const tr = await transcribe(env, new Blob([bytes], { type: String(b.mime || 'audio/webm') })).catch(() => null);
+        if (!tr) return bad('Speech-to-text is not available right now: type the sentence instead.', 503);
+        text = tr.text.slice(0, 300); heard = tr.model;
+      }
+      if (!text.trim()) return bad('Say or type what happened.');
+      const draft = await parseVoice(await aiEnv(), d, user, l, text);
+      return ok({ ...draft, heard_by: heard, note: 'Draft only: confirm to post it through the normal checked route.' });
+    }
+    // 3. Count plan
+    if (p === '/api/ai/count-plan') { const l = locParam(['branch', 'kitchen', 'warehouse']); return ok({ location: l, items: countPlan(d, l, Number(url.searchParams.get('n')) || 8) }); }
+    // 4. Morning message
+    if (p === '/api/ai/brief-message') { const l = locParam(); return ok(await briefMessage(await aiEnv(), d, l, lang)); }
+    // 5. Semantic match (used by the invoice reviewer for a hard line)
+    if (p === '/api/ai/match' && M === 'POST') {
+      require(user, 'invoice_review');
+      const b = await body(req), desc = String(b.desc || '').slice(0, 200);
+      if (!desc) return bad('Give a description');
+      const lexical = (await import('./matching.ts')).matchLine(d, b.supplier_id || null, desc, b.unit || null);
+      const sem = (await aiOn()) ? await semanticMatch(env, d, desc).catch(() => null) : null;
+      return ok({ lexical, semantic: sem, note: sem ? 'Embeddings: a suggestion for the reviewer, not a mapping.' : 'Embedding model unavailable: word and vocabulary matching only.' });
+    }
+    // 6. Variance investigator
+    if (p === '/api/ai/investigate') { if (!can(user, 'assistant') && !can(user, 'view_group')) return bad('Your role cannot investigate variances.', 403); return ok(investigate(d, locParam())); }
+    // 7. Portion checks
+    if (p === '/api/ai/portions' && M === 'GET') {
+      const scope = can(user, 'view_group') ? undefined : user.locations.find((x) => x !== '*');
+      const menu = d.menu.filter((m) => d.recipes.some((r) => r.menu_item_id === m.id)).map((m) => ({ id: m.id, name_en: m.name_en, name_ar: m.name_ar, items: (d.recipes.find((r) => r.menu_item_id === m.id)?.versions.at(-1)?.lines || []).map((l) => ({ item_id: l.item_id, name_en: d.items.find((i) => i.id === l.item_id)?.name_en, standard_g: standardGrams(d, m.id, l.item_id) })).filter((x) => x.standard_g) }));
+      return ok({ summary: portionSummary(d, scope), recent: d.portionChecks.filter((c) => sees(user, c.location_id)).slice(-20).reverse(), samples: PLATE_SAMPLES, menu });
+    }
+    if (p === '/api/ai/portions/estimate' && M === 'POST') {
+      const b = await body(req);
+      const image = typeof b.data === 'string' && ['image/png', 'image/jpeg', 'image/webp'].includes(b.mime) && b.data.length < 5_600_000 ? { mime: b.mime, b64: b.data } : undefined;
+      return ok(await estimateFromPhoto(await aiEnv(), d, { sample: b.sample, image, menu_item_id: String(b.menu_item_id || ''), item_id: String(b.item_id || '') }));
+    }
+    if (p === '/api/ai/portions' && M === 'POST') {
+      const b = await body(req), l = String(b.location || '');
+      if (!loc(l) || !sees(user, l) || !(can(user, 'waste_log') || can(user, 'view_group'))) return bad('You can check portions only at your own locations.', 403);
+      const std = standardGrams(d, String(b.menu_item_id), String(b.item_id)), g = Number(b.measured_g);
+      if (std == null) return bad('That ingredient is not in this dish’s recipe (or is counted in pieces).');
+      if (!(g > 0 && g < std * 10)) return bad('Enter the weight in grams');
+      const method = b.method === 'photo' ? 'photo' : 'scale', conf = method === 'photo' ? Math.max(0, Math.min(1, Number(b.confidence) || 0)) : 1;
+      if (method === 'photo' && conf < 0.6 && !b.confirmed) return bad('The photo estimate is inconclusive (confidence below 0.6). Weigh the portion, or confirm the estimate yourself.', 409);
+      const id = uid('PC');
+      await db.batch([db.prepare('INSERT INTO portion_checks (sb, id, location_id, menu_item_id, item_id, standard_g, measured_g, method, confidence, at, by, note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(S, id, l, b.menu_item_id, b.item_id, std, g, method, b.confirmed ? 1 : conf, at, user.id, String(b.note || '').slice(0, 200) || null),
+        audit(db, S, user, 'portion_checked', 'portion', id, { dish: b.menu_item_id, item: b.item_id, standard_g: std, measured_g: g, method })]);
+      return ok({ id, standard_g: std, measured_g: g, pct: Math.round((g / std) * 1000) / 10 });
+    }
+    // 8. Menu engineering
+    if (p === '/api/ai/menu') {
+      const l = url.searchParams.get('loc'); if (l && !sees(user, l)) return bad('This location is outside your access.', 403);
+      if (!l && !can(user, 'view_group')) return bad('Choose one of your locations', 403);
+      const item = url.searchParams.get('item'), pct = Number(url.searchParams.get('pct'));
+      return ok(menuEngineering(d, l, item && isFinite(pct) && Math.abs(pct) <= 100 ? { item_id: item, pct } : undefined));
+    }
+    // 9. Events
+    if (p === '/api/ai/events' && M === 'GET') return ok({ events: d.plannedEvents.filter((e) => sees(user, e.location_id)), target_pct: d.policy.event_food_cost_pct });
+    if (p === '/api/ai/event-draft' && M === 'POST') {
+      const b = await body(req), l = String(b.location || 'B1');
+      if (!loc(l) || !sees(user, l) || !(can(user, 'policy_edit') || user.role === 'branch_manager')) return bad('Only a branch manager or the cost controller can cost events.', 403);
+      const text = String(b.text || '').trim(); if (!text) return bad('Describe the booking');
+      return ok(await parseBooking(await aiEnv(), d, text, l));
+    }
+    if (p === '/api/ai/events' && M === 'POST') {
+      const b = await body(req), e = b.draft, l = String(e?.location || '');
+      if (!loc(l) || !sees(user, l) || !(can(user, 'policy_edit') || user.role === 'branch_manager')) return bad('Only a branch manager or the cost controller can plan events.', 403);
+      if (!(e.guests > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(e.date || '') || e.date <= d.today || !Array.isArray(e.dishes) || !e.dishes.length) return bad('A planned event needs guests, a future date and at least one menu dish.');
+      // Recompute from the dishes and portions (never trust a cost sent by the browser).
+      const dr = await parseBooking({ ...env, AI_OFF: true }, d, `${e.guests} guests ${e.date} ${e.dishes.map((x: any) => d.menu.find((m) => m.id === x.menu_item_id)?.name_en).filter(Boolean).join(', ')}`, l);
+      const id = uid('EV');
+      await db.batch([db.prepare('INSERT INTO planned_events (sb, id, location_id, date, guests, title, lines, menu, cost, quote, status, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(S, id, l, e.date, e.guests, String(e.title || 'Event').slice(0, 80), JSON.stringify(dr.lines.map((x) => ({ item_id: x.item_id, qty_base: x.qty_base }))), JSON.stringify(dr.dishes.map((x) => ({ menu_item_id: x.menu_item_id, portions: x.portions }))), dr.cost, dr.quote_net, 'planned', user.id, at),
+        audit(db, S, user, 'event_planned', 'event', id, { guests: e.guests, date: e.date, cost: dr.cost, quote: dr.quote_net })]);
+      return ok({ id, cost: dr.cost, quote_net: dr.quote_net, note: 'Added to expected demand: purchase drafts now include its ingredients.' });
+    }
+    // 10. Forecast with the Saudi calendar
+    if (p === '/api/ai/forecast') {
+      if (!can(user, 'recommend_view')) return bad('Your role cannot see forecasts.', 403);
+      const l = locParam(['branch', 'kitchen']), item = url.searchParams.get('item') || 'I-BEEF';
+      const series = dailyUsage(d, l)[item]; if (!series) return bad('No usage for that item here');
+      return ok({ location: l, item, history: series.map((q, i) => ({ date: addDays(d.period_from, i), qty: Math.round(q * 100) / 100 })), forecast: seasonalForecast(series, d.period_from, 14), today: calendar(d.today) });
+    }
+    // 11. Supplier benchmark and negotiation draft
+    if (p === '/api/ai/suppliers') { require(user, 'recommend_view'); return ok({ ...benchmark(d), suppliers: d.suppliers }); }
+    if (p === '/api/ai/negotiation' && M === 'POST') {
+      require(user, 'recommend_view');
+      const b = await body(req), r = await negotiationDraft(await aiEnv(), d, String(b.item_id || ''), b.lang === 'ar' ? 'ar' : 'en');
+      if (!r) return bad('No price signal for that item');
+      await db.batch([audit(db, S, user, 'ai_negotiation_drafted', 'item', b.item_id, { supplier: r.supplier_id, by: r.by })]);
+      return ok(r);
+    }
+    // 12. Use before expiry
+    if (p === '/api/ai/expiry') { const l = url.searchParams.get('loc'); if (l && !sees(user, l)) return bad('This location is outside your access.', 403); return ok({ flags: nearExpiry(d, l || undefined).filter((f) => sees(user, f.location_id)) }); }
+    // 13. POS patterns (off until an HR policy is confirmed)
+    if (p === '/api/ai/pos-patterns') return ok(posPatterns(d, user));
+    return bad('Not found', 404);
+  }
+
   // --- Settings, audit, exports, templates ------------------------------------------------------------------------------
   if (p === '/api/settings' && M === 'GET') return ok({ policy: d.policy, defaults: DEFAULT_POLICY, can_edit: can(user, 'policy_edit') });
   if (p === '/api/settings' && M === 'POST') {
@@ -501,6 +644,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     set('staff_meals', (v) => ['consumption_only', 'excluded'].includes(v));
     set('refunds', (v) => ['consumption_kept', 'consumption_reversed'].includes(v));
     set('packaging_in_food_cost', (v) => typeof v === 'boolean');
+    set('pos_patterns_enabled', (v) => typeof v === 'boolean');
+    set('event_food_cost_pct', (v) => typeof v === 'number' && v >= 10 && v <= 60);
     for (const k of ['price_alert_pct', 'variance_alert_pts', 'transfer_sla_hours', 'cash_cap_daily', 'review_days'] as const) set(k, (v) => typeof v === 'number' && v >= 0 && v <= 100000);
     for (const k of ['targets', 'fixed_costs', 'other_variable_pct'] as const) set(k, (v) => v && typeof v === 'object' && Object.entries(v).every(([l, x]) => loc(l) && (x === null || (typeof x === 'number' && x >= 0 && x < 10_000_000))));
     await db.batch([db.prepare('INSERT OR REPLACE INTO settings (sb, key, value) VALUES (?,?,?)').bind(S, 'policy', JSON.stringify(next)), audit(db, S, user, 'policy_changed', 'settings', 'policy', { before: cur, after: next })]);

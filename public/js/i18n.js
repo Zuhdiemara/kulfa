@@ -7,7 +7,7 @@ export const L = {
   nav_invoices: ['Invoices', 'الفواتير'], nav_master: ['Items & suppliers', 'الأصناف والموردون'], nav_inventory: ['Inventory', 'المخزون'],
   nav_transfers: ['Transfers', 'التحويلات'], nav_recipes: ['Recipes', 'الوصفات'], nav_production: ['Central kitchen', 'المطبخ المركزي'],
   nav_waste: ['Log waste', 'تسجيل الهدر'], nav_purchasing: ['Purchasing', 'المشتريات'], nav_anomalies: ['Anomalies', 'الملاحظات غير المعتادة'],
-  nav_reports: ['Reports & break-even', 'التقارير ونقطة التعادل'], nav_assistant: ['Assistant', 'المساعد'], nav_audit: ['Audit log', 'سجل التدقيق'], nav_settings: ['Settings & policy', 'الإعدادات والسياسات'],
+  nav_reports: ['Reports & break-even', 'التقارير ونقطة التعادل'], nav_assistant: ['Assistant', 'المساعد'], nav_ai: ['AI tools', 'أدوات الذكاء الاصطناعي'], nav_audit: ['Audit log', 'سجل التدقيق'], nav_settings: ['Settings & policy', 'الإعدادات والسياسات'],
   period: ['Period', 'الفترة'], actual: ['Actual', 'الفعلي'], theoretical: ['Theoretical', 'النظري'], target: ['Target', 'المستهدف'], variance: ['Variance', 'الفرق'],
   gap_to_target: ['Gap to target', 'الفرق عن المستهدف'], net_sales: ['Net food sales', 'صافي مبيعات الطعام'], confidence: ['Confidence', 'درجة الثقة'],
   high: ['High', 'عالية'], medium: ['Medium', 'متوسطة'], low: ['Low', 'منخفضة'], pts: ['pts', 'نقطة'], sar: ['SAR', 'ريال'],
