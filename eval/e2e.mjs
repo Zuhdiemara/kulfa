@@ -188,5 +188,91 @@ await step('17. Everything above is in the audit log, with actors', async () => 
   ok(a.agent_runs.length >= 2, 'assistant runs logged');
   await as('U-BM1'); await call('/api/audit', null, 403);
 });
+// --- The 13 AI features, through the API, as the real roles (rules-only server: no model) --------------------------------
+await step('AI-1. Recipe card → draft → saved as a recipe version by the cost controller; a branch manager cannot draft', async () => {
+  await as('U-BM1'); await call('/api/ai/recipe-draft', { sample: 'platter' }, 403);
+  await as('U-CC');
+  const r = await call('/api/ai/recipe-draft', { sample: 'platter' });
+  ok(r.menu_item_id === 'M-EVT' && r.lines.length === 6 && r.lines.every((l) => l.item_id && l.qty_base > 0), JSON.stringify(r.lines.map((l) => l.item_id)));
+  const v = await call('/api/recipes', { menu_item_id: r.menu_item_id, effective_from: (await call('/api/session')).period[0], note: 'from card', lines: r.lines.map((l) => ({ item_id: l.item_id, qty: l.qty_base })) });
+  ok(v.version >= 1, 'saved');
+});
+await step('AI-2. Voice: Arabic waste draft confirmed by the branch manager; Arabic receipt draft confirmed by the receiver', async () => {
+  await as('U-BM1');
+  const w = await call('/api/ai/voice', { text: 'رميت ٢ كيلو طماطم خربانة', location: 'B1' });
+  ok(w.kind === 'waste' && w.item_id === 'I-TOM' && w.qty_base === 2 && !w.missing.length, JSON.stringify(w));
+  await call('/api/waste', { location: 'B1', item_id: w.item_id, qty: w.qty_base, reason: w.reason });
+  await call('/api/ai/voice', { text: 'رميت ٢ كيلو طماطم', location: 'B2' }, 403);
+  // A fresh delivery for the receipt: requested by Branch A, approved and allocated by the warehouse, dispatched by the driver.
+  const t = (await call('/api/transfers', { from_loc: 'WH', to_loc: 'B1', lines: [{ item_id: 'I-CHED', qty: 4 }] })).transfer;
+  await as('U-WH'); await call(`/api/transfers/${t.id}/approve`, {}); await call(`/api/transfers/${t.id}/allocate`, {});
+  await as('U-DRV'); await call(`/api/transfers/${t.id}/dispatch`, {});
+  await as('U-RCV1');
+  const v = await call('/api/ai/voice', { text: 'وصل ٤ كيلو جبن شيدر، ناقص ١', location: 'B1' });
+  ok(v.kind === 'receipt' && v.transfer_id === t.id && v.received === 3 && v.short === 1, JSON.stringify(v));
+  const r = await call(`/api/transfers/${v.transfer_id}/receive`, { lines: [{ item_id: v.item_id, received: v.received }], request_id: 'voice-1' });
+  ok(r.transfer.status === 'partially_received', r.transfer.status);
+});
+await step('AI-3. Count plan for my branch; another branch is refused', async () => {
+  await as('U-BM1'); const r = await call('/api/ai/count-plan?loc=B1');
+  ok(r.items.length >= 5 && r.items[0].reasons.length, 'ranked with reasons');
+  await call('/api/ai/count-plan?loc=B2', null, 403);
+});
+await step('AI-4. Morning message in Arabic and English from engine numbers', async () => {
+  const ar = await call('/api/ai/brief-message?loc=B1&lang=ar'), en = await call('/api/ai/brief-message?loc=B1&lang=en');
+  ok(/صباح الخير/.test(ar.text) && /Good morning/.test(en.text) && ar.by === 'rules', 'both languages');
+});
+await step('AI-5. Matching an Arabic supplier description to the right item', async () => {
+  await as('U-CC'); const r = await call('/api/ai/match', { desc: 'صدور دجاج طازجة' });
+  ok(r.lexical.item_id === 'I-CHK', JSON.stringify(r.lexical));
+});
+await step('AI-6. Investigator ranks Branch A’s hypotheses with evidence; the driver is refused', async () => {
+  const r = await call('/api/ai/investigate?loc=B1');
+  ok(r.hypotheses[0].strength === 'strong' && r.hypotheses.every((h) => h.evidence.length && h.check), 'ranked');
+  await as('U-DRV'); await call('/api/ai/investigate?loc=B1', null, 403);
+});
+await step('AI-7. Portion checks: a weighed portion is recorded; a sample photo gives an estimate with confidence', async () => {
+  await as('U-BM1');
+  const w = await call('/api/ai/portions', { location: 'B1', menu_item_id: 'M-PIZ', item_id: 'I-MOZ', measured_g: 205, method: 'scale' });
+  ok(w.standard_g === 160 && w.pct > 120, JSON.stringify(w));
+  const e = await call('/api/ai/portions/estimate', { sample: 'heavy', menu_item_id: 'M-PIZ', item_id: 'I-MOZ' });
+  ok(e.ok && e.conclusive && e.estimate_g === 205, JSON.stringify(e));
+  await call('/api/ai/portions', { location: 'B1', menu_item_id: 'M-PIZ', item_id: 'I-MOZ', measured_g: 190, method: 'photo', confidence: 0.4 }, 409);
+  const s = await call('/api/ai/portions'); ok(s.summary.some((x) => x.flag === 'over'), 'flagged');
+});
+await step('AI-8. Menu engineering with a chicken +15% scenario', async () => {
+  await as('U-CC'); const r = await call('/api/ai/menu?item=I-CHK&pct=15');
+  ok(r.rows.length >= 11 && r.scenario.options.some((o) => o.over_target), 'options');
+});
+await step('AI-9. Event costing: draft from a booking, saved, then visible in purchase drafts', async () => {
+  await as('U-BM1');
+  const dr = await call('/api/ai/event-draft', { text: '200 guests, double cheeseburgers and fries, Thursday', location: 'B1' });
+  ok(dr.guests === 200 && dr.dishes.length === 2 && dr.cost > 0, JSON.stringify(dr.warnings));
+  await call('/api/ai/events', { draft: dr });
+  await as('U-PROC'); const r = await call('/api/recommendations');
+  ok(r.recommendations.some((x) => x.assumptions.some((a) => /planned events/.test(a))), 'event demand included');
+});
+await step('AI-10. Forecast with the Saudi calendar: methods scored, next 14 days with flags', async () => {
+  const r = await call('/api/ai/forecast?loc=B1&item=I-BEEF');
+  ok(r.history.length === 28 && r.forecast.daily.length === 14 && r.forecast.scores.moving_average_7 != null, 'forecast');
+  ok(r.forecast.daily.some((x) => x.flags.includes('Salary days')), 'salary days flagged');
+});
+await step('AI-11. Supplier benchmark and a negotiation draft for procurement; a branch manager is refused', async () => {
+  const b = await call('/api/ai/suppliers'); ok(b.alternatives.some((a) => a.item_id === 'I-CHK') && b.creep.some((c) => c.item_id === 'I-OIL'), 'signals');
+  const n = await call('/api/ai/negotiation', { item_id: 'I-CHK', lang: 'ar' }); ok(/المشتريات/.test(n.text), 'arabic draft');
+  await as('U-BM1'); await call('/api/ai/suppliers', null, 403);
+});
+await step('AI-12. Use before expiry: Branch B sees its lettuce surplus', async () => {
+  await as('U-BM2'); const r = await call('/api/ai/expiry?loc=B2');
+  ok(r.flags.some((f) => f.item_id === 'I-LET' && f.surplus > 0), JSON.stringify(r.flags.map((f) => f.item_id)));
+  await call('/api/ai/expiry?loc=B1', null, 403);
+});
+await step('AI-13. POS patterns: off by default; enabled by the cost controller; scoped by role and branch', async () => {
+  await as('U-CC'); ok((await call('/api/ai/pos-patterns')).enabled === false, 'off');
+  await call('/api/settings', { pos_patterns_enabled: true });
+  const r = await call('/api/ai/pos-patterns'); ok(r.patterns.length === 1 && r.patterns[0].code === 'B1-C3', JSON.stringify(r));
+  await as('U-BM2'); ok((await call('/api/ai/pos-patterns')).patterns.length === 0, 'branch B sees none');
+  await as('U-RCV1'); ok((await call('/api/ai/pos-patterns')).patterns.length === 0, 'receiver sees none');
+});
 console.log(`\n${n - failed}/${n} passed`);
 process.exit(failed ? 1 : 0);

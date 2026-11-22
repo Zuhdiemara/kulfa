@@ -1,4 +1,6 @@
 // Item matching and duplicate detection. Suggestions only: a person approves every mapping and every merge.
+import { cosine, embed, type EmbedEnv } from './llm.ts';
+import { toEnglishWords } from './ai/lexicon.ts';
 import type { Data, Item, MergeProposal } from './types.ts';
 
 const AR_NORM: [RegExp, string][] = [[/[إأآا]/g, 'ا'], [/ى/g, 'ي'], [/ة/g, 'ه'], [/[ًٌٍَُِّْـ]/g, '']];
@@ -20,14 +22,16 @@ export function similarity(a: string, b: string) {
 
 export interface Match { item_id: string | null; factor: number | null; score: number; via: 'supplier_map' | 'suggested' | 'none'; candidates: { item_id: string; name_en: string; score: number }[] }
 /** Match an invoice line to an item: first the supplier's own mapped description, then name similarity (a suggestion). */
-export function matchLine(d: Pick<Data, 'items' | 'supplierItems'>, supplierId: string | null, desc: string | null, unit?: string | null): Match {
+export function matchLine(d: Pick<Data, 'items' | 'supplierItems'>, supplierId: string | null, desc: string | null, unit?: string | null, opts: { includePrep?: boolean } = {}): Match {
   if (!desc) return { item_id: null, factor: null, score: 0, via: 'none', candidates: [] };
   const n = norm(desc);
   const mapped = d.supplierItems.find((s) => s.item_id && (!supplierId || s.supplier_id === supplierId) && norm(s.source_desc) === n);
   if (mapped) return { item_id: mapped.item_id, factor: mapped.factor, score: 1, via: 'supplier_map', candidates: [] };
-  const pool = d.items.filter((i) => i.status === 'active' && i.kind === 'raw');
+  const pool = d.items.filter((i) => i.status === 'active' && (i.kind === 'raw' || opts.includePrep));
   const names = (i: Item) => [i.name_en, i.name_ar, ...d.supplierItems.filter((s) => s.item_id === i.id).map((s) => s.source_desc)];
-  const candidates = pool.map((i) => ({ item_id: i.id, name_en: i.name_en, score: Math.max(...names(i).map((x) => similarity(desc, x))) }))
+  // Arabic words are also compared through the bilingual kitchen vocabulary (طماطم → tomatoes).
+  const en = toEnglishWords(desc);
+  const candidates = pool.map((i) => ({ item_id: i.id, name_en: i.name_en, score: Math.max(...names(i).map((x) => Math.max(similarity(desc, x), en !== desc ? similarity(en, x) : 0))) }))
     .filter((c) => c.score >= 0.25).sort((a, b) => b.score - a.score).slice(0, 4);
   const best = candidates[0];
   const sameUnitFactor = best ? d.supplierItems.find((s) => s.item_id === best.item_id && unit && s.unit === unit)?.factor ?? (unit && ['kg', 'l', 'pcs', 'كجم', 'كيلو'].includes(unit.toLowerCase()) ? 1 : null) : null;
@@ -56,4 +60,16 @@ export function duplicateProposals(d: Pick<Data, 'items' | 'merges' | 'movements
     ] });
   }
   return out.sort((a, b) => b.score - a.score);
+}
+
+/** Idea 5 — semantic matching: for lines the word rules could not map confidently, compare multilingual embeddings
+ *  of the description with every active item (name in both languages and known supplier descriptions). Still a
+ *  suggestion: the reviewer confirms it. Returns null when no embedding model is available. */
+export async function semanticMatch(env: EmbedEnv, d: Pick<Data, 'items' | 'supplierItems'>, desc: string, opts: { includePrep?: boolean } = {}) {
+  const pool = d.items.filter((i) => i.status === 'active' && (i.kind === 'raw' || opts.includePrep));
+  const labels = pool.map((i) => [i.name_en, i.name_ar, ...d.supplierItems.filter((s) => s.item_id === i.id).map((s) => s.source_desc)].join(' / '));
+  const vecs = await embed(env, [desc, ...labels]);
+  if (!vecs || vecs.length !== labels.length + 1) return null;
+  const ranked = pool.map((i, k) => ({ item_id: i.id, name_en: i.name_en, score: Math.round(cosine(vecs[0], vecs[k + 1]) * 100) / 100 })).sort((a, b) => b.score - a.score);
+  return { best: ranked[0], margin: Math.round((ranked[0].score - (ranked[1]?.score ?? 0)) * 100) / 100, candidates: ranked.slice(0, 4) };
 }

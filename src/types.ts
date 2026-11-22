@@ -60,6 +60,10 @@ export interface Policy {
   auto_accept_confidence: number; targets: Record<string, number>;
   fixed_costs: Record<string, number | null>; // monthly, per branch; null = not provided
   other_variable_pct: Record<string, number | null>; // non-food variable costs as % of net sales; null = not provided
+  /** POS pattern alerts stay off until the client confirms an HR policy for them. */
+  pos_patterns_enabled: boolean;
+  /** Target food cost % used to price event quotes and judge menu margins. */
+  event_food_cost_pct: number;
 }
 
 export interface Data {
@@ -67,4 +71,14 @@ export interface Data {
   locations: Location[]; users: User[]; suppliers: Supplier[]; items: Item[]; supplierItems: SupplierItem[]; merges: MergeProposal[];
   prices: PricePoint[]; menu: MenuItem[]; recipes: Recipe[]; movements: Movement[]; transfers: Transfer[]; sales: Sale[];
   counts: Count[]; waste: Waste[]; batches: Batch[]; invoices: Invoice[]; orders: PurchaseOrder[]; policy: Policy;
+  /** Supplier price quotes (not purchases): used for benchmarking, never for valuation. */
+  quotes: PricePoint[];
+  /** POS adjustments by shift and pseudonymous cashier code (voids, refunds, comps). */
+  posEvents: PosEvent[];
+  /** Planned events (party menus) that add to expected demand. */
+  plannedEvents: PlannedEvent[];
+  portionChecks: PortionCheck[];
 }
+export interface PosEvent { location_id: string; date: string; shift: 'day' | 'evening'; cashier: string; kind: 'void' | 'refund' | 'comp'; qty: number; value: number }
+export interface PlannedEvent { id: string; location_id: string; date: string; guests: number; title: string; lines: { item_id: string; qty_base: number }[]; menu: { menu_item_id: string; portions: number }[]; cost: number; quote: number; status: 'planned' | 'cancelled'; created_by: string }
+export interface PortionCheck { id: string; location_id: string; menu_item_id: string; item_id: string; standard_g: number; measured_g: number; method: 'scale' | 'photo'; confidence: number; at: string; by: string; note?: string | null }

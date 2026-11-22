@@ -30,7 +30,7 @@ function tiny(): Data {
             { location_id: 'BR', sale_date: '2026-03-04', menu_item_id: 'PIZZA', qty: 5, gross: 0, discount: 0, vat: 0, net: 0, flag: 'staff_meal' }],
     counts: [{ id: 'o', location_id: 'BR', count_date: '2026-03-01', kind: 'opening', status: 'approved', lines: { CHEESE: 5, BOX: 0 } },
              { id: 'c', location_id: 'BR', count_date: '2026-03-10', kind: 'closing', status: 'approved', lines: { CHEESE: 6, BOX: 5 } }],
-    waste: [], batches: [], invoices: [], orders: [], policy: P,
+    waste: [], batches: [], invoices: [], orders: [], policy: P, quotes: [], posEvents: [], plannedEvents: [], portionChecks: [],
   };
 }
 

@@ -21,14 +21,14 @@ export async function newSandbox(db: D1Database, today: string): Promise<Sandbox
 export async function load(db: D1Database, sb: Sandbox): Promise<Data & { alerts: any[] }> {
   const d = base(sb.today);
   const q = (sql: string) => db.prepare(sql).bind(sb.id);
-  const [items, sis, merges, prices, rv, rec, rl, inv, il, tr, tl, mv, ws, bt, po, pol, sales, settings, alerts] = (await db.batch([
+  const [items, sis, merges, prices, rv, rec, rl, inv, il, tr, tl, mv, ws, bt, po, pol, sales, settings, alerts, events, checks] = (await db.batch([
     q('SELECT * FROM items WHERE sb = ?'), q('SELECT * FROM supplier_items WHERE sb = ?'), q('SELECT * FROM merge_proposals WHERE sb = ?'),
     q('SELECT * FROM price_history WHERE sb = ?'), q('SELECT * FROM recipe_versions WHERE sb = ?'), q('SELECT * FROM recipes WHERE sb = ?'),
     q('SELECT * FROM recipe_lines WHERE sb = ?'), q('SELECT * FROM invoices WHERE sb = ?'), q('SELECT * FROM invoice_lines WHERE sb = ? ORDER BY invoice_id, line_no'),
     q('SELECT * FROM transfers WHERE sb = ?'), q('SELECT * FROM transfer_lines WHERE sb = ?'), q('SELECT * FROM stock_movements WHERE sb = ?'),
     q('SELECT * FROM waste_events WHERE sb = ?'), q('SELECT * FROM production_batches WHERE sb = ?'), q('SELECT * FROM purchase_orders WHERE sb = ?'),
     q('SELECT * FROM purchase_order_lines WHERE sb = ?'), q('SELECT * FROM sales_lines WHERE sb = ?'), q('SELECT * FROM settings WHERE sb = ?'),
-    q("SELECT * FROM alerts WHERE sb = ? ORDER BY at DESC LIMIT 100"),
+    q("SELECT * FROM alerts WHERE sb = ? ORDER BY at DESC LIMIT 100"), q('SELECT * FROM planned_events WHERE sb = ?'), q('SELECT * FROM portion_checks WHERE sb = ?'),
   ])).map((r) => r.results as any[]);
   const replace = <T extends { id: string }>(list: T[], rows: T[]) => { for (const r of rows) { const i = list.findIndex((x) => x.id === r.id); if (i >= 0) list[i] = r; else list.push(r); } };
   replace(d.items, items.map((r): Item => ({ ...r, food: !!r.food || r.category !== 'packaging', merged_into: r.merged_into || null })) as Item[]);
@@ -49,6 +49,8 @@ export async function load(db: D1Database, sb: Sandbox): Promise<Data & { alerts
   d.batches.push(...(bt as Batch[]));
   replace(d.orders, po.map((o): PurchaseOrder => ({ ...o, lines: pol.filter((l) => l.po_id === o.id) })));
   d.sales.push(...(sales as Sale[]));
+  d.plannedEvents.push(...events.map((e) => ({ ...e, lines: J(e.lines, []), menu: J(e.menu, []) })));
+  d.portionChecks.push(...(checks as any[]));
   const pset = settings.find((s) => s.key === 'policy');
   if (pset) d.policy = { ...DEFAULT_POLICY, ...J(pset.value, {}) };
   return Object.assign(d, { alerts: alerts.map((a) => ({ ...a, detail: J(a.detail, {}) })) });
@@ -100,7 +102,7 @@ export const putMerge = (db: D1Database, sb: string, m: MergeProposal): Stmt =>
 export async function purge(db: D1Database, hours: number) {
   const cutoff = new Date(Date.now() - hours * 3_600_000).toISOString();
   const old = (await db.prepare('SELECT id FROM sandboxes WHERE created_utc < ? LIMIT 50').bind(cutoff).all<{ id: string }>()).results.map((r) => r.id);
-  const tables = ['items', 'supplier_items', 'merge_proposals', 'price_history', 'recipes', 'recipe_versions', 'recipe_lines', 'documents', 'invoices', 'invoice_lines', 'review_actions', 'transfers', 'transfer_lines', 'stock_movements', 'stock_counts', 'stock_count_lines', 'pos_imports', 'sales_lines', 'production_batches', 'waste_events', 'cost_runs', 'cost_run_lines', 'purchase_orders', 'purchase_order_lines', 'recommendations', 'alerts', 'settings', 'agent_runs', 'audit_events'];
+  const tables = ['items', 'supplier_items', 'merge_proposals', 'price_history', 'recipes', 'recipe_versions', 'recipe_lines', 'documents', 'invoices', 'invoice_lines', 'review_actions', 'transfers', 'transfer_lines', 'stock_movements', 'stock_counts', 'stock_count_lines', 'pos_imports', 'sales_lines', 'production_batches', 'waste_events', 'cost_runs', 'cost_run_lines', 'purchase_orders', 'purchase_order_lines', 'recommendations', 'alerts', 'settings', 'agent_runs', 'audit_events', 'planned_events', 'portion_checks'];
   for (const id of old) await db.batch([...tables.map((t) => db.prepare(`DELETE FROM ${t} WHERE sb = ?`).bind(id)), db.prepare('DELETE FROM sandboxes WHERE id = ?').bind(id)]);
   return old.length;
 }

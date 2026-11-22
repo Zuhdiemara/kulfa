@@ -87,5 +87,5 @@ test('Receipt SLA: the old partial transfer is overdue; confirmation times are m
   const d = data();
   assert.ok(overdue(d, `${d.today}T12:00:00`, 24).some((t) => t.status === 'partially_received'));
   const s = confirmationStats(d, d.period_from, d.period_to);
-  assert.ok(s.n > 20 && s.within_24h_pct! < 100 && s.within_24h_pct! > 50);
+  assert.ok(s.n > 20 && s.within_24h_pct! < 80 && s.within_24h_pct! > 20); // the brief: confirmations usually take days
 });

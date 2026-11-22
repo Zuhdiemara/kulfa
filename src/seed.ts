@@ -6,9 +6,9 @@
 //  - the poultry supplier raised chicken breast 15% six days ago;
 //  - two event platters at Branch A have no recipe (uncovered sales);
 //  - a kitchen-to-branch transfer was only partly received five days ago and is still open.
-import { addDays, at, weekday } from './dates.ts';
+import { addDays, at, daysBetween, weekday } from './dates.ts';
 import { effects as effectsLite } from './ledger.ts';
-import type { Batch, Count, Data, Invoice, Item, Location, MenuItem, Movement, Policy, PricePoint, Recipe, Sale, Supplier, SupplierItem, Transfer, User, Waste } from './types.ts';
+import type { Batch, Count, Data, PosEvent, Invoice, Item, Location, MenuItem, Movement, Policy, PricePoint, Recipe, Sale, Supplier, SupplierItem, Transfer, User, Waste } from './types.ts';
 
 export const DAYS = 28;
 export const LOCATIONS: Location[] = [
@@ -36,6 +36,7 @@ export const SUPPLIERS: Supplier[] = [
   { id: 'S-DRY', name_en: 'Qasr Dry Goods', name_ar: 'مواد القصر الغذائية', terms: 'credit', lead_days: 3, vat_registered: true, active: true },
   { id: 'S-BAKE', name_en: 'Furn Bakery', name_ar: 'مخبز الفرن', terms: 'cash', lead_days: 1, vat_registered: true, active: true },
   { id: 'S-VEG', name_en: 'Bustan Fresh', name_ar: 'خضار البستان', terms: 'cash', lead_days: 0, vat_registered: false, active: true, direct: true },
+  { id: 'S-POULTRY2', name_en: 'Rimal Poultry', name_ar: 'دواجن الرمال', terms: 'credit', lead_days: 1, vat_registered: true, active: true },
   { id: 'S-PACK', name_en: 'Sundooq Packaging', name_ar: 'صندوق للتغليف', terms: 'cash', lead_days: 3, vat_registered: true, active: true },
 ];
 
@@ -147,7 +148,7 @@ export const DEFAULT_POLICY: Policy = {
   valuation: 'weighted_average', vat_rate: null, vat_confirmed: false, staff_meals: 'consumption_only', refunds: 'consumption_kept',
   packaging_in_food_cost: false, price_alert_pct: 5, variance_alert_pts: 2, transfer_sla_hours: 24, cash_cap_daily: 600,
   review_days: 2, service_z: 1.28, auto_accept_confidence: 0.9, targets: { B1: 27, B2: 27 },
-  fixed_costs: { B1: null, B2: null }, other_variable_pct: { B1: null, B2: null },
+  fixed_costs: { B1: null, B2: null }, other_variable_pct: { B1: null, B2: null }, pos_patterns_enabled: false, event_food_cost_pct: 30,
 };
 
 /** Deterministic pseudo-random numbers, so the same day always produces the same dataset. */
@@ -223,7 +224,7 @@ export function seed(today: string): Data {
 
   // 2. Opening stock: three days of usage at branches and the kitchen, a week at the warehouse.
   const avg = (loc: 'B1' | 'B2', item: string) => usage[loc].slice(0, 7).reduce((s, u) => s + (u[item] || 0), 0) / 7;
-  for (const b of ['B1', 'B2'] as const) for (const it of new Set(usage[b].flatMap((u) => Object.keys(u)))) add(b, it, r2(avg(b, it) * 3));
+  for (const b of ['B1', 'B2'] as const) for (const it of new Set(usage[b].flatMap((u) => Object.keys(u)))) add(b, it, r2(avg(b, it) * (it.startsWith('P-') ? 1 : 3)));
   // Kitchen production plan: every second day, enough prep for the next two days (+3%).
   const ckUse: Record<string, number>[] = days.map(() => ({}));
   const plan: { di: number; recipe: string; out: number }[] = [];
@@ -276,6 +277,8 @@ export function seed(today: string): Data {
     let p = BASE_PRICE[item] * (0.98 + rand() * 0.04);
     if (item === 'I-CHK' && d >= addDays(today, -6)) p = 27.6;
     if (item === 'I-CHK' && d < addDays(today, -6)) p = 24;
+    // Frying oil creeps up about 1% a week: small steps nobody notices on one invoice.
+    if (item === 'I-OIL') p = r2(BASE_PRICE['I-OIL'] * (1 + 0.0015 * daysBetween(from, d)));
     return r2(p);
   };
 
@@ -309,7 +312,9 @@ export function seed(today: string): Data {
     // Supplier deliveries into the warehouse.
     for (const [sup, every] of Object.entries(supplierDays)) {
       if (di % every !== 0) continue;
-      const want = need(di, every + 2, ['B1', 'B2', 'CK'], (it) => (RAW.find((r) => r[0] === it)?.[6] === sup) || (it === 'I-MOZ2' && sup === 'S-DAIRY'));
+      // Short-shelf-life suppliers deliver only what is needed until the next delivery (plus 8%); others a little more.
+      const shortLife = RAW.some((r) => r[6] === sup && (r[9] ?? 99) <= 5);
+      const want = need(di, every + (shortLife ? 0 : 2), ['B1', 'B2', 'CK'], (it) => (RAW.find((r) => r[0] === it)?.[6] === sup) || (it === 'I-MOZ2' && sup === 'S-DAIRY'));
       const lines = Object.entries(want).map(([item, q]) => {
         const onHand = stock.WH[item] || 0, gap = q * 1.08 - onHand;
         const s = SUPPLIER_ITEMS.find((x) => x.supplier_id === sup && x.item_id === item)!;
@@ -318,6 +323,7 @@ export function seed(today: string): Data {
       if (lines.length) invoice(sup, 'WH', d, lines);
     }
     // Direct vegetables to each branch and the kitchen, every second day, paid in cash.
+    if (di === DAYS - 4) invoice('S-VEG', 'B2', d, [{ item: 'I-LET', qty: 25, price: priceOn('I-LET', d) }]); // over-ordered lettuce
     if (di % 2 === 0) for (const loc of ['B1', 'B2', 'CK'] as const) {
       const want = need(di, 2, [loc], (it) => VEG.has(it));
       const lines = Object.entries(want).map(([item, q]) => ({ item, qty: up(Math.max(0, q * 1.06 - (stock[loc][item] || 0)), 0.5), price: priceOn(item, d) })).filter((l) => l.qty > 0);
@@ -390,7 +396,21 @@ export function seed(today: string): Data {
   open('allocated', 'WH', 'CK', whNeed('CK'), 'U-CK');
   open('submitted', 'WH', 'B2', Object.fromEntries(Object.entries({ 'I-FLOUR': 10, 'I-CHED': 3, 'I-BUN': 120, 'I-CUP': 150 }).map(([k, q]) => [k, Math.min(q, Math.floor((whClose[k] || 0) / 4))] as [string, number]).filter(([, q]) => q > 0)), 'U-BM2');
 
+  // Quotes from a second poultry supplier (price lists, not purchases).
+  const quotes: Data['quotes'] = [0, 10, 20].map((k, i) => ({ id: `QT-${i + 1}`, item_id: 'I-CHK', supplier_id: 'S-POULTRY2', price_base: k < 20 ? 25.2 : 26.4, qty_base: 0, effective: addDays(from, k), invoice_id: null }));
+  // POS adjustments by shift and pseudonymous cashier code. Planted: one evening cashier at Branch A voids far more than peers.
+  const posEvents: PosEvent[] = [];
+  for (const d of days) for (const b of ['B1', 'B2'] as const) for (const [shift, cashiers] of [['day', ['C1', 'C2']], ['evening', ['C3', 'C4']]] as const) for (const c of cashiers) {
+    const rate = b === 'B1' && c === 'C3' ? 6 : 1.6;
+    const voids = Math.floor(rate * (0.6 + rand() * 0.8)), refunds = rand() < 0.25 ? 1 : 0;
+    if (voids) posEvents.push({ location_id: b, date: d, shift, cashier: `${b}-${c}`, kind: 'void', qty: voids, value: r2(voids * (25 + rand() * 15)) });
+    if (refunds) posEvents.push({ location_id: b, date: d, shift, cashier: `${b}-${c}`, kind: 'refund', qty: 1, value: r2(20 + rand() * 30) });
+  }
+
   return {
+    quotes, posEvents, plannedEvents: [],
+    // Portion checks weighed at the pass (Branch A's pizza cheese is heavy, as its variance suggests).
+    portionChecks: [196, 208, 189, 214, 201, 199, 163, 158, 166].map((g, i) => ({ id: `PC-${i + 1}`, location_id: i < 6 ? 'B1' : 'B2', menu_item_id: 'M-PIZ', item_id: i < 6 ? 'I-MOZ' : 'I-MOZ2', standard_g: 160, measured_g: g, method: 'scale' as const, confidence: 1, at: at(addDays(today, -1 - (i % 5)), '13:30'), by: i < 6 ? 'U-BM1' : 'U-BM2', note: null })),
     today, period_from: from, period_to: to, locations: LOCATIONS, users: USERS, suppliers: SUPPLIERS, items, supplierItems: SUPPLIER_ITEMS, merges: [],
     prices, menu, recipes, movements, transfers, sales, counts, waste, batches, invoices, orders: [], policy: structuredClone(DEFAULT_POLICY),
   };
@@ -405,5 +425,5 @@ export function base(today: string): Data {
   const b = cache.get(today)!;
   return { ...b, items: [...b.items], supplierItems: [...b.supplierItems], merges: [], prices: [...b.prices], recipes: structuredClone(b.recipes),
     movements: [...b.movements], transfers: [...b.transfers], sales: [...b.sales], counts: [...b.counts], waste: [...b.waste], batches: [...b.batches],
-    invoices: [...b.invoices], orders: [], policy: structuredClone(b.policy) };
+    invoices: [...b.invoices], orders: [], policy: structuredClone(b.policy), plannedEvents: [], portionChecks: [...b.portionChecks] };
 }
