@@ -122,6 +122,8 @@ const PREP_RECIPES: Record<string, { out: string; qty: number; yield: number; li
 const BASE_QTY: Record<string, number> = { 'M-BURG': 60, 'M-CHB': 35, 'M-PIZ': 40, 'M-CPZ': 30, 'M-PAS': 25, 'M-SHW': 120, 'M-SHP': 40, 'M-FRY': 110, 'M-SAL': 30, 'M-LAT': 70, 'M-CAKE': 20 };
 const BRANCH_SCALE: Record<string, number> = { B1: 1, B2: 0.7 };
 const DAY_FACTOR = [1.05, 0.9, 0.9, 0.95, 1.2, 1.3, 1.1]; // Sun..Sat (Thursday and Friday evenings are busiest)
+// Planted sales habits for the profit analytics: Branch B sells fewer fries and lattes per main; Branch A fewer desserts.
+const MIX: Record<string, Record<string, number>> = { B1: { 'M-CAKE': 0.65 }, B2: { 'M-FRY': 0.72, 'M-LAT': 0.78 } };
 // Hidden reality (what the analysis should uncover): actual usage factors per branch and item.
 const OVERUSE: Record<string, L> = { B1: { 'I-MOZ': 1.28, 'P-CHKCOOK': 1.14, 'I-BEEF': 1.09, 'I-TOM': 1.25, 'I-CHED': 1.12, 'I-LET': 1.18, 'I-POT': 1.1, 'I-OIL': 1.2 }, B2: { 'I-MOZ': 1.03 } };
 const DEFAULT_OVERUSE: Record<string, number> = { B1: 1.02, B2: 1.012, CK: 1.0 };
@@ -203,7 +205,7 @@ export function seed(today: string): Data {
       const u: Record<string, number> = {};
       const use = (item: string, q: number) => { const k = code(b, item); u[k] = (u[k] || 0) + q; if (item.startsWith('P-')) prepNeed[item] = (prepNeed[item] || 0) + q; };
       for (const [m, base] of Object.entries(BASE_QTY)) {
-        const qty = Math.max(0, Math.round(base * BRANCH_SCALE[b] * DAY_FACTOR[weekday(d)] * (0.85 + rand() * 0.3)));
+        const qty = Math.max(0, Math.round(base * BRANCH_SCALE[b] * (MIX[b]?.[m] ?? 1) * DAY_FACTOR[weekday(d)] * (0.85 + rand() * 0.3)));
         const price = MENU.find((x) => x[0] === m)![3], gross = r2(qty * price), net = r2(gross / 1.15);
         sales.push({ location_id: b, sale_date: d, menu_item_id: m, qty, gross, discount: 0, vat: r2(gross - net), net, flag: 'normal' });
         for (const [it, q] of Object.entries(MENU_RECIPES[m])) use(it, q * qty * (OVERUSE[b]?.[it] ?? DEFAULT_OVERUSE[b]));
