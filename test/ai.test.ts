@@ -15,6 +15,7 @@ import { calendar, seasonalForecast } from '../src/ai/seasonal.ts';
 import { benchmark, negotiationDraft } from '../src/ai/suppliers.ts';
 import { parseRules, parseVoice } from '../src/ai/voice.ts';
 import { addDays } from '../src/dates.ts';
+import { costRun } from '../src/cost.ts';
 import { recommendations } from '../src/forecast.ts';
 import { matchLine, semanticMatch } from '../src/matching.ts';
 import { data, TODAY, user } from './helpers.ts';
@@ -81,7 +82,7 @@ test('3. Count plan: the items behind the unexplained usage come first, with rea
 test('4. Morning message: Arabic and English from engine numbers; invented numbers are rejected', async () => {
   const d = data();
   const ar = await briefMessage({ AI_OFF: true } as any, d, 'B1', 'ar');
-  assert.match(ar.text, /صباح الخير/); assert.match(ar.text, /30\.3٪/);
+  assert.match(ar.text, /صباح الخير/); assert.ok(ar.text.includes(`${Math.round(costRun(d, 'B1').totals.actual_pct! * 10) / 10}٪`));
   const en = await briefMessage({ AI_OFF: true } as any, d, 'B1', 'en');
   assert.match(en.text, /Good morning/); assert.ok(en.text.split('\n').length <= 3);
   const lied = await briefMessage(fake('Branch A will save SAR 77,777 this month.') as any, d, 'B1', 'en');
