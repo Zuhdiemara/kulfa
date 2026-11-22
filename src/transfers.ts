@@ -17,15 +17,15 @@ export interface ReceiveLine { item_id: string; received: number; damaged?: numb
 export type Result = { ok: true; transfer: Transfer; movements: Movement[]; replay?: boolean } | { ok: false; error: string };
 
 export function act(d: Pick<Data, 'movements' | 'transfers'>, t0: Transfer, action: TransferAction, user: User, at: string, input: { allocations?: Record<string, number>; lines?: ReceiveLine[]; request_id?: string } = {}): Result {
-  // A replayed request (same request id) changes nothing: not the stock, not the transfer.
-  if (input.request_id && d.movements.some((m) => m.ref_id === t0.id && m.idem_key.startsWith(`transfer:${t0.id}:${action}:`) && m.idem_key.endsWith(`:${input.request_id}`)))
-    return { ok: true, transfer: t0, movements: [], replay: true };
   const t: Transfer = structuredClone(t0);
-  if (!NEXT[action].includes(t.status)) return { ok: false, error: `A transfer that is ${t.status.replace('_', ' ')} can't be ${action === 'dispatch' ? 'dispatched' : action + 'd'}.` };
   const perm = { approve: 'transfer_approve', reject: 'transfer_approve', allocate: 'transfer_allocate', dispatch: 'transfer_dispatch', receive: 'transfer_receive', close: 'transfer_close', cancel: 'transfer_approve' } as const;
   if (!can(user, perm[action]) && !(action === 'cancel' && t.requested_by === user.id)) return { ok: false, error: `Your role can't ${action} transfers.` };
   const site = action === 'receive' ? t.to_loc : t.from_loc;
   if (!sees(user, site)) return { ok: false, error: 'This transfer is outside your locations.' };
+  // Permission first, then: a replayed request (same request id) changes nothing: not the stock, not the transfer.
+  if (input.request_id && d.movements.some((m) => m.ref_id === t0.id && m.idem_key.startsWith(`transfer:${t0.id}:${action}:`) && m.idem_key.endsWith(`:${input.request_id}`)))
+    return { ok: true, transfer: t0, movements: [], replay: true };
+  if (!NEXT[action].includes(t.status)) return { ok: false, error: `A transfer that is ${t.status.replace('_', ' ')} can't be ${action === 'dispatch' ? 'dispatched' : action + 'd'}.` };
   const mv: Movement[] = [];
   const m = (type: Movement['type'], item: string, qty: number) => mv.push({ id: `MV-${t.id}-${action}-${item}-${at.replace(/\D/g, '')}`, type, item_id: item, qty_base: r3(qty), from_loc: t.from_loc, to_loc: t.to_loc, event_at: at, recorded_at: at, ref_type: 'transfer', ref_id: t.id, actor: user.id, approved_by: null, idem_key: `transfer:${t.id}:${action}:${item}:${input.request_id || seq(type, item)}` });
   // Without a client request id, the n-th movement of this kind for this transfer and item gets key n.

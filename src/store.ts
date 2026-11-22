@@ -102,7 +102,7 @@ export const putMerge = (db: D1Database, sb: string, m: MergeProposal): Stmt =>
 export async function purge(db: D1Database, hours: number) {
   const cutoff = new Date(Date.now() - hours * 3_600_000).toISOString();
   const old = (await db.prepare('SELECT id FROM sandboxes WHERE created_utc < ? LIMIT 50').bind(cutoff).all<{ id: string }>()).results.map((r) => r.id);
-  const tables = ['items', 'supplier_items', 'merge_proposals', 'price_history', 'recipes', 'recipe_versions', 'recipe_lines', 'documents', 'invoices', 'invoice_lines', 'review_actions', 'transfers', 'transfer_lines', 'stock_movements', 'stock_counts', 'stock_count_lines', 'pos_imports', 'sales_lines', 'production_batches', 'waste_events', 'cost_runs', 'cost_run_lines', 'purchase_orders', 'purchase_order_lines', 'recommendations', 'alerts', 'settings', 'agent_runs', 'audit_events', 'planned_events', 'portion_checks'];
+  const tables = ['items', 'supplier_items', 'merge_proposals', 'price_history', 'recipes', 'recipe_versions', 'recipe_lines', 'documents', 'invoices', 'invoice_lines', 'review_actions', 'transfers', 'transfer_lines', 'stock_movements', 'stock_counts', 'stock_count_lines', 'pos_imports', 'sales_lines', 'production_batches', 'waste_events', 'cost_runs', 'cost_run_lines', 'purchase_orders', 'purchase_order_lines', 'recommendations', 'alerts', 'settings', 'agent_runs', 'audit_events', 'planned_events', 'portion_checks', 'tasks', 'autopilot_runs'];
   for (const id of old) await db.batch([...tables.map((t) => db.prepare(`DELETE FROM ${t} WHERE sb = ?`).bind(id)), db.prepare('DELETE FROM sandboxes WHERE id = ?').bind(id)]);
   return old.length;
 }

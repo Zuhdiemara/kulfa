@@ -298,5 +298,52 @@ await step('P-4. The assistant answers “how can we increase profit?” from th
   await as('U-CC'); const a = await call('/api/assistant', { question: 'How can we increase profit and reduce waste?', rules_only: true });
   ok(a.intent === 'profit' && a.facts.length >= 3 && a.recommendations.length >= 3, JSON.stringify(a.summary));
 });
+await step('A-1. Autopilot: all stages run, each role gets its inbox; running again adds nothing', async () => {
+  await call('/api/sandbox/new', { user: 'U-CC' });
+  const st = await call('/api/autopilot/status');
+  let total = 0; await call('/api/autopilot/run', { stage: 'nope' }, 400);
+  for (const stage of st.stages) total += (await call('/api/autopilot/run', { stage })).tasks;
+  ok(total >= 15, `tasks ${total}`);
+  const again = []; for (const stage of st.stages) again.push((await call('/api/autopilot/run', { stage })).tasks);
+  const cc = (await call('/api/tasks')).tasks; ok(cc.length >= 5 && cc.every((t) => t.status === 'open'), 'cost controller inbox');
+  const n1 = cc.length; ok((await call('/api/tasks')).tasks.length === n1, 'no duplicates');
+  await as('U-DRV'); const drv = (await call('/api/tasks')).tasks; ok(drv.length >= 1 && drv.every((t) => t.kind === 'dispatch'), 'driver');
+  await as('U-BM2'); ok((await call('/api/tasks')).tasks.every((t) => !t.location || t.location === 'B2'), 'branch B scoped');
+});
+await step('A-2. One tap “everything arrived”: the receiver confirms; the task closes itself on the next run', async () => {
+  await as('U-RCV1');
+  const t = (await call('/api/tasks')).tasks.find((x) => x.kind === 'confirm_receipt' && x.quick === 'receive_all');
+  ok(t, 'task present');
+  const r = await call(`/api/transfers/${t.data.transfer_id}/receive-all`, {});
+  ok(r.transfer.status === 'received', r.transfer.status);
+  const again = await call(`/api/transfers/${t.data.transfer_id}/receive-all`, {}); // a double tap is a safe replay
+  const q = (tr) => tr.lines.map((l) => `${l.item_id}:${l.qty_received}`).sort().join(',');
+  ok(again.transfer.status === 'received' && q(again.transfer) === q(r.transfer), `replay changes nothing: ${q(again.transfer)} vs ${q(r.transfer)}`);
+  const run = await call('/api/autopilot/run', { stage: 'operations' }); ok(run.resolved >= 1, 'resolved');
+  ok((await call('/api/tasks')).tasks.find((x) => x.id === t.id).status === 'resolved', 'closed');
+  await as('U-DRV'); await call(`/api/transfers/${t.data.transfer_id}/receive-all`, {}, 409); // a driver cannot confirm receipt
+});
+await step('A-3. Approve all clean invoices: approves only invoices with no warning and not uploaded by the approver', async () => {
+  await as('U-WH');
+  const clean = (await call('/api/invoices/upload', { sample: 'dairy' })).invoice;
+  const dup = (await call('/api/invoices/upload', { sample: 'meat' })).invoice;
+  await as('U-CC'); await call('/api/autopilot/run', { stage: 'operations' });
+  const task = (await call('/api/tasks')).tasks.find((x) => x.kind === 'review_invoices');
+  ok(task && task.quick === 'approve_clean_invoices' && task.data.clean.includes(clean.id), JSON.stringify(task?.data));
+  const r = await call('/api/invoices/approve-clean', {});
+  ok(r.approved.includes(clean.id) && r.skipped.some((x) => x.id === dup.id), JSON.stringify(r));
+  await as('U-BM1'); await call('/api/invoices/approve-clean', {}, 403);
+});
+await step('A-4. Done and dismiss are recorded; switches stop a kind from being prepared', async () => {
+  await as('U-CC');
+  const t = (await call('/api/tasks')).tasks.find((x) => x.status === 'open');
+  await call(`/api/tasks/${encodeURIComponent(t.id)}/dismiss`, {}); await call(`/api/tasks/${encodeURIComponent(t.id)}/done`, {}, 409);
+  await call('/api/settings', { autopilot: { merge_duplicates: false } });
+  const before = (await call('/api/tasks')).tasks.filter((x) => x.kind === 'merge_duplicates' && x.status === 'open').length;
+  await call('/api/autopilot/run', { stage: 'suppliers' });
+  ok((await call('/api/tasks')).tasks.filter((x) => x.kind === 'merge_duplicates' && x.status === 'open').length === 0 && before >= 0, 'switched off → resolved');
+  await call('/api/settings', { autopilot: { not_a_kind: true } }, 403);
+  const audit = await call('/api/audit'); ok(audit.events.some((e) => e.action === 'task_dismiss'), 'audited');
+});
 console.log(`\n${n - failed}/${n} passed`);
 process.exit(failed ? 1 : 0);

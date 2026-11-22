@@ -19,7 +19,7 @@ The principle: **AI reads, matches, forecasts and drafts. Deterministic rules co
 | Assistant explains a variance from engine outputs with references | Assistant | e2e 10 · `assistant.test.ts` |
 | Unauthorised users can't approve or post | Switch role in the header and try | e2e 2, 5, 7, 12, 13, 15, 17 · `auth.ts` |
 | Mobile spot counts, approved by someone else | Inventory → Count items here | e2e 16b |
-| Critical formulas and state transitions tested | — | 54 unit tests, 36 end-to-end steps |
+| Critical formulas and state transitions tested | — | 60 unit tests, 40 end-to-end steps |
 
 Planted in the fictional data for the demo to find: Branch A over-portions mozzarella and cooked chicken; Branch B's mozzarella sits under a duplicate item code (merge it and the "variance" disappears); the poultry supplier raised chicken 15%; two event platters have no recipe; one kitchen-to-branch transfer was only partly received; the kitchen uses more raw chicken than its recipe (yield).
 
@@ -42,6 +42,13 @@ The rule for all of them: **the AI drafts or ranks, rules compute, a person conf
 | 11 | Supplier benchmark + negotiation draft | LLM rewording, number-checked | Cheaper quotes, price-creep slope, templates in AR/EN | ai 11, e2e AI-11 |
 | 12 | Use before expiry | — | FIFO age vs shelf life, only surplus that won't be used in time; dish or transfer suggestion | ai 12, e2e AI-12 |
 | 13 | POS pattern alerts | — | Exact Poisson test vs same-shift peers; **off until an HR policy is confirmed**; pseudonymous; managers only | ai 13, e2e AI-13 |
+
+## Autopilot and inbox
+
+Every morning the autopilot reads the whole operation and prepares a task inbox per role (`src/ai/autopilot.ts`): deliveries to dispatch or confirm (and overdue ones), invoices waiting, spot counts, the kitchen production plan, stock to use before expiry, purchase drafts, supplier prices, duplicate items, missing recipes, variance above threshold, POS patterns (if enabled) and the profit digest.
+- It **prepares and reminds; it never posts stock or money**. One-tap actions go through the normal checked routes: “everything arrived” (the receiver confirms, replay-safe) and “approve all clean invoices” (no warnings, never the uploader's own).
+- Task ids are stable per day, so re-running adds nothing; tasks whose condition is gone close themselves (“resolved”).
+- Each kind can be switched off in Settings. Runs are split into short stages (each 1–13 ms) that the app fires in the background on first use each day; in production this is a scheduled job.
 
 ## Profit studio
 
@@ -78,10 +85,10 @@ Key rules in code:
 ```bash
 npm install            # TypeScript + types (wrangler via npx)
 npm run typecheck
-npm test               # 54 unit tests
+npm test               # 60 unit tests
 npx wrangler d1 migrations apply kulfa --local
 npx wrangler dev --port 8812 --var LLM_CHAIN:none --var VISION_CHAIN:none
-node eval/e2e.mjs http://127.0.0.1:8812   # 36 end-to-end steps (acceptance criteria, 13 AI features, profit studio)
+node eval/e2e.mjs http://127.0.0.1:8812   # 40 end-to-end steps (acceptance criteria, 13 AI features, profit studio, autopilot)
 ```
 
 ## Deploy (Cloudflare free plan)

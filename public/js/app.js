@@ -30,15 +30,16 @@ const locSelect = (id, val, kinds = ['branch', 'kitchen', 'warehouse']) => `<sel
 
 // --- Navigation -------------------------------------------------------------------------------------------------------
 const NAV = [
+  ['inbox', () => true],
   ['overview', () => can('view_group')], ['brief', () => S.user.role !== 'driver' && S.user.role !== 'admin'], ['variance', () => !['driver', 'receiver', 'admin'].includes(S.user.role)],
   ['assistant', () => can('assistant')], ['profit', () => can('view_group') || S.user.role === 'branch_manager'], ['ai', () => S.user.role !== 'driver'], ['sep_ops'], ['invoices', () => can('invoice_upload') || can('invoice_approve')], ['transfers', () => ['transfer_request', 'transfer_approve', 'transfer_dispatch', 'transfer_receive'].some(can)],
   ['inventory', () => S.user.role !== 'driver'], ['production', () => can('production_record')], ['waste', () => can('waste_log')], ['purchasing', () => can('recommend_view')],
   ['sep_ctl'], ['master', () => can('mapping_edit') || can('view_group')], ['recipes', () => can('view_group') || can('production_record')], ['anomalies', () => can('view_group') || S.user.role === 'branch_manager'],
   ['reports', () => can('view_group')], ['audit', () => can('audit_view')], ['settings', () => true],
 ];
-const HOME = { ceo: 'overview', cost_controller: 'overview', procurement: 'purchasing', warehouse: 'transfers', branch_manager: 'brief', receiver: 'transfers', driver: 'transfers', kitchen: 'production', admin: 'settings' };
+const HOME = { ceo: 'overview', cost_controller: 'inbox', procurement: 'inbox', warehouse: 'inbox', branch_manager: 'inbox', receiver: 'inbox', driver: 'inbox', kitchen: 'inbox', admin: 'settings' };
 function renderNav(cur) {
-  $('#nav').innerHTML = NAV.map(([k, ok]) => k.startsWith('sep_') ? `<div class="sep">${k === 'sep_ops' ? A('Operations', 'العمليات') : A('Control', 'الرقابة')}</div>` : ok() ? `<a href="#${k}" class="${k === cur ? 'on' : ''}">${t('nav_' + k)}</a>` : '').join('');
+  $('#nav').innerHTML = NAV.map(([k, ok]) => k.startsWith('sep_') ? `<div class="sep">${k === 'sep_ops' ? A('Operations', 'العمليات') : A('Control', 'الرقابة')}</div>` : ok() ? `<a href="#${k}" class="${k === cur ? 'on' : ''}">${t('nav_' + k)}${k === 'inbox' && INBOX.open ? ` <span class="pill warn">${INBOX.open}</span>` : ''}</a>` : '').join('');
 }
 function chrome() {
   $('#banner').textContent = t('demo_banner'); $('#brand-tag').textContent = t('tagline'); $('#brand-name').textContent = t('brand');
@@ -46,9 +47,9 @@ function chrome() {
   $('#who').innerHTML = S.users.map((u) => `<option value="${u.id}" ${u.id === S.user.id ? 'selected' : ''}>${esc(roleName(u))}</option>`).join('');
 }
 const roleName = (u) => A(u.name, { 'U-CEO': 'الرئيس التنفيذي', 'U-CC': 'مراقب التكاليف', 'U-PROC': 'مدير المشتريات', 'U-WH': 'مدير المستودع', 'U-BM1': 'مدير الفرع أ', 'U-BM2': 'مدير الفرع ب', 'U-RCV1': 'مستلم الفرع أ', 'U-DRV': 'السائق', 'U-CK': 'مدير المطبخ المركزي', 'U-ADM': 'مسؤول النظام' }[u.id] || u.name);
-$('#who').onchange = async (e) => { await api('/api/session', { body: { user: e.target.value } }); S = await api('/api/session'); location.hash = HOME[S.user.role]; route(); };
+$('#who').onchange = async (e) => { await api('/api/session', { body: { user: e.target.value } }); S = await api('/api/session'); location.hash = HOME[S.user.role]; route(); autopilot(); };
 $('#lang').onclick = () => { setLang(lang === 'ar' ? 'en' : 'ar'); chrome(); route(); };
-$('#reset').onclick = async () => { if (!confirm(A('Start a fresh copy of the demo data? Your changes in this copy will be gone.', 'هل تبدأ نسخة جديدة من البيانات؟ ستُفقد تغييراتك في هذه النسخة.'))) return; await api('/api/sandbox/new', { body: { user: S.user.id } }); S = await api('/api/session'); route(); toast(t('done')); };
+$('#reset').onclick = async () => { if (!confirm(A('Start a fresh copy of the demo data? Your changes in this copy will be gone.', 'هل تبدأ نسخة جديدة من البيانات؟ ستُفقد تغييراتك في هذه النسخة.'))) return; await api('/api/sandbox/new', { body: { user: S.user.id } }); S = await api('/api/session'); route(); autopilot(); toast(t('done')); };
 
 async function route() {
   const v = (location.hash.slice(1) || HOME[S.user.role]).split('/')[0];
@@ -381,6 +382,13 @@ const VIEWS = {
       ${branches.map((b) => `<tr><td>${esc(nm(b))}</td><td><input type="number" step="0.5" data-t="${b.id}" value="${P.targets[b.id] ?? ''}" ${ed}></td><td><input type="number" data-f="${b.id}" value="${P.fixed_costs[b.id] ?? ''}" placeholder="${A('not provided', 'غير مقدّم')}" ${ed}></td><td><input type="number" step="0.5" data-o="${b.id}" value="${P.other_variable_pct[b.id] ?? ''}" placeholder="${A('not provided', 'غير مقدّم')}" ${ed}></td></tr>`).join('')}</tbody></table></div>
       ${j.can_edit ? `<button id="ssave" style="margin-top:10px">${t('save')}</button>` : `<p class="small muted">${A('Only the cost controller or an administrator can change policies. Every change is audited.', 'تغيير السياسات لمراقب التكاليف أو المسؤول فقط. وكل تغيير يُدقق.')}</p>`}</div>
     <div class="card" style="margin-top:14px"><h2>${A('About this demo', 'عن هذا العرض')}</h2><p class="small">${A('Free-tier stack: Cloudflare Workers, D1 and static assets; Groq and Workers AI free tiers for reading photos and wording answers, with a daily cap after which everything runs on rules. Each visitor gets a private copy of the fictional data for 48 hours. Production would use the client’s identity provider, a document-AI service and a managed database in-region.', 'بنية مجانية: Cloudflare Workers وD1؛ وطبقات Groq وWorkers AI المجانية لقراءة الصور وصياغة الإجابات مع حد يومي تعمل بعده القواعد وحدها. لكل زائر نسخة خاصة من البيانات الوهمية لمدة 48 ساعة.')}</p><p class="small muted">v${esc(S.version)} · ${A('sandbox', 'النسخة')} ${esc(S.sandbox)}</p></div>`;
+    const ap = await api('/api/autopilot/status');
+    const box = document.createElement('div'); box.className = 'card'; box.style.marginTop = '14px';
+    box.innerHTML = `<h2>${A('Autopilot', 'الطيار الآلي')}</h2><p class="small muted">${A('Each morning it prepares these tasks for the right roles. It never posts stock or money by itself.', 'يجهّز كل صباح هذه المهام للأدوار المناسبة، ولا يرحّل مخزونًا أو مالًا بنفسه.')}</p>
+      <div class="grid g2">${ap.kinds.map((k) => `<label><input type="checkbox" data-ap="${k.kind}" ${ap.switches[k.kind] === false ? '' : 'checked'} ${j.can_edit ? '' : 'disabled'}> ${esc(A(k.en, k.ar))}</label>`).join('')}</div>
+      ${j.can_edit ? `<button class="ghost" id="ap-save" style="margin-top:8px">${t('save')}</button>` : ''}`;
+    main.append(box);
+    if ($('#ap-save')) $('#ap-save').onclick = async () => { const sw = Object.fromEntries([...box.querySelectorAll('[data-ap]')].map((c) => [c.dataset.ap, c.checked])); try { await api('/api/settings', { body: { autopilot: sw } }); toast(t('done')); autopilot(true); } catch (e) { toast(e.message); } };
     if (!j.can_edit) return;
     $('#ssave').onclick = async () => {
       const v = (id) => $(id).value === '' ? null : Number($(id).value);
@@ -602,6 +610,38 @@ VIEWS.profit = async (main) => {
   $('#pf-adv').onclick = async () => { try { const r = await api(`/api/ai/profit/advisor?lang=${lang}`); $('#pf-adv-out').outerHTML = `<pre class="note" dir="auto" style="white-space:pre-wrap;font:inherit">${esc(r.text)}</pre><p class="small muted">${A('Written by', 'كتبها')} <code>${esc(r.by)}</code></p>`; } catch (e) { toast(e.message); } };
   $('#pf-sim').click();
 };
+// --- Autopilot: run the day's stages in the background, then show the inbox ------------------------------------------
+const INBOX = { open: 0, running: false };
+async function autopilot(force = false) {
+  if (INBOX.running) return; INBOX.running = true;
+  try {
+    const st = await api('/api/autopilot/status'), done = new Set(st.done.map((x) => x.stage));
+    for (const stage of st.stages) if (force || !done.has(stage)) await api('/api/autopilot/run', { body: { stage } });
+    const tk = await api('/api/tasks'); INBOX.open = tk.tasks.filter((x) => x.status === 'open').length;
+    renderNav((location.hash.slice(1) || HOME[S.user.role]).split('/')[0]);
+    if ((location.hash.slice(1) || HOME[S.user.role]).startsWith('inbox')) route();
+  } catch {} finally { INBOX.running = false; }
+}
+VIEWS.inbox = async (main) => {
+  const [j, st] = await Promise.all([api('/api/tasks'), api('/api/autopilot/status')]);
+  INBOX.open = j.tasks.filter((x) => x.status === 'open').length;
+  const pr = { 1: A('Now', 'الآن'), 2: A('Today', 'اليوم'), 3: A('This week', 'هذا الأسبوع') };
+  const card = (x) => `<li style="${x.status !== 'open' ? 'opacity:.55' : ''}"><div class="row" style="justify-content:space-between"><b>${esc(lang === 'ar' ? x.title_ar : x.title_en)}</b><div class="row">${x.location ? pill(locName(x.location), 'blue') : ''}${x.status !== 'open' ? pill(A(x.status, { done: 'تم', dismissed: 'مستبعد', resolved: 'حُلّ تلقائيًا' }[x.status] || x.status), 'good') : ''}</div></div>
+    <div class="small muted">${esc(x.detail_en)}</div>
+    ${x.status === 'open' ? `<div class="row" style="margin-top:6px">${x.quick === 'receive_all' && can('transfer_receive') ? `<button class="small" data-q="receive_all" data-t="${esc(x.id)}" data-tr="${esc(x.data?.transfer_id || '')}">${A('Everything arrived', 'وصل كل شيء')}</button>` : ''}${x.quick === 'approve_clean_invoices' && can('invoice_approve') ? `<button class="small" data-q="approve_clean" data-t="${esc(x.id)}">${A('Approve all clean invoices', 'اعتمد كل الفواتير السليمة')}</button>` : ''}
+      <a href="${esc(x.link)}"><button class="small ghost" type="button">${A('Open', 'فتح')}</button></a><button class="small ghost" data-done="${esc(x.id)}">${A('Done', 'تم')}</button><button class="small ghost" data-dismiss="${esc(x.id)}">${A('Dismiss', 'استبعاد')}</button></div>` : `<div class="small muted">${esc(x.done_by || '')} ${esc((x.done_at || '').replace('T', ' ').slice(0, 16))}</div>`}</li>`;
+  const open = j.tasks.filter((x) => x.status === 'open'), closed = j.tasks.filter((x) => x.status !== 'open');
+  main.innerHTML = head(A('My inbox', 'صندوق مهامي'), A(`Prepared by the autopilot for ${j.day}. It prepares and reminds; it never posts stock or money by itself.`, `جهّزه الطيار الآلي ليوم ${j.day}. يجهّز ويذكّر ولا يرحّل مخزونًا أو مالًا بنفسه.`), `<button class="ghost" id="ap-run">${A('Run the autopilot again', 'شغّل الطيار الآلي مجددًا')}</button>`) +
+    (open.length ? [1, 2, 3].map((p) => open.filter((x) => x.priority === p)).map((g, i) => g.length ? `<div class="card" style="margin-bottom:12px"><h2>${pr[i + 1]} (${g.length})</h2><ul class="list">${g.map(card).join('')}</ul></div>` : '').join('') : `<div class="card"><p>${A('Nothing waiting for you. 🎉', 'لا شيء بانتظارك.')}</p></div>`) +
+    (closed.length ? `<details class="card"><summary>${A('Closed today', 'أُغلق اليوم')} (${closed.length})</summary><ul class="list" style="margin-top:8px">${closed.map(card).join('')}</ul></details>` : '') +
+    `<p class="small muted" style="margin-top:10px">${A('Stages run today', 'المراحل المنفذة اليوم')}: ${st.done.map((x) => `${esc(x.stage)} (${x.tasks}, ${x.ms} ms)`).join(' · ') || '—'}</p>`;
+  const act2 = async (fn) => { try { await fn(); toast(t('done')); await autopilot(true); route(); } catch (e) { toast(e.message); } };
+  main.querySelectorAll('[data-done]').forEach((b) => b.onclick = () => act2(() => api(`/api/tasks/${encodeURIComponent(b.dataset.done)}/done`, { body: {} })));
+  main.querySelectorAll('[data-dismiss]').forEach((b) => b.onclick = () => act2(() => api(`/api/tasks/${encodeURIComponent(b.dataset.dismiss)}/dismiss`, { body: {} })));
+  main.querySelectorAll('[data-q="receive_all"]').forEach((b) => b.onclick = () => { if (confirm(A('Confirm that every dispatched item arrived in full?', 'تأكيد وصول كل الأصناف المرسلة كاملة؟'))) act2(() => api(`/api/transfers/${b.dataset.tr}/receive-all`, { body: {} })); });
+  main.querySelectorAll('[data-q="approve_clean"]').forEach((b) => b.onclick = () => act2(async () => { const r = await api('/api/invoices/approve-clean', { body: {} }); toast(`${r.approved.length} ${A('approved', 'معتمدة')}, ${r.skipped.length} ${A('need a look', 'تحتاج مراجعة')}`); }));
+  $('#ap-run').onclick = () => { toast(A('Running…', 'جارٍ التشغيل…')); autopilot(true); };
+};
 const r0btn = (l) => ((can('assistant') || can('view_group')) ? `<a href="#ai/investigate"><button class="ghost" type="button">${A('Investigate', 'حقّق')}</button></a>` : '');
 const statusPillText = (k) => A(k, { submitted: 'مُرسل', approved: 'معتمد', allocated: 'مخصص', dispatched: 'أُرسل', received: 'استُلم' }[k]);
 
@@ -665,4 +705,5 @@ async function invoiceReview(main, id) {
   S = await api('/api/session');
   chrome();
   route();
+  autopilot();
 })();

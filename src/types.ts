@@ -64,6 +64,8 @@ export interface Policy {
   pos_patterns_enabled: boolean;
   /** Target food cost % used to price event quotes and judge menu margins. */
   event_food_cost_pct: number;
+  /** Autopilot switches per task kind; a missing key means on. */
+  autopilot?: Record<string, boolean>;
 }
 
 export interface Data {
