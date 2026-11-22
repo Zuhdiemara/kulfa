@@ -43,3 +43,7 @@ WHATSAPP_RECIPIENTS={"alert.created":["9665XXXXXXXX"]}
 
 # --- Operations ---------------------------------------------------------------------------------------------------------
 SENTRY_DSN=
+MALWARE_SCAN_URL=              # private endpoint; POSTs raw bytes and returns {"clean":true}
+MALWARE_SCAN_SECRET=           # sent as a Bearer token
+RATE_LIMIT_USER_PER_MIN=120
+RATE_LIMIT_TENANT_PER_MIN=1000

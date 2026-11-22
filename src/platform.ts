@@ -9,9 +9,12 @@ import { authMode, authProblems, oidcConfig, oidcFinish, oidcStart, roleMap, ses
 import { aiBudget, audit, now, putInvoice, readMaster, sandbox as findSandbox, tenantSandbox, uid, writeMaster } from './store.ts';
 import { IMPORT_KINDS, masterGaps, tenantBase, TEMPLATES, validateImport, type ImportKind, type Master } from './tenant.ts';
 import type { Data, Policy, User } from './types.ts';
+import { halalas } from './money.ts';
 
 export interface PlatformEnv extends AuthEnv, HooksEnv, VisionEnv, EmbedEnv {
   DB: D1Database; DOCS?: R2Bucket; APP_ENV?: string; DATA_SOURCE?: string; TENANT_ID?: string; AI_DAILY_CAP?: string; TODAY?: string; RELEASE?: string;
+  MALWARE_SCAN_URL?: string; MALWARE_SCAN_SECRET?: string;
+  RATE_LIMIT_USER_PER_MIN?: string; RATE_LIMIT_TENANT_PER_MIN?: string;
 }
 export const tenantId = (env: PlatformEnv) => env.TENANT_ID || 'SB-0000000001';
 export const dataSource = (env: PlatformEnv): 'seed' | 'tenant' => (env.DATA_SOURCE === 'tenant' ? 'tenant' : 'seed');
@@ -97,9 +100,10 @@ export async function processPos(db: D1Database, S: string, d: Data, lines: unkn
   const imp = uid('IMP'), at = now(), stmts: D1PreparedStatement[] = [];
   for (const l of fresh) {
     // Lines with the same day/item/flag add up (a POS sends one line per order).
-    stmts.push(db.prepare(`INSERT INTO sales_lines (sb, import_id, location_id, sale_date, menu_item_id, qty, gross, discount, vat, net, flag) VALUES (?,?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT (sb, location_id, sale_date, menu_item_id, flag) DO UPDATE SET qty = qty + excluded.qty, gross = gross + excluded.gross, discount = discount + excluded.discount, vat = vat + excluded.vat, net = net + excluded.net`)
-      .bind(S, imp, l.location_id, l.sale_date, l.menu_item_id, l.qty, l.gross, l.discount, l.vat, l.net, l.flag));
+    stmts.push(db.prepare(`INSERT INTO sales_lines (sb, import_id, location_id, sale_date, menu_item_id, qty, gross, discount, vat, net, flag, gross_halalas, discount_halalas, vat_halalas, net_halalas) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT (sb, location_id, sale_date, menu_item_id, flag) DO UPDATE SET qty = qty + excluded.qty, gross = gross + excluded.gross, discount = discount + excluded.discount, vat = vat + excluded.vat, net = net + excluded.net,
+      gross_halalas = gross_halalas + excluded.gross_halalas, discount_halalas = discount_halalas + excluded.discount_halalas, vat_halalas = vat_halalas + excluded.vat_halalas, net_halalas = net_halalas + excluded.net_halalas`)
+      .bind(S, imp, l.location_id, l.sale_date, l.menu_item_id, l.qty, l.gross, l.discount, l.vat, l.net, l.flag, halalas(l.gross), halalas(l.discount), halalas(l.vat), halalas(l.net)));
     stmts.push(db.prepare('INSERT INTO hook_events (sb, source, external_id, received_at, ref) VALUES (?,?,?,?,?)').bind(S, source, l.external_id, at, imp));
   }
   if (fresh.length) {
@@ -231,6 +235,7 @@ async function report(c: Ctx) {
   const caps = (['llm', 'vision', 'speech', 'embed'] as Capability[]).map((cap) => capabilityReport(env, cap));
   const hookCounts = Object.fromEntries((await db.prepare('SELECT source, COUNT(*) AS n, MAX(received_at) AS last FROM hook_events WHERE sb = ? GROUP BY source').bind(S).all<any>()).results.map((r) => [r.source, { n: r.n, last: r.last }]));
   const usage = await db.prepare('SELECT calls FROM ai_usage WHERE day = ?').bind(new Date().toISOString().slice(0, 10)).first<{ calls: number }>().catch(() => null);
+  const outbox = await db.prepare('SELECT COUNT(*) AS pending, MIN(created_at) AS oldest FROM outbox_events WHERE sb = ? AND delivered_at IS NULL').bind(S).first<{ pending: number; oldest: string | null }>().catch(() => null);
   const master = src === 'tenant' ? await readMaster(db, S) : null, gaps = master ? masterGaps(master) : null;
   let roleCount = 0; try { roleCount = Object.keys(roleMap(env)).length; } catch { /* reported by authProblems */ }
   const llm = caps[0], active = llm.providers.find((x) => x.id === llm.active), inKingdom = active?.residency === 'Saudi Arabia';
@@ -251,6 +256,8 @@ async function report(c: Ctx) {
     { id: 'aicap', area: 'AI', title: 'Daily AI spend cap', status: env.AI_DAILY_CAP ? 'done' : 'partial', detail: `${usage?.calls ?? 0} of ${env.AI_DAILY_CAP || 150} calls used today`, how: 'Set AI_DAILY_CAP to the budget; above it, the rules answer.' },
     { id: 'policy', area: 'Client decisions', title: 'Accounting policies confirmed', status: P.vat_confirmed && branches.every((b) => P.fixed_costs[b.id] != null) ? 'done' : 'partial', detail: [P.vat_confirmed ? 'VAT rule confirmed' : 'VAT rule not confirmed', `${branches.filter((b) => P.fixed_costs[b.id] != null).length}/${branches.length} branches with fixed costs`].join(' · '), how: 'Settings & policy: VAT, valuation, staff meals, refunds, targets, fixed costs.' },
     { id: 'monitoring', area: 'Operations', title: 'Error monitoring', status: env.SENTRY_DSN ? 'done' : 'todo', detail: env.SENTRY_DSN ? 'Errors reported to Sentry' : 'Logs only (structured JSON in the platform logs)', how: 'Set SENTRY_DSN; uptime check on /api/ready.' },
+    { id: 'outbox', area: 'Operations', title: 'Outbound delivery queue', status: (outbox?.pending || 0) === 0 ? 'done' : 'partial', detail: `${outbox?.pending || 0} pending event(s)${outbox?.oldest ? ` · oldest ${outbox.oldest}` : ''}`, how: 'The five-minute schedule retries failures. Alert when the oldest event exceeds 15 minutes.' },
+    { id: 'uploads', area: 'Security', title: 'Document malware scanning', status: env.MALWARE_SCAN_URL ? 'done' : appEnv(env) === 'demo' ? 'partial' : 'todo', detail: env.MALWARE_SCAN_URL ? 'Uploads are scanned before storage' : 'Magic-byte validation only; production uploads are blocked until a scanner is configured', how: 'Set MALWARE_SCAN_URL and MALWARE_SCAN_SECRET to a private scanner endpoint returning {"clean":true}.' },
     { id: 'backups', area: 'Operations', title: 'Backups and restore drill', status: 'manual', detail: 'D1 Time Travel (30 days) on the paid plan, plus a nightly export (scripts/backup.sh).', how: 'Schedule scripts/backup.sh; run a restore drill before go-live (docs/RUNBOOK.md).' },
     { id: 'security', area: 'Security', title: 'Security review and penetration test', status: 'manual', detail: 'Not done yet.', how: 'Third-party test before go-live; fix findings; re-test (docs/SECURITY.md).' },
     { id: 'load', area: 'Operations', title: 'Load test at pilot volume', status: 'manual', detail: 'Not done yet.', how: 'Replay a month of real POS lines through /api/hooks/pos/sales and check the morning run (docs/RUNBOOK.md).' },

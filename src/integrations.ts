@@ -116,6 +116,25 @@ export async function emit(env: HooksEnv, type: EventType, data: Record<string, 
   if (out.some((o) => !o.ok)) console.error(JSON.stringify({ at: 'emit', type, results: out }));
   return out;
 }
+/** Delivers committed outbox events. Failures stay pending with exponential backoff; callers may safely retry. */
+export async function drainOutbox(db: D1Database, env: HooksEnv, limit = 50) {
+  const now = new Date().toISOString();
+  const rows = (await db.prepare('SELECT * FROM outbox_events WHERE delivered_at IS NULL AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY created_at LIMIT ?').bind(now, limit).all<any>()).results;
+  let delivered = 0;
+  for (const row of rows) {
+    let results: Awaited<ReturnType<typeof emit>> = [];
+    try { results = await emit(env, row.type as EventType, JSON.parse(row.payload), row.sb); } catch { /* retained for retry */ }
+    if (!results.length || results.every((x) => x.ok)) {
+      await db.prepare('UPDATE outbox_events SET delivered_at = ?, last_error = NULL WHERE sb = ? AND id = ? AND delivered_at IS NULL').bind(new Date().toISOString(), row.sb, row.id).run();
+      delivered++;
+    } else {
+      const attempts = Number(row.attempts || 0) + 1, delay = Math.min(86_400_000, 30_000 * 2 ** Math.min(attempts - 1, 11));
+      await db.prepare('UPDATE outbox_events SET attempts = ?, next_attempt_at = ?, last_error = ? WHERE sb = ? AND id = ? AND delivered_at IS NULL')
+        .bind(attempts, new Date(Date.now() + delay).toISOString(), JSON.stringify(results).slice(0, 1000), row.sb, row.id).run();
+    }
+  }
+  return { attempted: rows.length, delivered };
+}
 /** WHATSAPP_RECIPIENTS JSON: { "<event type or *>": ["9665xxxxxxxx", …] } — utility templates only, approved in Meta Business Manager. */
 function recipients(env: HooksEnv, type: string): string[] {
   try { const m = JSON.parse(env.WHATSAPP_RECIPIENTS || '{}'); return [...(m[type] || []), ...(m['*'] || [])].filter((x: unknown) => typeof x === 'string' && /^\d{8,15}$/.test(x)); } catch { return []; }

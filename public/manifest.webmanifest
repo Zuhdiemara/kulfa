@@ -1,0 +1,14 @@
+{
+  "name": "Kulfa · كلفة",
+  "short_name": "Kulfa",
+  "description": "Food-cost and supply-chain control",
+  "start_url": "/#inbox",
+  "display": "standalone",
+  "background_color": "#07090C",
+  "theme_color": "#07090C",
+  "lang": "en",
+  "dir": "auto",
+  "icons": [
+    { "src": "/icons/kulfa.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
