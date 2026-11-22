@@ -12,6 +12,7 @@ const locName = (id) => nm(S.all_locations.find((l) => l.id === id)) || id;
 async function api(path, opts = {}) {
   const res = await fetch(path, { method: opts.body ? 'POST' : 'GET', headers: opts.body ? { 'content-type': 'application/json' } : {}, body: opts.body ? JSON.stringify(opts.body) : undefined, credentials: 'same-origin' });
   const j = await res.json().catch(() => ({ error: t('error') }));
+  if (res.status === 401 && j.login) { location.href = j.login; throw new Error(j.error); }
   if (!res.ok) { const e = new Error(j.error || t('error')); e.data = j; throw e; }
   return j;
 }
@@ -39,7 +40,7 @@ const NAV = [
   ['assistant', () => can('assistant')], ['profit', () => can('view_group') || S.user.role === 'branch_manager'], ['ai', () => S.user.role !== 'driver'], ['sep_ops'], ['invoices', () => can('invoice_upload') || can('invoice_approve')], ['transfers', () => ['transfer_request', 'transfer_approve', 'transfer_dispatch', 'transfer_receive'].some(can)],
   ['inventory', () => S.user.role !== 'driver'], ['production', () => can('production_record')], ['waste', () => can('waste_log')], ['purchasing', () => can('recommend_view')],
   ['sep_ctl'], ['master', () => can('mapping_edit') || can('view_group')], ['recipes', () => can('view_group') || can('production_record')], ['anomalies', () => can('view_group') || S.user.role === 'branch_manager'],
-  ['reports', () => can('view_group')], ['audit', () => can('audit_view')], ['settings', () => true],
+  ['reports', () => can('view_group')], ['audit', () => can('audit_view')], ['settings', () => true], ['platform', () => can('view_group') || can('policy_edit')],
 ];
 const HOME = { ceo: 'overview', cost_controller: 'inbox', procurement: 'inbox', warehouse: 'inbox', branch_manager: 'inbox', receiver: 'inbox', driver: 'inbox', kitchen: 'inbox', admin: 'settings' };
 function renderNav(cur) {
@@ -49,6 +50,11 @@ function chrome() {
   $('#banner').textContent = t('demo_banner'); $('#brand-tag').textContent = t('tagline'); $('#brand-name').textContent = t('brand');
   $('#who-label').textContent = t('signed_in_as'); $('#reset').textContent = t('reset'); $('#lang').innerHTML = `${icon('globe')}<span>${lang === 'ar' ? 'English' : 'العربية'}</span>`; $('#reset').innerHTML = `${icon('reset')}<span>${esc(t('reset'))}</span>`;
   $('#kbar').innerHTML = `${icon('search')}<span>${A('Jump to…', 'انتقل إلى…')}</span><kbd>Ctrl K</kbd>`; $('#kbar').setAttribute('aria-label', A('Jump to a screen (Ctrl K)', 'انتقل إلى شاشة (Ctrl K)'));
+  const demoAuth = !S.platform || S.platform.auth_mode === 'demo';
+  $('#who').disabled = !demoAuth; $('#reset').hidden = !demoAuth || S.platform?.data_source === 'tenant';
+  if (S.platform?.data_source === 'tenant' || !demoAuth) $('#banner').textContent = A(`${S.platform.app_env === 'production' ? 'Production' : 'Pilot'} · ${S.platform.data_source === 'tenant' ? 'company data' : 'demo data'} · signed in with your company account`, `${S.platform.app_env === 'production' ? 'تشغيل فعلي' : 'تجربة تشغيلية'} · ${S.platform.data_source === 'tenant' ? 'بيانات الشركة' : 'بيانات تجريبية'} · دخول بحساب الشركة`);
+  document.title = S.platform?.data_source === 'tenant' ? 'Kulfa · Food cost control' : document.title;
+  let lo = $('#logout'); if (S.platform?.logout && !lo) { lo = document.createElement('a'); lo.id = 'logout'; lo.href = S.platform.logout; lo.innerHTML = `<button class="ghost" type="button">${icon('logout')}<span>${A('Sign out', 'خروج')}</span></button>`; $('.top-right').append(lo); }
   $('#who').innerHTML = S.users.map((u) => `<option value="${u.id}" ${u.id === S.user.id ? 'selected' : ''}>${esc(roleName(u))}</option>`).join('');
 }
 const roleName = (u) => A(u.name, { 'U-CEO': 'الرئيس التنفيذي', 'U-CC': 'مراقب التكاليف', 'U-PROC': 'مدير المشتريات', 'U-WH': 'مدير المستودع', 'U-BM1': 'مدير الفرع أ', 'U-BM2': 'مدير الفرع ب', 'U-RCV1': 'مستلم الفرع أ', 'U-DRV': 'السائق', 'U-CK': 'مدير المطبخ المركزي', 'U-ADM': 'مسؤول النظام' }[u.id] || u.name);
@@ -156,10 +162,10 @@ const VIEWS = {
   async overview(main) {
     const o = await api('/api/overview');
     const k = o.kpis;
-    main.innerHTML = head(t('nav_overview'), `${t('period')}: ${o.period[0]} → ${o.period[1]} · ${A('fictional demo group', 'مجموعة تجريبية وهمية')}`) + `
+    main.innerHTML = head(t('nav_overview'), `${t('period')}: ${o.period[0]} → ${o.period[1]} · ${S.platform?.data_source === 'tenant' ? A('company data', 'بيانات الشركة') : A('fictional demo group', 'مجموعة تجريبية وهمية')}`) + `
     <div class="grid g4">
       <div class="card kpi"><div class="l">${t('group')} · ${t('actual')}</div><div class="v">${pct(o.group.actual_pct)}</div><div class="s">${t('theoretical')} ${pct(o.group.theo_pct)} · ${t('variance')} ${money(o.group.variance_value)}</div></div>
-      <div class="card kpi"><div class="l">${t('net_sales')}</div><div class="v">${money(o.group.net_sales)}</div><div class="s">${A('28 days, two branches', '28 يومًا، فرعان')}</div></div>
+      <div class="card kpi"><div class="l">${t('net_sales')}</div><div class="v">${money(o.group.net_sales)}</div><div class="s">${o.branches.length} ${A('branch(es), 28 days', 'فرع، 28 يومًا')}</div></div>
       <div class="card kpi"><div class="l">${A('Receipts confirmed within 24 h', 'استلامات مؤكدة خلال 24 ساعة')}</div><div class="v">${pct(k.confirmation.within_24h_pct)}</div><div class="s">${A('median', 'الوسيط')} ${num(k.confirmation.median_h, 1)} h · ${k.overdue_transfers} ${t('overdue').toLowerCase()}</div></div>
       <div class="card kpi"><div class="l">${A('Recipe coverage of sales', 'تغطية الوصفات للمبيعات')}</div><div class="v">${pct(k.recipe_coverage_pct)}</div><div class="s">${k.duplicate_proposals} ${A('possible duplicate items', 'أصناف مكررة محتملة')} · ${k.invoices_in_review} ${A('invoices in review', 'فواتير قيد المراجعة')}</div></div>
     </div>
@@ -167,7 +173,7 @@ const VIEWS = {
       ${costBars(b)}<h3 style="margin-top:10px">${t('drivers')}</h3>${driversHtml(b.top, b.location)}
       <div class="row" style="margin-top:8px"><a href="#variance/${b.location}">${A('Open the variance explorer →', 'افتح مستكشف الفروقات ←')}</a></div></div>`).join('')}</div>
     <div class="grid g2" style="margin-top:14px">
-      <div class="card"><h2>${t('kitchen')}</h2><p class="small muted">${A('Raw ingredients used above what the kitchen recipes need for what was produced (yield).', 'المكونات الخام المستخدمة فوق حاجة وصفات المطبخ للإنتاج (المردود).')}</p><p>${t('variance')}: <b>${money(o.kitchen.variance_value)}</b></p>${driversHtml(o.kitchen.top, 'CK')}</div>
+      ${o.kitchen ? `<div class="card"><h2>${t('kitchen')}</h2><p class="small muted">${A('Raw ingredients used above what the kitchen recipes need for what was produced (yield).', 'المكونات الخام المستخدمة فوق حاجة وصفات المطبخ للإنتاج (المردود).')}</p><p>${t('variance')}: <b>${money(o.kitchen.variance_value)}</b></p>${driversHtml(o.kitchen.top, o.kitchen.location)}</div>` : ''}
       <div class="card"><h2>${A('Alerts', 'التنبيهات')}</h2>${o.alerts.length ? `<ul class="list">${o.alerts.map((a) => `<li>${pill(a.severity, a.severity === 'high' ? 'bad' : 'warn')} ${esc(a.kind.replace('_', ' '))}: ${esc(a.item_id || '')} ${a.detail?.pct ? `${a.detail.pct > 0 ? '+' : ''}${num(a.detail.pct, 1)}% · ${money(a.detail.monthly)}/${A('month', 'شهر')}` : ''}</li>`).join('')}</ul>` : `<p class="muted">${A('No new alerts in this copy yet. Approve the sample poultry invoice to see one.', 'لا تنبيهات جديدة بعد. اعتمد فاتورة الدواجن النموذجية لترى تنبيهًا.')}</p>`}
       <p class="small muted" style="margin-top:10px">${esc(o.group.note)} ${esc(o.valuation)}.</p></div>
     </div>`;
@@ -229,7 +235,7 @@ const VIEWS = {
   async invoices(main, args) {
     if (args[0]) return invoiceReview(main, args[0]);
     const j = await api('/api/invoices');
-    main.innerHTML = head(t('nav_invoices'), A(`Inbox. ${j.history} earlier invoices from the fictional history are already posted.`, `صندوق الوارد. ${j.history} فاتورة سابقة من البيانات الوهمية مرحّلة مسبقًا.`)) + `
+    main.innerHTML = head(t('nav_invoices'), S.platform?.data_source === 'tenant' ? A(`Inbox. ${j.history} earlier invoices are posted.`, `صندوق الوارد. ${j.history} فاتورة سابقة مرحّلة.`) : A(`Inbox. ${j.history} earlier invoices from the fictional history are already posted.`, `صندوق الوارد. ${j.history} فاتورة سابقة من البيانات الوهمية مرحّلة مسبقًا.`)) + `
     <div class="card"><h2>${t('upload')}</h2>
       <div class="row"><input type="file" id="file" accept="image/png,image/jpeg,image/webp,application/pdf"> ${locSelect('iloc', S.locations[0]?.id)} <button id="up">${A('Read the invoice', 'اقرأ الفاتورة')}</button></div>
       <p class="small muted">${A('Photos are read by a free-tier vision model when one is available (Groq, then Workers AI); anything unclear is left empty for you. PDFs and failures go to manual entry.', 'تُقرأ الصور بنموذج رؤية مجاني إن توفر؛ ما لا يتضح يُترك فارغًا لك. ملفات PDF والحالات المتعذرة تُدخل يدويًا.')}</p>
@@ -773,3 +779,92 @@ async function invoiceReview(main, id) {
   route();
   autopilot();
 })();
+
+// --- Platform & integrations: production readiness, AI providers, hooks, pilot data import ------------------------------
+const ST = { done: ['good', A('Done', 'مكتمل')], partial: ['warn', A('Partly', 'جزئي')], todo: ['bad', A('To do', 'مطلوب')], manual: ['blue', A('Off-system', 'خارج النظام')] };
+const CAPS = { llm: [A('Text and reasoning', 'النصوص والتحليل'), 'sparkles', A('Assistant answers, messages, investigator, recipe drafts', 'إجابات المساعد والرسائل والمحقق ومسودات الوصفات')], vision: [A('Reading photos and documents', 'قراءة الصور والمستندات'), 'invoices', A('Invoice photos, recipe cards, plate photos', 'صور الفواتير وبطاقات الوصفات وصور الأطباق')], speech: [A('Speech to text', 'تحويل الكلام إلى نص'), 'chat', A('Arabic voice logging of waste and receipts', 'تسجيل الهدر والاستلام بالصوت بالعربية')], embed: [A('Meaning search (embeddings)', 'البحث بالمعنى'), 'cpu', A('Matching supplier wording to items in Arabic and English', 'مطابقة أوصاف الموردين بالأصناف بالعربية والإنجليزية')] };
+VIEWS.platform = async (main) => {
+  const P = await api('/api/platform'), admin = can('policy_edit');
+  const envChip = (k, v, ic) => `<span class="pill ${v.ok ? 'good' : 'warn'}">${icon(ic)} ${esc(k)}: ${esc(v.label)}</span>`;
+  const areas = [...new Set(P.checks.map((c) => c.area))];
+  main.innerHTML = head(t('nav_platform'), A('What is ready for production, which provider each AI feature uses, and how the client’s systems plug in. Every setting here is also a configuration value, documented in docs/.', 'ما الجاهز للتشغيل الفعلي، وأي مزود يستخدمه كل خيار ذكاء اصطناعي، وكيف تتصل أنظمة العميل. كل إعداد هنا قيمة إعداد موثقة في docs/.')) + `
+  <div class="grid g4">
+    <div class="card kpi"><div class="l">${A('Production readiness', 'الجاهزية للتشغيل')}</div><div class="v">${P.score}%</div><div class="s">${P.checks.filter((c) => c.status === 'done').length}/${P.checks.length} ${A('checks done', 'فحوص مكتملة')}</div></div>
+    <div class="card kpi"><div class="l">${A('Environment', 'البيئة')}</div><div class="v">${esc(P.app_env)}</div><div class="s">${A('release', 'الإصدار')} ${esc(P.release || '—')}</div></div>
+    <div class="card kpi"><div class="l">${A('Sign-in', 'تسجيل الدخول')}</div><div class="v">${esc({ demo: A('Demo', 'تجريبي'), oidc: 'SSO', 'cf-access': 'Access' }[P.auth_mode])}</div><div class="s">${P.auth_mode === 'demo' ? A('persona picker', 'اختيار الدور') : 'OpenID Connect'}</div></div>
+    <div class="card kpi"><div class="l">${A('Data', 'البيانات')}</div><div class="v">${P.data_source === 'tenant' ? A('Company', 'الشركة') : A('Fictional', 'وهمية')}</div><div class="s">${A('documents in', 'المستندات في')} ${esc(P.storage.documents)}</div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between"><h2>${icon('shield')} ${A('Readiness checklist', 'قائمة الجاهزية')}</h2><span class="small muted">${A('Computed live from this deployment’s configuration and data', 'محسوبة مباشرة من إعدادات هذا النشر وبياناته')}</span></div>
+    <div class="bars" style="margin:4px 0 14px"><div class="bar" style="grid-template-columns:1fr 60px"><span class="track"><span class="fill a" style="width:${P.score}%"></span></span><span class="num">${P.score}%</span></div></div>
+    ${areas.map((a) => `<h3 style="margin-top:12px">${esc(a)}</h3><ul class="list">${P.checks.filter((c) => c.area === a).map((c) => `<li><div class="row" style="justify-content:space-between"><b>${esc(c.title)}</b>${pill(ST[c.status][1], ST[c.status][0])}</div><div class="small">${esc(c.detail)}</div><div class="small muted">${icon('key')} ${esc(c.how)}</div></li>`).join('')}</ul>`).join('')}</div>
+  <div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between"><h2>${icon('cpu')} ${A('AI providers', 'مزودو الذكاء الاصطناعي')}</h2><span class="small muted">${A('Today', 'اليوم')}: ${P.ai.used_today}/${P.ai.cap} ${A('calls (daily cap)', 'استدعاء (الحد اليومي)')}</span></div>
+    <p class="small muted">${A('Each capability tries its providers in order and falls back to the next; with none, the rules answer. Only providers whose keys are set on this deployment can be switched on. Numbers always come from the cost engine, never from a model.', 'كل قدرة تجرب مزوديها بالترتيب وتنتقل للتالي عند الفشل؛ وبدونهم تجيب القواعد. يمكن تفعيل المزودين المضبوطة مفاتيحهم فقط. الأرقام دائمًا من محرك التكلفة لا من النموذج.')}</p>
+    <div class="grid g2">${P.capabilities.map((c) => capCard(c, P.overrides[c.capability], admin)).join('')}</div></div>
+  <div class="card" style="margin-top:14px"><h2>${icon('plug')} ${A('Integrations', 'التكاملات')}</h2>
+    <div class="scroll"><table><thead><tr><th>${A('Endpoint', 'نقطة الاتصال')}</th><th>${A('Security', 'الحماية')}</th><th>${t('status')}</th><th></th></tr></thead><tbody>
+    ${P.integrations.endpoints.map((e) => `<tr><td><code>${e.method} ${esc(e.path)}</code></td><td class="small">${esc(e.auth)}</td><td>${e.configured ? pill(A('ready', 'جاهز'), 'good') : pill(A('needs a secret', 'يحتاج مفتاحًا'), 'warn')}${P.integrations.hooks[e.id] ? ` ${pill(`${P.integrations.hooks[e.id].n} ${A('received', 'مستلم')}`, 'blue')}` : ''}</td>
+      <td>${['pos', 'invoices'].includes(e.id) && admin ? `<button class="small ghost" data-hook="${e.id}">${icon('play')}<span>${A('Run a signed test', 'جرّب طلبًا موقّعًا')}</span></button>` : e.method === 'GET' && e.id !== 'ready' ? `<a href="${esc(e.path)}"><button class="small ghost" type="button">${icon('download')}<span>${A('Download', 'تنزيل')}</span></button></a>` : ''}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div id="hook-out"></div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="note"><b>${icon('webhook')} ${A('Outbound events', 'الأحداث الصادرة')}</b><div class="small">${P.integrations.events.map((e) => `<span class="ref">${esc(e)}</span>`).join(' ')}</div>
+        <div class="small" style="margin-top:6px">${A('Webhook', 'Webhook')}: ${P.integrations.channels.webhook ? pill(P.integrations.channels.webhook_signed ? A('signed', 'موقّع') : A('not signed', 'غير موقّع'), P.integrations.channels.webhook_signed ? 'good' : 'warn') : pill(A('not set', 'غير مضبوط'))} · WhatsApp: ${P.integrations.channels.whatsapp ? pill(A('set', 'مضبوط'), 'good') : pill(A('not set', 'غير مضبوط'))}</div>
+        ${admin ? `<button class="small ghost" id="ev-test" style="margin-top:8px">${icon('play')}<span>${A('Send a test event', 'أرسل حدثًا تجريبيًا')}</span></button><div id="ev-out" class="small"></div>` : ''}</div>
+      <div class="note"><b>${icon('shield')} ${A('How hooks are protected', 'كيف تُحمى نقاط الاتصال')}</b><div class="small">${A('HMAC-SHA256 signature over the timestamp and body, rejected after 5 minutes; every delivery is de-duplicated by its external id; payloads are validated row by row and nothing is half-imported; every accepted delivery is audited.', 'توقيع HMAC-SHA256 على الوقت والمحتوى ويُرفض بعد 5 دقائق؛ كل إرسال يُمنع تكراره بمعرّفه الخارجي؛ يُتحقق من كل سطر ولا يُستورد شيء جزئيًا؛ وكل إرسال مقبول يُسجّل في التدقيق.')}</div></div>
+    </div></div>
+  <div class="card" style="margin-top:14px"><h2>${icon('database')} ${A('Company data import', 'استيراد بيانات الشركة')}</h2>
+    <p class="small muted">${P.imports.can_commit ? A('Pilot mode: validated files replace the master data of that kind.', 'وضع التجربة: الملفات السليمة تحل محل البيانات الأساسية من نوعها.') : A('Demo mode: files are validated against the demo data (references, units, dates) but not stored. Set DATA_SOURCE=tenant to commit.', 'الوضع التجريبي: تُفحص الملفات مقابل البيانات التجريبية دون حفظ. اضبط DATA_SOURCE=tenant للحفظ.')}</p>
+    ${P.imports.gaps?.length ? `<div class="check warn">${P.imports.gaps.map(esc).join(' · ')}</div>` : ''}
+    <div class="row"><select id="im-kind">${P.imports.kinds.map((k) => `<option value="${k}">${k}.csv${P.imports.master ? ` (${P.imports.master[k]})` : ''}</option>`).join('')}</select><input type="file" id="im-file" accept=".csv,text/csv">
+      ${admin ? `<button class="ghost" id="im-check">${icon('check')}<span>${A('Validate', 'افحص')}</span></button>${P.imports.can_commit ? `<button id="im-commit">${icon('upload')}<span>${A('Import', 'استورد')}</span></button>` : ''}` : ''}
+      <a id="im-tpl" href="/api/templates/${P.imports.kinds[0]}.csv">${A('Template', 'القالب')}</a></div>
+    <div id="im-out" style="margin-top:8px"></div></div>`;
+  // Provider chain editing
+  main.querySelectorAll('[data-cap]').forEach((card) => {
+    const cap = card.dataset.cap, list = () => [...card.querySelectorAll('[data-pid]')];
+    card.querySelectorAll('[data-mv]').forEach((b) => b.onclick = () => { const li = b.closest('[data-pid]'); if (b.dataset.mv === 'up' && li.previousElementSibling) li.previousElementSibling.before(li); if (b.dataset.mv === 'down' && li.nextElementSibling) li.nextElementSibling.after(li); });
+    const save = async (chain) => { try { await api('/api/platform/providers', { body: { capability: cap, chain } }); toast(t('done')); route(); } catch (e) { toast(e.message); } };
+    card.querySelector('[data-save]')?.addEventListener('click', () => save(list().filter((li) => li.querySelector('input').checked).map((li) => li.dataset.pid)));
+    card.querySelector('[data-reset]')?.addEventListener('click', () => save(null));
+    card.querySelector('[data-test]')?.addEventListener('click', async (ev) => {
+      const out = card.querySelector('.test-out'); out.innerHTML = `<span class="muted">${t('loading')}</span>`; ev.target.disabled = true;
+      try { const r = await api(`/api/platform/test/${cap}`, { body: {} }); out.innerHTML = `${pill(r.ok ? A('working', 'يعمل') : A('not answering', 'لا يستجيب'), r.ok ? 'good' : 'bad')} <span class="small">${esc(r.provider || '—')} ${r.model ? `· <code>${esc(r.model)}</code>` : ''} · ${r.ms} ms · ${esc(r.detail)}</span>`; }
+      catch (e) { out.textContent = e.message; } finally { ev.target.disabled = false; }
+    });
+  });
+  main.querySelectorAll('[data-hook]').forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try {
+      const r = await api(`/api/platform/hook-test/${b.dataset.hook}`, { body: {} });
+      $('#hook-out').innerHTML = `<div class="note" style="margin-top:10px">${pill(r.accepted ? A('accepted', 'مقبول') : A('rejected', 'مرفوض'), r.accepted ? 'good' : 'bad')} <span class="small">${A('Signed with', 'موقّع بـ')} ${esc(r.signed_with)} · ${r.invoice_id ? `${A('invoice', 'فاتورة')} <a href="#invoices/${esc(r.invoice_id)}">${esc(r.invoice_id)}</a> ${A('is waiting for review', 'بانتظار المراجعة')}` : `${r.accepted} ${A('line(s) added to sales', 'سطر أضيف للمبيعات')}`}</span>
+        <details style="margin-top:6px"><summary class="small">${A('Payload sent', 'المحتوى المرسل')}</summary><pre class="small" dir="ltr" style="white-space:pre-wrap;max-height:220px;overflow:auto">${esc(JSON.stringify(r.payload, null, 2))}</pre></details></div>`;
+      route.seq; // keep the result on screen
+    } catch (e) { toast(e.message); } finally { b.disabled = false; }
+  });
+  if ($('#ev-test')) $('#ev-test').onclick = async () => { try { const r = await api('/api/platform/event-test', { body: {} }); $('#ev-out').innerHTML = r.results.length ? r.results.map((x) => `${esc(x.channel)}: ${pill(x.ok ? 'OK' : String(x.status), x.ok ? 'good' : 'bad')}`).join(' ') : A('No channel is configured on this deployment, so nothing was sent.', 'لا توجد قناة مضبوطة في هذا النشر، فلم يُرسل شيء.'); } catch (e) { toast(e.message); } };
+  $('#im-kind').onchange = () => ($('#im-tpl').href = `/api/templates/${$('#im-kind').value}.csv`);
+  const runImport = async (commit) => {
+    const f = $('#im-file').files[0]; if (!f) return toast(A('Choose a CSV file first', 'اختر ملف CSV أولًا'));
+    if (f.size > 3_000_000) return toast(A('The file is larger than 3 MB', 'الملف أكبر من 3 ميغابايت'));
+    try {
+      const r = await api('/api/import/master', { body: { kind: $('#im-kind').value, csv: await f.text(), commit } });
+      $('#im-out').innerHTML = r.errors.length ? `<div class="check block">${r.errors.length} ${A('problem(s); nothing was imported', 'مشكلة؛ لم يُستورد شيء')}</div><div class="scroll"><table><thead><tr><th>${A('Row', 'السطر')}</th><th>${A('Problem', 'المشكلة')}</th></tr></thead><tbody>${r.errors.map((e) => `<tr><td class="n">${e.row}</td><td>${esc(e.error)}</td></tr>`).join('')}</tbody></table></div>`
+        : `<div class="check info">${r.valid} ${A('row(s) valid', 'سطر سليم')}${r.committed ? ` · ${A('imported', 'استُورد')}` : ''}${r.note ? ` · ${esc(r.note)}` : ''}</div>`;
+      if (r.committed) route();
+    } catch (e) { toast(e.message); }
+  };
+  if ($('#im-check')) $('#im-check').onclick = () => runImport(false);
+  if ($('#im-commit')) $('#im-commit').onclick = () => runImport(true);
+};
+function capCard(c, override, admin) {
+  const [title, ic, uses] = CAPS[c.capability];
+  const order = [...c.providers].sort((a, b) => (a.position || 99) - (b.position || 99));
+  return `<div class="card" data-cap="${c.capability}"><div class="row" style="justify-content:space-between"><h3>${icon(ic)} ${esc(title)}</h3>${c.active ? pill(`${A('using', 'يستخدم')} ${c.providers.find((p) => p.id === c.active).label}`, 'good') : pill(A('rules only', 'القواعد فقط'), 'warn')}</div>
+    <div class="small muted">${esc(uses)} · <code>${esc(c.var)}</code>${override != null ? ` · ${pill(A('changed on this screen', 'عُدّل من هذه الشاشة'), 'blue')}` : ''}</div>
+    <ul class="list" style="margin-top:8px">${order.map((p) => `<li data-pid="${esc(p.id)}" style="${p.configured ? '' : 'opacity:.55'}"><div class="row" style="justify-content:space-between">
+      <label class="row" style="gap:8px"><input type="checkbox" ${p.in_chain ? 'checked' : ''} ${admin && p.configured ? '' : 'disabled'}> <b>${esc(p.label)}</b></label>
+      <div class="row" style="gap:6px">${p.configured ? pill(A('key set', 'المفتاح مضبوط'), 'good') : pill(A('no key', 'بلا مفتاح'))}${pill(p.cost, p.cost === 'free tier' ? 'blue' : '')}${admin && p.configured ? `<button class="small ghost" data-mv="up" aria-label="up">${icon('up2')}</button><button class="small ghost" data-mv="down" aria-label="down">${icon('down2')}</button>` : ''}</div></div>
+      <div class="small muted">${p.model ? `<code>${esc(p.model)}</code> · ` : ''}${A('processed in', 'المعالجة في')}: ${esc(p.residency)}</div></li>`).join('')}</ul>
+    ${admin ? `<div class="row" style="margin-top:8px"><button class="small" data-save>${t('save')}</button><button class="small ghost" data-reset>${A('Deployment default', 'الافتراضي للنشر')}</button><button class="small ghost" data-test>${icon('play')}<span>${A('Test', 'اختبر')}</span></button></div>` : ''}
+    <div class="test-out" style="margin-top:6px"></div></div>`;
+}

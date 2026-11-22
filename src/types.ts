@@ -66,6 +66,10 @@ export interface Policy {
   event_food_cost_pct: number;
   /** Autopilot switches per task kind; a missing key means on. */
   autopilot?: Record<string, boolean>;
+  /** Provider order per AI capability chosen on the Platform screen (overrides the deployment default). */
+  providers?: Partial<Record<'llm' | 'vision' | 'speech' | 'embed', string>>;
+  /** General-ledger codes for the accounting journal export. */
+  gl?: Partial<Record<'inventory' | 'cogs_food' | 'waste' | 'variance' | 'transit_loss', string>>;
 }
 
 export interface Data {

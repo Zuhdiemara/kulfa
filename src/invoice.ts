@@ -8,7 +8,7 @@ import type { Data, Invoice, InvoiceLine, Movement, PricePoint } from './types.t
 
 export type F<T> = { value: T | null; confidence: number };
 export interface Extraction {
-  adapter: 'sample' | 'vision' | 'manual'; model?: string | null; note?: string;
+  adapter: 'sample' | 'vision' | 'manual' | 'zatca' | 'api'; model?: string | null; note?: string;
   supplier_name: F<string>; invoice_no: F<string>; invoice_date: F<string>; subtotal: F<number>; vat: F<number>; total: F<number>;
   lines: { desc: F<string>; qty: F<number>; unit: F<string>; unit_price: F<number>; line_total: F<number> }[];
 }
