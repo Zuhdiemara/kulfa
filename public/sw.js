@@ -1,4 +1,7 @@
-const CACHE = 'kulfa-shell-v1';
+// Offline shell for Kulfa. Network first: after a deploy everyone gets the new code on the next load, and the cached
+// copy is used only when the network is unavailable (so HTML and scripts never mix versions while online).
+// API calls are never cached: stock and money must always come from the server.
+const CACHE = 'kulfa-shell-v2';
 const SHELL = ['/', '/css/app.css', '/js/app.js', '/js/i18n.js', '/js/icons.js', '/manifest.webmanifest', '/icons/kulfa.svg'];
 
 self.addEventListener('install', (event) => event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
@@ -6,16 +9,8 @@ self.addEventListener('activate', (event) => event.waitUntil(caches.keys().then(
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-  if (event.request.mode === 'navigate') {
-    event.respondWith(fetch(event.request).catch(() => caches.match('/')));
-    return;
-  }
-  event.respondWith(caches.match(event.request).then((cached) => {
-    const fresh = fetch(event.request).then((response) => {
-      if (response.ok) caches.open(CACHE).then((c) => c.put(event.request, response.clone()));
-      return response;
-    });
-    if (cached) { event.waitUntil(fresh.catch(() => null)); return cached; }
-    return fresh;
-  }));
+  event.respondWith(fetch(event.request).then((response) => {
+    if (response.ok) { const copy = response.clone(); event.waitUntil(caches.open(CACHE).then((c) => c.put(event.request, copy))); }
+    return response;
+  }).catch(() => caches.match(event.request).then((hit) => hit || (event.request.mode === 'navigate' ? caches.match('/') : Response.error()))));
 });

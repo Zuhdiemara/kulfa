@@ -15,7 +15,7 @@ export interface LlmEnv {
   // Azure OpenAI (a deployment in the client's tenant and region).
   AZURE_OPENAI_ENDPOINT?: string; AZURE_OPENAI_API_KEY?: string; AZURE_OPENAI_DEPLOYMENT?: string; AZURE_OPENAI_API_VERSION?: string;
   // Anthropic Claude (official SDK).
-  ANTHROPIC_API_KEY?: string; ANTHROPIC_MODEL?: string; ANTHROPIC_EFFORT?: string;
+  ANTHROPIC_API_KEY?: string; ANTHROPIC_MODEL?: string; ANTHROPIC_VISION_MODEL?: string; ANTHROPIC_EFFORT?: string;
   // Google Gemini (OpenAI-compatible endpoint of the Gemini API).
   GEMINI_API_KEY?: string; GEMINI_MODEL?: string; GEMINI_EMBED_MODEL?: string;
   // Any other OpenAI-compatible endpoint: a model hosted in the Kingdom (e.g. vLLM on a KSA cloud, an ALLaM endpoint), Mistral, DeepSeek, Ollama…
@@ -80,7 +80,7 @@ export function modelFor(env: LlmEnv & { GROQ_VISION_MODEL?: string; AI_VISION_M
     'workers-ai': { llm: env.AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', vision: env.AI_VISION_MODEL || '@cf/meta/llama-4-scout-17b-16e-instruct', speech: '@cf/openai/whisper-large-v3-turbo', embed: '@cf/baai/bge-m3' },
     openai: { llm: env.OPENAI_MODEL || 'gpt-5-mini', vision: env.OPENAI_VISION_MODEL || env.OPENAI_MODEL || 'gpt-5-mini', speech: env.OPENAI_STT_MODEL || 'gpt-4o-mini-transcribe', embed: env.OPENAI_EMBED_MODEL || 'text-embedding-3-small' },
     'azure-openai': { llm: env.AZURE_OPENAI_DEPLOYMENT, vision: env.AZURE_OPENAI_DEPLOYMENT },
-    anthropic: { llm: env.ANTHROPIC_MODEL || 'claude-opus-5-5', vision: env.ANTHROPIC_MODEL || 'claude-opus-5-5' },
+    anthropic: { llm: env.ANTHROPIC_MODEL || 'claude-opus-5-5', vision: env.ANTHROPIC_VISION_MODEL || env.ANTHROPIC_MODEL || 'claude-opus-5-5' },
     gemini: { llm: env.GEMINI_MODEL || 'gemini-flash-latest', vision: env.GEMINI_MODEL || 'gemini-flash-latest', embed: env.GEMINI_EMBED_MODEL || 'gemini-embedding-001' },
     compat: { llm: env.COMPAT_MODEL, vision: env.COMPAT_VISION_MODEL || env.COMPAT_MODEL, speech: env.COMPAT_STT_MODEL, embed: env.COMPAT_EMBED_MODEL },
   };

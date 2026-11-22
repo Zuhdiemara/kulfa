@@ -9,6 +9,7 @@ import { authMode, authProblems, oidcConfig, oidcFinish, oidcStart, roleMap, ses
 import { aiBudget, audit, now, putInvoice, readMaster, sandbox as findSandbox, tenantSandbox, uid, writeMaster } from './store.ts';
 import { IMPORT_KINDS, masterGaps, tenantBase, TEMPLATES, validateImport, type ImportKind, type Master } from './tenant.ts';
 import type { Data, Policy, User } from './types.ts';
+import { COMPONENTS, estimate, picks, TOKENS, WORKLOADS } from './pricing.ts';
 import { halalas } from './money.ts';
 
 export interface PlatformEnv extends AuthEnv, HooksEnv, VisionEnv, EmbedEnv {
@@ -155,6 +156,12 @@ export async function platformRoutes(c: Ctx): Promise<Response | null> {
   if (p === '/api/platform' && M === 'GET') {
     if (!can(user, 'view_group') && !can(user, 'policy_edit')) throw new Denied('Platform settings are for the executive, cost controller and administrator.');
     return J(await report(c));
+  }
+  if (p === '/api/platform/pricing' && M === 'GET') {
+    if (!can(user, 'view_group') && !can(user, 'policy_edit')) throw new Denied('Platform settings are for the executive, cost controller and administrator.');
+    return J({ checked: '2026-11-22', workloads: WORKLOADS, tokens: TOKENS,
+      components: COMPONENTS.map((c) => ({ id: c.id, name: c.name, what: c.what, pick: c.pick, options: c.options.map((o) => ({ id: o.id, name: o.name, price: o.price, residency: o.residency, basis: o.basis, source: o.source, note: o.note, config: o.config || '', cost: { pilot: o.cost(WORKLOADS.pilot), production: o.cost(WORKLOADS.production) } })) })),
+      scenarios: { pilot: estimate(picks('pilot'), WORKLOADS.pilot), production: estimate(picks('production'), WORKLOADS.production), ksa: estimate(picks('ksa'), WORKLOADS.production) } });
   }
   if (p === '/api/platform/providers' && M === 'POST') {
     admin();

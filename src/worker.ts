@@ -615,6 +615,16 @@ async function api(req: Request, env: Env, url: URL, waitUntil: (p: Promise<unkn
     await db.batch([...tasks.map((t) => db.prepare('INSERT INTO tasks (sb, id, day, kind, payload, status, created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT (sb, id) DO UPDATE SET payload = excluded.payload').bind(S, t.id, d.today, t.kind, JSON.stringify(t), 'open', at)),
       ...prev.filter((x) => !now2.has(x)).map((x) => db.prepare("UPDATE tasks SET status = 'resolved', done_by = 'autopilot', done_at = ? WHERE sb = ? AND id = ?").bind(at, S, x)),
       db.prepare('INSERT OR REPLACE INTO autopilot_runs (sb, day, stage, tasks, ms, at) VALUES (?,?,?,?,?,?)').bind(S, d.today, stage, tasks.length, Date.now() - t0, at)]);
+    // When the whole morning run is done, tell the outside world once per day (Teams/WhatsApp via the event channels).
+    const ran = await db.prepare('SELECT COUNT(DISTINCT stage) AS n FROM autopilot_runs WHERE sb = ? AND day = ?').bind(S, d.today).first<{ n: number }>();
+    if ((ran?.n ?? 0) >= STAGES.length) {
+      const sent = await db.prepare("SELECT 1 AS x FROM outbox_events WHERE sb = ? AND type = 'autopilot.ready' AND payload LIKE ? LIMIT 1").bind(S, `%"day":"${d.today}"%`).first();
+      if (!sent) {
+        const open = await db.prepare("SELECT COUNT(*) AS n FROM tasks WHERE sb = ? AND day = ? AND status = 'open'").bind(S, d.today).first<{ n: number }>();
+        await db.batch([putOutbox(db, S, 'autopilot.ready', { day: d.today, open_tasks: open?.n ?? 0, summary: `Today's tasks are ready: ${open?.n ?? 0} open`, summary_ar: `مهام اليوم جاهزة: ${open?.n ?? 0} مفتوحة` })]);
+        waitUntil(drainOutbox(db, env));
+      }
+    }
     return ok({ stage, tasks: tasks.length, resolved: prev.filter((x) => !now2.has(x)).length });
   }
   if (p === '/api/tasks') {
