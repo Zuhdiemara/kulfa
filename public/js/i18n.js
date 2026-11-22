@@ -3,7 +3,7 @@ export const L = {
   brand: ['Kulfa', 'كلفة'], tagline: ['Food cost & supply chain', 'تكلفة الطعام وسلسلة الإمداد'],
   demo_banner: ['Demo with fictional data. Every company, supplier, person and number here is invented.', 'عرض تجريبي ببيانات وهمية. كل الشركات والموردين والأشخاص والأرقام هنا مختلَقة.'],
   signed_in_as: ['Signed in as', 'الدخول باسم'], switch_user: ['Switch role', 'تبديل الدور'], reset: ['Start over', 'ابدأ من جديد'],
-  nav_overview: ['Executive overview', 'نظرة تنفيذية'], nav_brief: ['Morning brief', 'موجز الصباح'], nav_variance: ['Cost variance', 'فروقات التكلفة'],
+  nav_inbox: ['My inbox', 'صندوق مهامي'], nav_overview: ['Executive overview', 'نظرة تنفيذية'], nav_brief: ['Morning brief', 'موجز الصباح'], nav_variance: ['Cost variance', 'فروقات التكلفة'],
   nav_invoices: ['Invoices', 'الفواتير'], nav_master: ['Items & suppliers', 'الأصناف والموردون'], nav_inventory: ['Inventory', 'المخزون'],
   nav_transfers: ['Transfers', 'التحويلات'], nav_recipes: ['Recipes', 'الوصفات'], nav_production: ['Central kitchen', 'المطبخ المركزي'],
   nav_waste: ['Log waste', 'تسجيل الهدر'], nav_purchasing: ['Purchasing', 'المشتريات'], nav_anomalies: ['Anomalies', 'الملاحظات غير المعتادة'],

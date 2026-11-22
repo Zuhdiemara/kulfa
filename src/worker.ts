@@ -8,6 +8,7 @@ import { investigate } from './ai/investigate.ts';
 import { menuEngineering } from './ai/menu.ts';
 import { estimateFromPhoto, PLATE_SAMPLES, portionSummary, standardGrams } from './ai/portion.ts';
 import { posPatterns } from './ai/pos.ts';
+import { KINDS, runStage, STAGES, visibleTo, type Stage } from './ai/autopilot.ts';
 import { advisor, attachGaps, branchPnl, mixShift, opportunities, priceTests, productionPlan, quality, simulate, wasteAnalytics } from './ai/profit.ts';
 import { readCard, RECIPE_SAMPLES } from './ai/recipecard.ts';
 import { calendar, seasonalForecast } from './ai/seasonal.ts';
@@ -511,6 +512,67 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     return ok(a);
   }
 
+  // --- Autopilot: the day's prepared tasks, per role -------------------------------------------------------------------
+  if (p === '/api/autopilot/status') {
+    const runs = (await db.prepare('SELECT stage, tasks, ms, at FROM autopilot_runs WHERE sb = ? AND day = ?').bind(S, d.today).all<any>()).results;
+    return ok({ day: d.today, stages: STAGES, done: runs, kinds: KINDS, switches: d.policy.autopilot || {} });
+  }
+  if (p === '/api/autopilot/run' && M === 'POST') {
+    const stage = String((await body(req)).stage) as Stage;
+    if (!STAGES.includes(stage)) return bad('Unknown stage');
+    const t0 = Date.now(), tasks = runStage(d, stage);
+    // Stale tasks of this stage from earlier runs today are closed when their condition is gone (e.g. a delivery was confirmed).
+    const kinds = KINDS.filter((k) => k.stage === stage).map((k) => k.kind);
+    const prev = (await db.prepare(`SELECT id FROM tasks WHERE sb = ? AND day = ? AND status = 'open' AND kind IN (${kinds.map(() => '?').join(',')})`).bind(S, d.today, ...kinds).all<any>()).results.map((r) => r.id);
+    const now2 = new Set(tasks.map((t) => t.id));
+    await db.batch([...tasks.map((t) => db.prepare('INSERT OR IGNORE INTO tasks (sb, id, day, kind, payload, status, created_at) VALUES (?,?,?,?,?,?,?)').bind(S, t.id, d.today, t.kind, JSON.stringify(t), 'open', at)),
+      ...prev.filter((x) => !now2.has(x)).map((x) => db.prepare("UPDATE tasks SET status = 'resolved', done_by = 'autopilot', done_at = ? WHERE sb = ? AND id = ?").bind(at, S, x)),
+      db.prepare('INSERT OR REPLACE INTO autopilot_runs (sb, day, stage, tasks, ms, at) VALUES (?,?,?,?,?,?)').bind(S, d.today, stage, tasks.length, Date.now() - t0, at)]);
+    return ok({ stage, tasks: tasks.length, resolved: prev.filter((x) => !now2.has(x)).length });
+  }
+  if (p === '/api/tasks') {
+    const rows = (await db.prepare('SELECT * FROM tasks WHERE sb = ? AND day = ? ORDER BY created_at').bind(S, d.today).all<any>()).results;
+    const mine = rows.map((r) => ({ ...JSON.parse(r.payload), status: r.status, done_by: r.done_by, done_at: r.done_at })).filter((t) => visibleTo(t, user));
+    return ok({ day: d.today, tasks: mine.sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || a.priority - b.priority) });
+  }
+  const taskM = p.match(/^\/api\/tasks\/(.+)\/(done|dismiss)$/);
+  if (taskM && M === 'POST') {
+    const tid = decodeURIComponent(taskM[1]);
+    const r = await db.prepare('SELECT * FROM tasks WHERE sb = ? AND id = ?').bind(S, tid).first<any>();
+    if (!r || !visibleTo(JSON.parse(r.payload), user)) return bad('No such task for you', 404);
+    if (r.status !== 'open') return bad(`This task is already ${r.status}.`, 409);
+    await db.batch([db.prepare('UPDATE tasks SET status = ?, done_by = ?, done_at = ? WHERE sb = ? AND id = ?').bind(taskM[2] === 'done' ? 'done' : 'dismissed', user.id, at, S, tid), audit(db, S, user, `task_${taskM[2]}`, 'task', tid)]);
+    return ok({ ok: true });
+  }
+  // One tap: confirm that everything dispatched arrived (the receiver is still the one confirming, and it is audited).
+  const raM = p.match(/^\/api\/transfers\/(TR-[A-Z0-9]+)\/receive-all$/);
+  if (raM && M === 'POST') {
+    const t = d.transfers.find((x) => x.id === raM[1]);
+    if (!t) return bad('No such transfer', 404);
+    const r = act(d, t, 'receive', user, at, { lines: t.lines.map((l) => ({ item_id: l.item_id, received: Math.round((l.qty_dispatched - l.qty_received - l.qty_damaged) * 1000) / 1000 })).filter((l) => l.received > 0), request_id: `all:${t.id}` });
+    if (!r.ok) return bad(r.error, 409);
+    if (!r.replay) await db.batch([...putTransfer(db, S, r.transfer), ...r.movements.map((m) => putMovement(db, S, m)), audit(db, S, user, 'transfer_receive_all', 'transfer', t.id, { status: r.transfer.status })]);
+    return ok({ transfer: r.transfer });
+  }
+  // One tap: approve every invoice in review that passes every check with no warning, except the ones this user uploaded.
+  if (p === '/api/invoices/approve-clean' && M === 'POST') {
+    require(user, 'invoice_approve');
+    const approved: string[] = [], skipped: { id: string; reason: string }[] = [], stmts: D1PreparedStatement[] = [];
+    for (const inv of d.invoices.filter((i) => i.status === 'review')) {
+      const checks = validate(d, inv).filter((c) => c.severity !== 'info');
+      if (checks.length) { skipped.push({ id: inv.id, reason: checks[0].en }); continue; }
+      if (separate(user.id, inv.created_by)) { skipped.push({ id: inv.id, reason: 'You uploaded it: someone else approves it.' }); continue; }
+      const post = postingFor(d, inv, user.id, at);
+      inv.status = 'approved'; inv.approved_by = user.id; inv.approved_at = at;
+      d.prices.push(...post.prices); d.movements.push(...post.movements);
+      stmts.push(...putInvoice(db, S, inv), ...post.movements.map((m) => putMovement(db, S, m)), ...post.prices.map((x) => putPrice(db, S, x)),
+        ...post.alerts.map((a) => putAlert(db, S, { kind: a.kind, item_id: a.item_id, location_id: inv.location_id, severity: a.severity, detail: a.detail })), audit(db, S, user, 'invoice_approved', 'invoice', inv.id, { batch: true, movements: post.movements.length }));
+      approved.push(inv.id);
+    }
+    if (stmts.length) await db.batch(stmts);
+    return ok({ approved, skipped });
+  }
+
   // --- AI features (each has a rules-only path; models only draft, and their output is validated) ------------------------
   if (p.startsWith('/api/ai/')) {
     const aiOn = async () => !url.searchParams.get('rules_only') && (await aiBudget(db, Number(env.AI_DAILY_CAP || 150)));
@@ -660,6 +722,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     set('packaging_in_food_cost', (v) => typeof v === 'boolean');
     set('pos_patterns_enabled', (v) => typeof v === 'boolean');
     set('event_food_cost_pct', (v) => typeof v === 'number' && v >= 10 && v <= 60);
+    set('autopilot', (v) => v && typeof v === 'object' && Object.entries(v).every(([k, x]) => KINDS.some((z) => z.kind === k) && typeof x === 'boolean'));
     for (const k of ['price_alert_pct', 'variance_alert_pts', 'transfer_sla_hours', 'cash_cap_daily', 'review_days'] as const) set(k, (v) => typeof v === 'number' && v >= 0 && v <= 100000);
     for (const k of ['targets', 'fixed_costs', 'other_variable_pct'] as const) set(k, (v) => v && typeof v === 'object' && Object.entries(v).every(([l, x]) => loc(l) && (x === null || (typeof x === 'number' && x >= 0 && x < 10_000_000))));
     await db.batch([db.prepare('INSERT OR REPLACE INTO settings (sb, key, value) VALUES (?,?,?)').bind(S, 'policy', JSON.stringify(next)), audit(db, S, user, 'policy_changed', 'settings', 'policy', { before: cur, after: next })]);

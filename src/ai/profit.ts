@@ -1,7 +1,7 @@
 // Profit studio: analytics that turn the cost engine's numbers into ranked, quantified actions to grow sales, cut cost
 // and waste, while guarding quality. Every estimate states its method and a confidence; nothing is promised. All figures
 // are monthly (the 28-day period scaled to 30 days) and come from records, recipes and approved prices.
-import { breakEven, canonical, costRun, unitCosts, versionOn } from '../cost.ts';
+import { breakEven, cachedRuns, canonical, costRun, unitCosts, versionOn } from '../cost.ts';
 import { addDays, daysBetween, weekday } from '../dates.ts';
 import { dailyUsage } from '../forecast.ts';
 import { positions } from '../ledger.ts';
@@ -144,7 +144,8 @@ export function quality(d: Data, loc: string) {
 export interface Opportunity { id: string; area: 'sales' | 'cost' | 'waste' | 'quality'; title: string; location: string | null; gp_month: number; one_off?: boolean; confidence: 'high' | 'medium' | 'low'; effort: 'low' | 'medium' | 'high'; owner: string; method: string; actions: string[]; kpi: string; guardrail: string; overlaps?: string }
 
 /** The ranked profit plan: every quantified opportunity from the analyses above, with its method and confidence. */
-export function opportunities(d: Data): Opportunity[] {
+export function opportunities(d: Data): Opportunity[] { return cachedRuns(() => opportunitiesRaw(d)); }
+function opportunitiesRaw(d: Data): Opportunity[] {
   const k = month(d), out: Opportunity[] = [];
   const name = (id: string | null) => (id ? d.locations.find((l) => l.id === id)?.name_en || id : 'Group');
   for (const b of branches(d)) {

@@ -76,7 +76,15 @@ export interface CostRun {
   lineage: { opening_count: string | null; closing_count: string | null; movements: number; sales_lines: number; batches: number; prices: number };
 }
 
+// Within one scoped computation (an autopilot stage, the profit plan) the same cost run is reused instead of recomputed.
+// Outside a scope nothing is cached, so callers that change the data always get fresh results.
+let scope: Map<string, CostRun> | null = null;
+export function cachedRuns<T>(fn: () => T): T { const prev = scope; scope = scope || new Map(); try { return fn(); } finally { scope = prev; } }
 export function costRun(d: Data, loc: string, from = d.period_from, to = d.period_to): CostRun {
+  if (scope) { const k = `${loc}|${from}|${to}`; const hit = scope.get(k); if (hit) return hit; const r = costRunRaw(d, loc, from, to); scope.set(k, r); return r; }
+  return costRunRaw(d, loc, from, to);
+}
+function costRunRaw(d: Data, loc: string, from = d.period_from, to = d.period_to): CostRun {
   const p = d.policy, method = p.valuation;
   const L = d.locations.find((l) => l.id === loc)!;
   const opening = d.counts.find((k) => k.location_id === loc && k.count_date === from && k.kind === 'opening' && k.status === 'approved') || null;

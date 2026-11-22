@@ -89,3 +89,11 @@ test('Receipt SLA: the old partial transfer is overdue; confirmation times are m
   const s = confirmationStats(d, d.period_from, d.period_to);
   assert.ok(s.n > 20 && s.within_24h_pct! < 80 && s.within_24h_pct! > 20); // the brief: confirmations usually take days
 });
+
+test('A replayed request still needs the permission: a driver replaying a receipt is refused', () => {
+  const d = data(), t = d.transfers.find((x) => x.status === 'dispatched')!;
+  const a = act(d, t, 'receive', user(d, 'U-RCV1'), `${d.today}T10:00:00`, { lines: [{ item_id: t.lines[0].item_id, received: 1 }], request_id: 'r-1' });
+  assert.ok(a.ok); d.movements.push(...(a as any).movements);
+  assert.equal(act(d, t, 'receive', user(d, 'U-DRV'), `${d.today}T10:01:00`, { lines: [], request_id: 'r-1' }).ok, false);
+  assert.equal(act(d, t, 'receive', user(d, 'U-BM2'), `${d.today}T10:01:00`, { lines: [], request_id: 'r-1' }).ok, false);
+});
