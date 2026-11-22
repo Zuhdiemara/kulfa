@@ -90,12 +90,13 @@ function runStageRaw(d: Data, stage: Stage): Task[] {
   }
   if (stage === 'kitchen') {
     const all = productionPlan(d), plan = all.filter((x) => x.make > 0 || (x.last_2_weeks.over_pct ?? 0) > 5);
-    add({ id: id('production_plan', 'CK'), kind: 'production_plan', roles: ['kitchen'], location: 'CK', priority: 2, title_en: plan.some((x) => x.make > 0) ? `Make today: ${plan.filter((x) => x.make > 0).map((x) => `${x.name_en} ${x.make} kg`).join(', ')}` : 'No batch needed today: use the stock you hold',
+    const ck = d.locations.find((l) => l.kind === 'kitchen')?.id;
+    if (ck) add({ id: id('production_plan', ck), kind: 'production_plan', roles: ['kitchen'], location: ck, priority: 2, title_en: plan.some((x) => x.make > 0) ? `Make today: ${plan.filter((x) => x.make > 0).map((x) => `${x.name_en} ${x.make} kg`).join(', ')}` : 'No batch needed today: use the stock you hold',
       title_ar: plan.some((x) => x.make > 0) ? `أنتج اليوم: ${plan.filter((x) => x.make > 0).map((x) => `${itemAr(d, x.item_id)} ${x.make} كغ`).join('، ')}` : 'لا حاجة لدفعة اليوم: استخدم المخزون الموجود', detail_en: all.map((x) => `${x.name_en}: need ${x.need_next_2_days}, held ${x.held}, make ${x.make}`).join('; '),
       detail_ar: all.map((x) => `${itemAr(d, x.item_id)}: المطلوب ${x.need_next_2_days}، المتوفر ${x.held}، يُنتج ${x.make}`).join('؛ '), link: '#production' });
   }
   if (stage === 'expiry') {
-    for (const f of nearExpiry(d)) add({ id: id('use_before_expiry', `${f.location_id}:${f.item_id}`), kind: 'use_before_expiry', roles: f.location_id === 'CK' ? ['kitchen'] : f.location_id === 'WH' ? ['warehouse'] : ['branch_manager'], location: f.location_id, priority: f.days_left <= 1 ? 1 : 2,
+    for (const f of nearExpiry(d)) add({ id: id('use_before_expiry', `${f.location_id}:${f.item_id}`), kind: 'use_before_expiry', roles: ({ kitchen: ['kitchen'], warehouse: ['warehouse'], branch: ['branch_manager'] } as Record<string, Role[]>)[d.locations.find((l) => l.id === f.location_id)?.kind || 'branch'], location: f.location_id, priority: f.days_left <= 1 ? 1 : 2,
       title_en: `Use ${f.name_en} within ${f.days_left} day(s): ${f.surplus} ${f.unit} surplus`, title_ar: `استخدم ${f.name_ar} خلال ${f.days_left} يوم: فائض ${f.surplus} ${UNIT_AR[f.unit] || f.unit}`,
       detail_en: [f.dishes[0] ? `Special: ${f.dishes[0].name_en} (${f.dishes[0].portions_to_use} portions)` : '', f.transfer ? `or transfer to ${name(d, f.transfer.to)}` : '', !f.dishes.length && !f.transfer ? 'No dish uses this code: likely dead stock under an old item code' : ''].filter(Boolean).join('; '),
       detail_ar: [f.dishes[0] ? `عرض خاص: ${menuAr(d, f.dishes[0].menu_item_id)} (${portionsAr(f.dishes[0].portions_to_use)})` : '', f.transfer ? `أو حوّله إلى ${nameAr(d, f.transfer.to)}` : '', !f.dishes.length && !f.transfer ? 'لا يستخدم أي طبق هذا الكود: غالبًا مخزون راكد تحت كود صنف قديم' : ''].filter(Boolean).join('؛ '), link: '#ai/expiry' });

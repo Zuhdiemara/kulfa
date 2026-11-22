@@ -18,8 +18,8 @@ export async function newSandbox(db: D1Database, today: string): Promise<Sandbox
   return sb;
 }
 
-export async function load(db: D1Database, sb: Sandbox): Promise<Data & { alerts: any[] }> {
-  const d = base(sb.today);
+export async function load(db: D1Database, sb: Sandbox, from?: Data): Promise<Data & { alerts: any[] }> {
+  const d = from ?? base(sb.today);
   const q = (sql: string) => db.prepare(sql).bind(sb.id);
   const [items, sis, merges, prices, rv, rec, rl, inv, il, tr, tl, mv, ws, bt, po, pol, sales, settings, alerts, events, checks] = (await db.batch([
     q('SELECT * FROM items WHERE sb = ?'), q('SELECT * FROM supplier_items WHERE sb = ?'), q('SELECT * FROM merge_proposals WHERE sb = ?'),
@@ -99,10 +99,11 @@ export const putMerge = (db: D1Database, sb: string, m: MergeProposal): Stmt =>
     .bind(sb, m.id, m.keep_id, m.drop_id, m.score, JSON.stringify(m.evidence), m.status, m.decided_by ?? null, m.decided_at ?? null);
 
 /** Delete sandboxes older than the retention window (the base dataset needs no clean-up: it is code). */
-export async function purge(db: D1Database, hours: number) {
+export async function purge(db: D1Database, hours: number, keep: string[] = []) {
   const cutoff = new Date(Date.now() - hours * 3_600_000).toISOString();
-  const old = (await db.prepare('SELECT id FROM sandboxes WHERE created_utc < ? LIMIT 50').bind(cutoff).all<{ id: string }>()).results.map((r) => r.id);
-  const tables = ['items', 'supplier_items', 'merge_proposals', 'price_history', 'recipes', 'recipe_versions', 'recipe_lines', 'documents', 'invoices', 'invoice_lines', 'review_actions', 'transfers', 'transfer_lines', 'stock_movements', 'stock_counts', 'stock_count_lines', 'pos_imports', 'sales_lines', 'production_batches', 'waste_events', 'cost_runs', 'cost_run_lines', 'purchase_orders', 'purchase_order_lines', 'recommendations', 'alerts', 'settings', 'agent_runs', 'audit_events', 'planned_events', 'portion_checks', 'tasks', 'autopilot_runs'];
+  // Pilot/production tenants are never purged: only demo sandboxes older than the retention window.
+  const old = (await db.prepare("SELECT id FROM sandboxes WHERE created_utc < ? AND kind = 'demo' LIMIT 50").bind(cutoff).all<{ id: string }>()).results.map((r) => r.id).filter((id) => !keep.includes(id));
+  const tables = ['items', 'supplier_items', 'merge_proposals', 'price_history', 'recipes', 'recipe_versions', 'recipe_lines', 'documents', 'invoices', 'invoice_lines', 'review_actions', 'transfers', 'transfer_lines', 'stock_movements', 'stock_counts', 'stock_count_lines', 'pos_imports', 'sales_lines', 'production_batches', 'waste_events', 'cost_runs', 'cost_run_lines', 'purchase_orders', 'purchase_order_lines', 'recommendations', 'alerts', 'settings', 'agent_runs', 'audit_events', 'planned_events', 'portion_checks', 'tasks', 'autopilot_runs', 'hook_events'];
   for (const id of old) await db.batch([...tables.map((t) => db.prepare(`DELETE FROM ${t} WHERE sb = ?`).bind(id)), db.prepare('DELETE FROM sandboxes WHERE id = ?').bind(id)]);
   return old.length;
 }
@@ -113,3 +114,17 @@ export async function aiBudget(db: D1Database, cap: number): Promise<boolean> {
   const r = await db.prepare('INSERT INTO ai_usage (day, calls) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET calls = calls + 1 RETURNING calls').bind(day).first<{ calls: number }>();
   return (r?.calls ?? 0) <= cap;
 }
+
+// --- Pilot tenant -------------------------------------------------------------------------------------------------------
+/** The tenant's sandbox row (kind 'tenant'): created once, never purged. Its "today" is the real date on every request. */
+export async function tenantSandbox(db: D1Database, id: string, today: string): Promise<Sandbox> {
+  await db.prepare("INSERT OR IGNORE INTO sandboxes (id, today, created_utc, kind) VALUES (?,?,?,'tenant')").bind(id, today, new Date().toISOString()).run();
+  return { id, today };
+}
+export async function readMaster(db: D1Database, tenant: string): Promise<Record<string, any[]>> {
+  const rows = (await db.prepare('SELECT kind, payload FROM tenant_master WHERE tenant = ?').bind(tenant).all<{ kind: string; payload: string }>()).results;
+  return Object.fromEntries(rows.map((r) => [r.kind, J(r.payload, [])]));
+}
+export const writeMaster = (db: D1Database, tenant: string, kind: string, rows: any[], by: string) =>
+  db.prepare('INSERT INTO tenant_master (tenant, kind, payload, rows, updated_by, updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT (tenant, kind) DO UPDATE SET payload = excluded.payload, rows = excluded.rows, updated_by = excluded.updated_by, updated_at = excluded.updated_at, version = version + 1')
+    .bind(tenant, kind, JSON.stringify(rows), rows.length, by, now());

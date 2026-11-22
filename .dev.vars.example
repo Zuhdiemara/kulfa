@@ -1,4 +1,41 @@
-# Optional for local development (never commit real keys)
-LLM_CHAIN=none
-VISION_CHAIN=none
-# GROQ_API_KEY=
+# Copy to .dev.vars for local runs (never commit .dev.vars). In Cloudflare, set each secret with:
+#   npx wrangler secret put NAME            (demo)
+#   npx wrangler secret put NAME --env pilot
+# Every variable is described in docs/CONFIGURATION.md. Leave a line empty to switch that feature off.
+
+# --- Sign-in (AUTH_MODE=oidc) -----------------------------------------------------------------------------------------
+SESSION_SECRET=                 # 32+ random characters: openssl rand -base64 48
+OIDC_ISSUER=                    # e.g. https://login.microsoftonline.com/<tenant-id>/v2.0
+OIDC_CLIENT_ID=
+OIDC_CLIENT_SECRET=
+ROLE_MAP={"KULFA-COST":{"role":"cost_controller"},"KULFA-CEO":{"role":"ceo"},"KULFA-PROC":{"role":"procurement"},"KULFA-WH":{"role":"warehouse","locations":["WH"]},"KULFA-B1":{"role":"branch_manager","locations":["B1"]},"KULFA-ADMIN":{"role":"admin"}}
+# AUTH_MODE=cf-access instead:
+CF_ACCESS_TEAM_DOMAIN=          # <team>.cloudflareaccess.com
+CF_ACCESS_AUD=
+
+# --- AI providers (only the ones in the chains are used) ------------------------------------------------------------
+GROQ_API_KEY=
+GROQ_API_KEY_2=
+OPENAI_API_KEY=
+ANTHROPIC_API_KEY=
+GEMINI_API_KEY=
+AZURE_OPENAI_ENDPOINT=
+AZURE_OPENAI_API_KEY=
+AZURE_OPENAI_DEPLOYMENT=
+COMPAT_BASE_URL=                # an OpenAI-compatible endpoint, e.g. a model hosted in the Kingdom
+COMPAT_API_KEY=
+COMPAT_MODEL=
+COMPAT_IN_KINGDOM=              # true when that endpoint processes data in KSA
+
+# --- Integrations -------------------------------------------------------------------------------------------------------
+HOOK_SECRET_POS=                # shared with the POS middleware; signs /api/hooks/pos/sales
+HOOK_SECRET_INVOICES=           # shared with the ERP / e-invoice relay; signs /api/hooks/invoices
+EVENTS_WEBHOOK_URL=
+EVENTS_WEBHOOK_SECRET=
+WHATSAPP_TOKEN=
+WHATSAPP_PHONE_ID=
+WHATSAPP_TEMPLATE=              # an approved utility template with one body parameter
+WHATSAPP_RECIPIENTS={"alert.created":["9665XXXXXXXX"]}
+
+# --- Operations ---------------------------------------------------------------------------------------------------------
+SENTRY_DSN=

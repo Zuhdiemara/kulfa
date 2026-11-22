@@ -117,7 +117,7 @@ export function productionPlan(d: Data, date = d.today) {
     for (const b of branches(d)) { const series = dailyUsage(d, b)[item]; if (series) need += seasonalForecast(series, d.period_from, daysBetween(d.period_to, date) + 2).daily.slice(-2).reduce((s, x) => s + x.qty, 0); }
     const held = pos.filter((p) => p.item_id === item).reduce((s, p) => s + Math.max(0, p.on_hand), 0);
     const batches = d.batches.filter((b) => b.recipe_id === r.id && b.batch_date >= addDays(d.period_to, -13));
-    const shipped = d.movements.filter((m) => m.type === 'transfer_dispatch' && m.item_id === item && m.from_loc === 'CK' && m.event_at >= `${addDays(d.period_to, -13)}T00:00:00`).reduce((s, m) => s + m.qty_base, 0);
+    const shipped = d.movements.filter((m) => m.type === 'transfer_dispatch' && m.item_id === item && m.from_loc === d.locations.find((l) => l.kind === 'kitchen')?.id && m.event_at >= `${addDays(d.period_to, -13)}T00:00:00`).reduce((s, m) => s + m.qty_base, 0);
     const made = batches.reduce((s, b) => s + b.output_qty, 0);
     out.push({ recipe_id: r.id, item_id: item, name_en: d.items.find((i) => i.id === item)?.name_en, need_next_2_days: r1(need), held: r1(held), make: Math.max(0, Math.ceil((need - held) * 2) / 2), batch_size: v.output_qty,
       last_2_weeks: { made: r1(made), shipped: r1(shipped), over_pct: made ? r1(((made - shipped) / made) * 100) : null } });

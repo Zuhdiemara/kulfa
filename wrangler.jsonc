@@ -1,3 +1,9 @@
+// Kulfa on Cloudflare Workers. Three environments share one codebase:
+//   (default)  the public demo: fictional data, persona sign-in, free tiers          → npx wrangler deploy
+//   pilot      the client pilot: company data, SSO, paid plan, hooks on             → npx wrangler deploy --env pilot
+//   production same as pilot with production resources and stricter limits         → npx wrangler deploy --env production
+// Bindings are not inherited by environments in Wrangler, so each block lists its own. Secrets are never in this file:
+// set them with `npx wrangler secret put NAME [--env pilot]` (the full list is in .dev.vars.example and docs/CONFIGURATION.md).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "kulfa",
@@ -9,6 +15,9 @@
   "d1_databases": [{ "binding": "DB", "database_name": "kulfa", "database_id": "REPLACE_WITH_ID_FROM_wrangler_d1_create", "migrations_dir": "migrations" }],
   "triggers": { "crons": ["17 3 * * *"] },
   "vars": {
+    "APP_ENV": "demo",
+    "AUTH_MODE": "demo",
+    "DATA_SOURCE": "seed",
     "LLM_CHAIN": "groq,workers-ai",
     "GROQ_MODEL": "openai/gpt-oss-120b",
     "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
@@ -17,5 +26,67 @@
     "AI_VISION_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct",
     "AI_DAILY_CAP": "150",
     "DEMO_RETENTION_HOURS": "48"
+  },
+  "env": {
+    "pilot": {
+      "name": "kulfa-pilot",
+      "ai": { "binding": "AI" },
+      "d1_databases": [{ "binding": "DB", "database_name": "kulfa-pilot", "database_id": "REPLACE_WITH_PILOT_D1_ID", "migrations_dir": "migrations" }],
+      "r2_buckets": [{ "binding": "DOCS", "bucket_name": "kulfa-pilot-docs" }],
+      "triggers": { "crons": ["17 3 * * *"] },
+      "vars": {
+        "APP_ENV": "pilot",
+        "RELEASE": "pilot-1",
+        "AUTH_MODE": "oidc",
+        "OIDC_ROLE_CLAIM": "groups",
+        "DATA_SOURCE": "tenant",
+        "TENANT_ID": "SB-00000000A1",
+        // Choose per the client's data decision (docs/INFRASTRUCTURE_AND_PRICING.md). Keys are secrets.
+        "LLM_CHAIN": "anthropic,openai",
+        "VISION_CHAIN": "anthropic,openai",
+        "SPEECH_CHAIN": "openai",
+        "EMBED_CHAIN": "openai",
+        "ANTHROPIC_MODEL": "claude-sonnet-5-5",
+        "ANTHROPIC_EFFORT": "low",
+        "OPENAI_MODEL": "gpt-5-mini",
+        "AI_DAILY_CAP": "3000",
+        "GROQ_MODEL": "openai/gpt-oss-120b",
+        "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "GROQ_VISION_MODEL": "meta-llama/llama-4-scout-17b-16e-instruct",
+        "AI_VISION_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct",
+        "DEMO_RETENTION_HOURS": "48",
+        "EVENTS": "invoice.approved,transfer.received,alert.created,policy.changed"
+      }
+    },
+    "production": {
+      "name": "kulfa-prod",
+      "ai": { "binding": "AI" },
+      "d1_databases": [{ "binding": "DB", "database_name": "kulfa-prod", "database_id": "REPLACE_WITH_PROD_D1_ID", "migrations_dir": "migrations" }],
+      "r2_buckets": [{ "binding": "DOCS", "bucket_name": "kulfa-prod-docs" }],
+      "triggers": { "crons": ["17 3 * * *"] },
+      "vars": {
+        "APP_ENV": "production",
+        "RELEASE": "1.0.0",
+        "AUTH_MODE": "oidc",
+        "OIDC_ROLE_CLAIM": "groups",
+        "DATA_SOURCE": "tenant",
+        "TENANT_ID": "SB-00000000B1",
+        "LLM_CHAIN": "anthropic,openai",
+        "VISION_CHAIN": "anthropic,openai",
+        "SPEECH_CHAIN": "openai",
+        "EMBED_CHAIN": "openai",
+        "ANTHROPIC_MODEL": "claude-sonnet-5-5",
+        "ANTHROPIC_EFFORT": "low",
+        "OPENAI_MODEL": "gpt-5-mini",
+        "AI_DAILY_CAP": "10000",
+        "GROQ_MODEL": "openai/gpt-oss-120b",
+        "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "GROQ_VISION_MODEL": "meta-llama/llama-4-scout-17b-16e-instruct",
+        "AI_VISION_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct",
+        "DEMO_RETENTION_HOURS": "48",
+        "SESSION_HOURS": "8",
+        "EVENTS": "invoice.approved,transfer.received,alert.created,policy.changed"
+      }
+    }
   }
 }

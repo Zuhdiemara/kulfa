@@ -28,12 +28,17 @@ import { positions, reversible } from './ledger.ts';
 import { firstJson, groqKeys, vision, type VisionEnv } from './llm.ts';
 import { duplicateProposals } from './matching.ts';
 import { sampleSvg } from './samples.ts';
-import { DEFAULT_POLICY } from './seed.ts';
+import { DEFAULT_POLICY, USERS } from './seed.ts';
 import { aiBudget, audit, load, newSandbox, now, purge, putAlert, putInvoice, putItem, putMerge, putMovement, putPrice, putSupplierItem, putTransfer, sandbox, uid } from './store.ts';
 import { act, confirmationStats, overdue, type TransferAction } from './transfers.ts';
 import type { Data, Invoice, Movement, Policy, Transfer, User } from './types.ts';
+import { emit, reportError } from './integrations.ts';
+import { appEnv, authRoutes, dataSource, hookRoutes, platformRoutes, tenantId, withOverrides, type PlatformEnv } from './platform.ts';
+import { accessClaims, authMode, authProblems, sessionUser, userFromClaims } from './sso.ts';
+import { readMaster, tenantSandbox } from './store.ts';
+import { tenantBase } from './tenant.ts';
 
-interface Env extends VisionEnv { DB: D1Database; ASSETS: Fetcher; AI_DAILY_CAP?: string; DEMO_RETENTION_HOURS?: string; TODAY?: string }
+interface Env extends VisionEnv, PlatformEnv { DB: D1Database; ASSETS: Fetcher; AI_DAILY_CAP?: string; DEMO_RETENTION_HOURS?: string; TODAY?: string }
 const VERSION = '1.0';
 const json = (b: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 const cookie = (req: Request, k: string) => (req.headers.get('cookie') || '').split(/;\s*/).find((c) => c.startsWith(`${k}=`))?.slice(k.length + 1) || null;
@@ -54,21 +59,37 @@ const d0 = (who: unknown) => (typeof who === 'string' && /^U-[A-Z0-9]+$/.test(wh
 async function body(req: Request) { try { return (await req.json()) as any; } catch { return {}; } }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
-    const url = new URL(req.url);
+  async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+    const url = new URL(req.url), rid = req.headers.get('cf-ray') || crypto.randomUUID();
+    const waitUntil = (p: Promise<unknown>) => (ctx ? ctx.waitUntil(p.catch(() => null)) : void p.catch(() => null));
     if (!url.pathname.startsWith('/api/')) return secure(await env.ASSETS.fetch(req));
-    try { return secure(await api(req, env, url)); }
+    try { const r = secure(await api(req, env, url, waitUntil)); r.headers.set('x-request-id', rid); return r; }
     catch (e: any) {
       if (e instanceof Denied) return json({ error: e.message }, 403);
-      console.error(e); return json({ error: 'Something went wrong. Nothing was changed.' }, 500);
+      // Structured log line (no request body, no user data) and, when configured, an error report.
+      console.error(JSON.stringify({ at: 'error', request_id: rid, route: `${req.method} ${url.pathname}`, error: String(e?.message || e).slice(0, 300) }));
+      waitUntil(reportError(env, e, { route: `${req.method} ${url.pathname}`, request_id: rid }));
+      return json({ error: 'Something went wrong. Nothing was changed.', request_id: rid }, 500);
     }
   },
-  async scheduled(_: ScheduledController, env: Env) { await purge(env.DB, Number(env.DEMO_RETENTION_HOURS || 48)); },
+  async scheduled(_: ScheduledController, env: Env) { await purge(env.DB, Number(env.DEMO_RETENTION_HOURS || 48), [tenantId(env)]); },
 };
 
-async function api(req: Request, env: Env, url: URL): Promise<Response> {
+async function api(req: Request, env: Env, url: URL, waitUntil: (p: Promise<unknown>) => void = () => {}): Promise<Response> {
   const p = url.pathname, M = req.method;
-  if (p === '/api/health') return json({ ok: true, version: VERSION, engine: ENGINE_VERSION });
+  if (p === '/api/health') return json({ ok: true, version: VERSION, engine: ENGINE_VERSION, env: appEnv(env), release: env.RELEASE || null });
+  if (p === '/api/ready') {
+    // Readiness for load balancers and uptime checks: the database answers and the configuration is coherent. No details leak.
+    const db = await env.DB.prepare('SELECT 1 AS ok').first<{ ok: number }>().catch(() => null);
+    const problems = [...authProblems(env), ...(appEnv(env) !== 'demo' && authMode(env) === 'demo' ? ['demo sign-in outside demo mode'] : [])];
+    return json({ ok: !!db && !problems.length, db: !!db, config: problems.length ? 'incomplete' : 'ok' }, db && !problems.length ? 200 : 503);
+  }
+  const authR = await authRoutes(req, env, url); if (authR) return authR;
+  const hookR = await hookRoutes(req, env, url, (sb, from) => load(env.DB, sb, from)); if (hookR) return hookR;
+  // Outside the demo, demo sign-in is refused: a pilot must use the client's identity provider.
+  if (appEnv(env) !== 'demo' && authMode(env) === 'demo') return json({ error: 'Sign-in is not configured for this environment (AUTH_MODE).' }, 503);
+  const tenant = dataSource(env) === 'tenant';
+  if (p === '/api/sandbox/new' && M === 'POST' && (tenant || authMode(env) !== 'demo')) return json({ error: 'There are no demo copies in this environment.' }, 403);
   if (p === '/api/sandbox/new' && M === 'POST') {
     // Free-tier protection: at most 60 new sandboxes a minute across all visitors.
     const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM sandboxes WHERE created_utc > ?').bind(new Date(Date.now() - 60_000).toISOString()).first<{ n: number }>();
@@ -77,11 +98,24 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const who = (await body(req)).user || 'U-CC';
     return withCookies(json({ ok: true, sandbox: sb.id }), [setCookie('kulfa_sb', sb.id), setCookie('kulfa_user', d0(who))]);
   }
-  let sb = await sandbox(env.DB, cookie(req, 'kulfa_sb'));
   const headers: Record<string, string> = {};
-  if (!sb) { sb = await newSandbox(env.DB, todayKsa(env)); headers['set-cookie'] = setCookie('kulfa_sb', sb.id); }
-  const d = await load(env.DB, sb);
-  let user = d.users.find((u) => u.id === cookie(req, 'kulfa_user')) || d.users.find((u) => u.id === 'U-CC')!;
+  let sb: { id: string; today: string } | null, from: Data | undefined;
+  if (tenant) { sb = await tenantSandbox(env.DB, tenantId(env), todayKsa(env)); from = tenantBase(await readMaster(env.DB, sb.id), sb.today); }
+  else { sb = await sandbox(env.DB, cookie(req, 'kulfa_sb')); if (!sb) { sb = await newSandbox(env.DB, todayKsa(env)); headers['set-cookie'] = setCookie('kulfa_sb', sb.id); } }
+  const d = await load(env.DB, sb, from);
+  // Company data has no personas. With demo sign-in (local setup only; refused outside APP_ENV=demo) the group-wide
+  // roles are available so an administrator can import the master data; with company sign-in, people come from the IdP.
+  if (tenant && authMode(env) === 'demo' && !d.users.length) d.users.push(...USERS.filter((u) => u.locations.includes('*')));
+  let user: User;
+  if (authMode(env) === 'demo') user = d.users.find((u) => u.id === cookie(req, 'kulfa_user')) || d.users.find((u) => u.id === 'U-CC')!;
+  else {
+    const u = authMode(env) === 'oidc' ? await sessionUser(env, cookie(req, 'kulfa_session')) : await accessClaims(env, req).then((c) => (c ? userFromClaims(env, c) : null));
+    if (!u) return json({ error: 'Sign in to continue.', login: authMode(env) === 'oidc' ? `/api/auth/login?return=${encodeURIComponent('/')}` : null }, 401);
+    if (!d.users.some((x) => x.id === u.id)) d.users.push(u);
+    user = u;
+  }
+  // Provider order chosen on the Platform screen applies to every AI call in this request.
+  env = withOverrides(env, d.policy.providers);
   const db = env.DB, S = sb.id, at = now();
   const ok = (b: unknown) => json(b, 200, headers);
   const bad = (msg: string, status = 400) => json({ error: msg }, status, headers);
@@ -89,6 +123,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const name = (id: string) => loc(id)?.name_en || id;
 
   // --- Session (demo sign-in: choose a persona) --------------------------------------------------------------------------
+  if (p === '/api/session' && M === 'POST' && authMode(env) !== 'demo') return bad('Roles come from your company sign-in here.', 403);
   if (p === '/api/session' && M === 'POST') {
     const want = (await body(req)).user, u = d.users.find((x) => x.id === want);
     if (!u) return bad('Unknown user');
@@ -97,8 +132,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
   if (p === '/api/session') {
     const all = d.locations.map((l) => l.id);
-    return ok({ version: VERSION, sandbox: S, today: d.today, period: [d.period_from, d.period_to], user, permissions: permissions(user.role), users: d.users,
-      locations: d.locations.filter((l) => visibleLocations(user, all).includes(l.id)), all_locations: d.locations, ai: groqKeys(env).length > 0 || !!env.AI });
+    return ok({ version: VERSION, sandbox: S, today: d.today, period: [d.period_from, d.period_to], user, permissions: permissions(user.role), users: authMode(env) === 'demo' ? d.users : [user],
+      locations: d.locations.filter((l) => visibleLocations(user, all).includes(l.id)), all_locations: d.locations, ai: groqKeys(env).length > 0 || !!env.AI,
+      platform: { app_env: appEnv(env), auth_mode: authMode(env), data_source: dataSource(env), logout: authMode(env) === 'oidc' ? '/api/auth/logout' : null } });
   }
 
   // --- Dashboards -----------------------------------------------------------------------------------------------------
@@ -106,10 +142,10 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     require(user, 'view_group');
     const g = groupRun(d);
     const branches = g.runs.filter((r) => r.kind === 'branch').map((r) => ({ location: r.location_id, name: name(r.location_id), net_sales: r.net_sales, ...r.totals, confidence: r.confidence, gaps: r.gaps.length, top: drivers(d, r, 3) }));
-    const ck = g.runs.find((r) => r.kind === 'kitchen')!;
+    const ck = g.runs.find((r) => r.kind === 'kitchen') || null;
     const coverage = recipeCoverage(d);
-    return ok({ period: [d.period_from, d.period_to], valuation: ck.method.label, group: { net_sales: g.net_sales, actual_pct: g.actual_pct, theo_pct: g.theo_pct, variance_value: g.variance_value, note: g.note }, branches,
-      kitchen: { variance_value: ck.totals.variance_value, top: drivers(d, ck, 3) },
+    return ok({ period: [d.period_from, d.period_to], valuation: (ck || g.runs[0])?.method.label ?? '', group: { net_sales: g.net_sales, actual_pct: g.actual_pct, theo_pct: g.theo_pct, variance_value: g.variance_value, note: g.note }, branches,
+      kitchen: ck ? { location: ck.location_id, variance_value: ck.totals.variance_value, top: drivers(d, ck, 3) } : null,
       kpis: { confirmation: confirmationStats(d, d.period_from, d.period_to), overdue_transfers: overdue(d, `${d.today}T12:00:00`, d.policy.transfer_sla_hours).length,
         invoices_in_review: d.invoices.filter((i) => i.status === 'review').length, active_items: d.items.filter((i) => i.status === 'active' && i.kind === 'raw').length,
         duplicate_proposals: duplicateProposals(d).length, recipe_coverage_pct: coverage.pct, open_alerts: d.alerts.filter((a) => a.status === 'open').length },
@@ -182,7 +218,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
       hash = await sha256(bytes.buffer);
       // Malware scanning would run here in production (an integration point); the demo stores the file unchanged.
-      stmts.push(db.prepare('INSERT INTO documents (sb, id, hash, name, mime, size, data, sample, uploaded_by, uploaded_at) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(S, docId, hash, String(b.name || 'upload').slice(0, 100), mime, bytes.length, data, null, user.id, at));
+      // Documents go to R2 when a bucket is bound (production), otherwise into D1 (demo / small pilot).
+      if (env.DOCS) await env.DOCS.put(`${S}/${docId}`, bytes, { httpMetadata: { contentType: mime }, customMetadata: { sha256: hash!, by: user.id } });
+      stmts.push(db.prepare('INSERT INTO documents (sb, id, hash, name, mime, size, data, sample, uploaded_by, uploaded_at) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(S, docId, hash, String(b.name || 'upload').slice(0, 100), mime, bytes.length, env.DOCS ? `r2:${S}/${docId}` : data, null, user.id, at));
       if (mime !== 'application/pdf' && (await aiBudget(db, Number(env.AI_DAILY_CAP || 150)))) {
         const out = await vision(env, VISION_PROMPT, mime, data).catch(() => null);
         const j = out ? firstJson(out.text) : null;
@@ -277,6 +315,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     await db.batch([...putInvoice(db, S, inv), ...post.movements.map((m) => putMovement(db, S, m)), ...post.prices.map((x) => putPrice(db, S, x)),
       ...post.alerts.map((a) => putAlert(db, S, { kind: a.kind, item_id: a.item_id, location_id: inv.location_id, severity: a.severity, detail: a.detail })),
       audit(db, S, user, 'invoice_approved', 'invoice', inv.id, { movements: post.movements.map((m) => m.id), total: inv.total, alerts: post.alerts.length })]);
+    waitUntil(emit(env, 'invoice.approved', { invoice_id: inv.id, supplier_id: inv.supplier_id, location_id: inv.location_id, total: inv.total, approved_by: user.id, summary: `Invoice ${inv.invoice_no || inv.id} approved`, summary_ar: `اعتُمدت الفاتورة ${inv.invoice_no || inv.id}` }, S));
+    for (const a of post.alerts) waitUntil(emit(env, 'alert.created', { kind: a.kind, item_id: a.item_id, location_id: inv.location_id, severity: a.severity, detail: a.detail, summary: `Price alert: ${a.item_id}`, summary_ar: `تنبيه سعر: ${a.item_id}` }, S));
     return ok({ invoice: inv, posted: post.movements.length, alerts: post.alerts });
   }
   const docM = p.match(/^\/api\/documents\/(DOC-[A-Z0-9]+)$/);
@@ -286,6 +326,13 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const inv = d.invoices.find((i) => i.document_id === doc.id);
     if (inv && !sees(user, inv.location_id) && !can(user, 'invoice_approve')) return bad('This document is outside your access.', 403);
     if (doc.sample) { const svg = sampleSvg(d, doc.sample); return svg ? new Response(svg, { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'", 'cache-control': 'no-store' } }) : bad('No such sample', 404); }
+    if (String(doc.data || '').startsWith('r2:')) {
+      const obj = env.DOCS ? await env.DOCS.get(doc.data.slice(3)) : null;
+      if (!obj) return bad('The stored file is not available.', 404);
+      return new Response(obj.body, { headers: { 'content-type': doc.mime, 'cache-control': 'private, max-age=3600', 'content-disposition': 'inline', 'x-content-type-options': 'nosniff' } });
+    }
+    // Structured documents (e-invoice XML, JSON) download as text; only images and PDFs display inline.
+    if (!/^image\/(png|jpeg|webp)$|^application\/pdf$/.test(doc.mime)) return new Response(Uint8Array.from(atob(doc.data), (c) => c.charCodeAt(0)), { headers: { 'content-type': 'text/plain; charset=utf-8', 'content-disposition': `attachment; filename="${String(doc.name).replace(/[^\w.-]/g, '_')}"`, 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' } });
     return new Response(Uint8Array.from(atob(doc.data), (c) => c.charCodeAt(0)), { headers: { 'content-type': doc.mime, 'cache-control': 'private, max-age=3600', 'content-disposition': 'inline', 'x-content-type-options': 'nosniff' } });
   }
 
@@ -348,6 +395,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (!r.ok) return bad(r.error, 409);
     if (r.replay) return ok({ transfer: r.transfer, movements: 0, replay: true });
     await db.batch([...putTransfer(db, S, r.transfer), ...r.movements.map((m) => putMovement(db, S, m)), audit(db, S, user, `transfer_${trM[2]}`, 'transfer', t.id, { status: r.transfer.status, movements: r.movements.map((m) => m.id) })]);
+    if (trM[2] === 'receive' && !r.replay) waitUntil(emit(env, 'transfer.received', { transfer_id: t.id, code: t.code, to: t.to_loc, status: r.transfer.status, by: user.id, summary: `Delivery ${t.code} received`, summary_ar: `استُلم التحويل ${t.code}` }, S));
     return ok({ transfer: r.transfer, movements: r.movements.length });
   }
   const scanM = p.match(/^\/api\/transfers\/code\/(K\d{4})$/);
@@ -374,16 +422,18 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
   if (p === '/api/production' && M === 'POST') {
     const b = await body(req);
-    require(user, 'production_record', 'CK');
+    const CK = d.locations.find((l) => l.kind === 'kitchen')?.id;
+    if (!CK) return bad('There is no central kitchen in this setup.', 404);
+    require(user, 'production_record', CK);
     const r = d.recipes.find((x) => x.id === b.recipe_id && x.kind === 'prep'), v = r ? versionOn(r, d.today) : null;
     const out = Number(b.output_qty), planned = Number(b.planned_qty || b.output_qty);
     if (!r || !v || !(out > 0) || out > 500) return bad('Choose a kitchen recipe and an output quantity');
     const id = uid('BT'), mv: Movement[] = [];
     for (const l of v.lines) {
       const actual = b.actual && Number(b.actual[l.item_id]) >= 0 ? Number(b.actual[l.item_id]) : l.qty_base * planned / v.output_qty;
-      mv.push({ id: uid('MV'), type: 'production_consumption', item_id: l.item_id, qty_base: r2(actual), from_loc: 'CK', event_at: at, recorded_at: at, ref_type: 'batch', ref_id: id, actor: user.id, idem_key: `batch:${id}:in:${l.item_id}` });
+      mv.push({ id: uid('MV'), type: 'production_consumption', item_id: l.item_id, qty_base: r2(actual), from_loc: CK, event_at: at, recorded_at: at, ref_type: 'batch', ref_id: id, actor: user.id, idem_key: `batch:${id}:in:${l.item_id}` });
     }
-    mv.push({ id: uid('MV'), type: 'production_output', item_id: r.output_item_id!, qty_base: r2(out), to_loc: 'CK', event_at: at, recorded_at: at, ref_type: 'batch', ref_id: id, actor: user.id, idem_key: `batch:${id}:out` });
+    mv.push({ id: uid('MV'), type: 'production_output', item_id: r.output_item_id!, qty_base: r2(out), to_loc: CK, event_at: at, recorded_at: at, ref_type: 'batch', ref_id: id, actor: user.id, idem_key: `batch:${id}:out` });
     const yieldPct = r2(out / planned * 100);
     await db.batch([db.prepare('INSERT INTO production_batches (sb, id, recipe_id, location_id, batch_date, planned_qty, output_qty, status, recorded_by) VALUES (?,?,?,?,?,?,?,?,?)').bind(S, id, r.id, 'CK', d.today, planned, out, 'recorded', user.id), ...mv.map((m) => putMovement(db, S, m)), audit(db, S, user, 'batch_recorded', 'batch', id, { recipe: r.id, planned, output: out, yield_pct: yieldPct })]);
     return ok({ id, yield_pct: yieldPct, movements: mv.length });
@@ -552,6 +602,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const r = act(d, t, 'receive', user, at, { lines: t.lines.map((l) => ({ item_id: l.item_id, received: Math.round((l.qty_dispatched - l.qty_received - l.qty_damaged) * 1000) / 1000 })).filter((l) => l.received > 0), request_id: `all:${t.id}` });
     if (!r.ok) return bad(r.error, 409);
     if (!r.replay) await db.batch([...putTransfer(db, S, r.transfer), ...r.movements.map((m) => putMovement(db, S, m)), audit(db, S, user, 'transfer_receive_all', 'transfer', t.id, { status: r.transfer.status })]);
+    if (!r.replay) waitUntil(emit(env, 'transfer.received', { transfer_id: t.id, code: t.code, to: t.to_loc, status: r.transfer.status, by: user.id, summary: `Delivery ${t.code} received`, summary_ar: `استُلم التحويل ${t.code}` }, S));
     return ok({ transfer: r.transfer });
   }
   // One tap: approve every invoice in review that passes every check with no warning, except the ones this user uploaded.
@@ -725,6 +776,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     set('autopilot', (v) => v && typeof v === 'object' && Object.entries(v).every(([k, x]) => KINDS.some((z) => z.kind === k) && typeof x === 'boolean'));
     for (const k of ['price_alert_pct', 'variance_alert_pts', 'transfer_sla_hours', 'cash_cap_daily', 'review_days'] as const) set(k, (v) => typeof v === 'number' && v >= 0 && v <= 100000);
     for (const k of ['targets', 'fixed_costs', 'other_variable_pct'] as const) set(k, (v) => v && typeof v === 'object' && Object.entries(v).every(([l, x]) => loc(l) && (x === null || (typeof x === 'number' && x >= 0 && x < 10_000_000))));
+    waitUntil(emit(env, 'policy.changed', { by: user.id, keys: Object.keys(b), summary: 'Cost policy changed', summary_ar: 'تغيّرت سياسة التكلفة' }, S));
     await db.batch([db.prepare('INSERT OR REPLACE INTO settings (sb, key, value) VALUES (?,?,?)').bind(S, 'policy', JSON.stringify(next)), audit(db, S, user, 'policy_changed', 'settings', 'policy', { before: cur, after: next })]);
     return ok({ policy: next });
   }
@@ -743,18 +795,6 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const rows = r.lines.map((x) => [x.item_id, x.name_en, x.unit, x.opening, x.receipts, x.transfers_in, x.production_out, x.transfers_out, x.returns, x.closing, x.actual_qty, x.theo_qty, x.waste_qty, x.unit_cost, x.actual_value, x.theo_value, x.variance_value, x.unexplained_value].map(esc).join(','));
     const meta = `# ${name(l)} ${r.period_from}..${r.period_to}; engine ${r.engine_version}; valuation: ${r.method.label}; fictional demo data`;
     return new Response([meta, head.join(','), ...rows].join('\n'), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="food-cost-${l}-${r.period_to}.csv"` } });
-  }
-  if (p.startsWith('/api/templates/')) {
-    const T: Record<string, string> = {
-      'pos_sales.csv': 'sale_date,location_id,menu_item_id,qty,gross,discount,vat,net,flag\n2026-11-21,B1,M-BURG,12,384,0,50.09,333.91,normal',
-      'items.csv': 'item_id,name_en,name_ar,category,base_unit,pack_size,moq,shelf_days,default_supplier\nI-NEW,Example item,صنف مثال,dry,kg,10,10,180,S-DRY',
-      'supplier_items.csv': 'supplier_id,source_desc,unit,factor,item_id\nS-DRY,EXAMPLE 10KG BAG,bag,10,I-NEW',
-      'recipes.csv': 'menu_item_id,version,effective_from,item_id,qty_base\nM-BURG,2,2026-12-01,I-BEEF,0.15',
-      'opening_counts.csv': 'count_date,location_id,item_id,qty_base\n2026-11-01,B1,I-MOZ,12.5',
-    };
-    const f = p.slice('/api/templates/'.length);
-    if (!T[f]) return bad('No such template', 404);
-    return new Response(T[f] + '\n', { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${f}"` } });
   }
   if (p === '/api/import/pos' && M === 'POST') {
     require(user, 'policy_edit');
@@ -787,6 +827,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       audit(db, S, user, 'pos_imported', 'pos_import', id, { rows: good.length })]);
     return ok({ committed: true, rows: good.length, id });
   }
+  const pr = await platformRoutes({ req, env, url, db, S, d, user, waitUntil, body: () => body(req) });
+  if (pr) return pr;
   return bad('Not found', 404);
 }
 

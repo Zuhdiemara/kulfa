@@ -345,5 +345,42 @@ await step('A-4. Done and dismiss are recorded; switches stop a kind from being 
   await call('/api/settings', { autopilot: { not_a_kind: true } }, 403);
   const audit = await call('/api/audit'); ok(audit.events.some((e) => e.action === 'task_dismiss'), 'audited');
 });
+await step('P-1. Platform screen: readiness and providers for the cost controller; a driver and a branch manager are refused', async () => {
+  await as('U-CC');
+  const r = await call('/api/platform');
+  ok(r.checks.length >= 15 && typeof r.score === 'number' && r.capabilities.length === 4, 'report shape');
+  ok(!JSON.stringify(r).match(/gsk_|sk-[A-Za-z0-9]{8}/), 'no secret values in the report');
+  await as('U-DRV'); await call('/api/platform', undefined, 403);
+  await as('U-BM1'); await call('/api/platform/providers', { capability: 'llm', chain: [] }, 403);
+});
+await step('P-2. Provider switching: only configured providers; rules-only and reset work and are audited', async () => {
+  await as('U-CC');
+  await call('/api/platform/providers', { capability: 'llm', chain: ['anthropic'] }, 400);
+  await call('/api/platform/providers', { capability: 'vision', chain: ['made-up'] }, 400);
+  const off = await call('/api/platform/providers', { capability: 'llm', chain: [] }); ok(off.providers.llm === 'none', 'rules only');
+  const ans = await call('/api/assistant', { question: 'Why is Branch A above target?' }); ok(JSON.stringify(ans).includes('B1') || JSON.stringify(ans).includes('Branch A'), 'assistant still answers with rules only');
+  const back = await call('/api/platform/providers', { capability: 'llm', chain: null }); ok(!('llm' in back.providers), 'reset');
+  ok((await call('/api/audit')).events.some((e) => e.action === 'providers_changed'), 'audited');
+});
+await step('P-3. Hooks: unsigned calls are refused; the signed POS and e-invoice tests go through the real path', async () => {
+  const res = await fetch(BASE + '/api/hooks/pos/sales', { method: 'POST', body: JSON.stringify({ lines: [] }) }); ok(res.status === 401, `unsigned → ${res.status}`);
+  await as('U-CC');
+  const before = (await call('/api/invoices')).invoices.length;
+  const pos = await call('/api/platform/hook-test/pos', {}); ok(pos.accepted === 1, JSON.stringify(pos));
+  const inv = await call('/api/platform/hook-test/invoices', {}); ok(inv.accepted === 1 && inv.invoice_id, JSON.stringify(inv));
+  const list = (await call('/api/invoices')).invoices; ok(list.length === before + 1 && list.some((i) => i.id === inv.invoice_id && i.status === 'review'), 'e-invoice waits for review');
+  const one = await call(`/api/invoices/${inv.invoice_id}`); ok(one.invoice.adapter === 'zatca' && one.invoice.lines[0].item_id, 'read from UBL and mapped');
+});
+await step('P-4. Pilot import validation, accounting journal, readiness probe', async () => {
+  await as('U-CC');
+  const v = await call('/api/import/master', { kind: 'items', csv: 'item_id,name_en,name_ar,category,base_unit\nI-X,Test,اختبار,dry,kg\nI-Y,Bad,سيء,dry,box' });
+  ok(v.errors.length === 1 && v.errors[0].row === 3 && !v.committed, JSON.stringify(v));
+  const j = await (await fetch(BASE + '/api/export/journal.csv', { headers: { cookie: cookies() } })).text();
+  const rows = j.split('\n').slice(2).filter(Boolean).map((l) => l.split(','));
+  const dr = rows.reduce((s, r) => s + Number(r[3]), 0), cr = rows.reduce((s, r) => s + Number(r[4]), 0);
+  ok(rows.length > 4 && Math.abs(dr - cr) < 0.01, `journal balances ${dr} vs ${cr}`);
+  ok(!rows.some((r) => r[1] === 'CK' && r[2].includes('COGS')), 'the kitchen does not book cost of sales');
+  const ready = await (await fetch(BASE + '/api/ready')).json(); ok(ready.db === true, 'ready');
+});
 console.log(`\n${n - failed}/${n} passed`);
 process.exit(failed ? 1 : 0);
