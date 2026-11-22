@@ -9,9 +9,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm i --no-save wrangler@4
-      - run: npx tsc -p . --noEmit
-      - run: npm test
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
       - name: End-to-end (demo) and pilot checks against local Workers
         run: |
           npx wrangler d1 migrations apply kulfa --local --persist-to .d1-demo >/dev/null
@@ -21,3 +20,4 @@ jobs:
           npx wait-on -t 60000 http://127.0.0.1:8812/api/health http://127.0.0.1:8813/api/health
           node eval/e2e.mjs http://127.0.0.1:8812
           node eval/pilot.mjs http://127.0.0.1:8813 ci-secret
+      - run: npm run test:browser

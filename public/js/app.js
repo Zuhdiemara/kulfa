@@ -1,27 +1,37 @@
+// @ts-check
 // Kulfa demo front end: plain modules, no build step. Every action calls the API, which checks roles on the server.
 import { lang, money, nm, num, pct, setLang, t } from './i18n.js';
 import { icon } from './icons.js';
 
+/** @param {string} s @param {any} [el] @returns {any} */
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const A = (en, ar) => (lang === 'ar' ? ar : en);
 let S = null; // session
+let activeViewController = null;
+let dialogReturnFocus = null;
+let toastTimer = 0, lastApiError = null;
 const can = (a) => S?.permissions.includes(a);
 const locName = (id) => nm(S.all_locations.find((l) => l.id === id)) || id;
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, { method: opts.body ? 'POST' : 'GET', headers: opts.body ? { 'content-type': 'application/json' } : {}, body: opts.body ? JSON.stringify(opts.body) : undefined, credentials: 'same-origin' });
+  const res = await fetch(path, { method: opts.body ? 'POST' : 'GET', headers: opts.body ? { 'content-type': 'application/json' } : {}, body: opts.body ? JSON.stringify(opts.body) : undefined, credentials: 'same-origin', signal: opts.detached ? undefined : activeViewController?.signal });
   const j = await res.json().catch(() => ({ error: t('error') }));
   if (res.status === 401 && j.login) { location.href = j.login; throw new Error(j.error); }
-  if (!res.ok) { const e = new Error(j.error || t('error')); e.data = j; throw e; }
+  if (!res.ok) { const e = new Error(j.error || t('error')); lastApiError = e.message; throw e; }
   return j;
 }
-function toast(msg) { const el = $('#toast'); el.innerHTML = `${icon('check')}<span>${esc(msg)}</span>`; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
-function drawer(html) { $('#drawer-body').innerHTML = html; $('#drawer').hidden = false; $('#drawer-x').focus(); }
-$('#drawer-x').onclick = () => ($('#drawer').hidden = true);
-$('#drawer').onclick = (e) => { if (e.target.id === 'drawer') $('#drawer').hidden = true; };
+function toast(msg, kind = 'success') { if (kind === 'success' && lastApiError === String(msg)) { kind = 'error'; lastApiError = null; } const el = $('#toast'); el.className = `toast ${kind}`; el.innerHTML = `${icon(kind === 'error' || kind === 'warn' ? 'alert' : 'check')}<span>${esc(msg)}</span>`; requestAnimationFrame(() => el.classList.add('on')); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el.classList.remove('on'), kind === 'error' ? 5200 : 3200); }
+function closeDrawer() { const d = $('#drawer'); if (d.hidden) return; d.hidden = true; dialogReturnFocus?.focus?.(); dialogReturnFocus = null; }
+function drawer(html) { dialogReturnFocus = document.activeElement; $('#drawer-body').innerHTML = html.replace(/<h2(\s|>)/, '<h2 id="drawer-title"$1'); $('#drawer').hidden = false; $('#drawer-x').focus(); }
+$('#drawer-x').onclick = closeDrawer;
+$('#drawer').onclick = (e) => { if (e.target.id === 'drawer') closeDrawer(); };
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { $('#drawer').hidden = true; closePalette(); }
+  if (e.key === 'Escape') { closeDrawer(); closePalette(); }
+  if (e.key === 'Tab' && !$('#drawer').hidden) {
+    const focusable = [...$('#drawer').querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && !x.hidden);
+    if (focusable.length) { const first = focusable[0], last = focusable.at(-1); if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }
+  }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('.cmdk') ? closePalette() : openPalette(); }
 });
 const pill = (txt, k = '') => `<span class="pill ${k}">${esc(txt)}</span>`;
@@ -34,22 +44,26 @@ const head = (title, sub = '', right = '') => `<div class="head"><div><h1>${esc(
 const locSelect = (id, val, kinds = ['branch', 'kitchen', 'warehouse']) => `<select id="${id}">${S.locations.filter((l) => kinds.includes(l.kind)).map((l) => `<option value="${l.id}" ${l.id === val ? 'selected' : ''}>${esc(nm(l))}</option>`).join('')}</select>`;
 
 // --- Navigation -------------------------------------------------------------------------------------------------------
+/** @type {any[]} */
 const NAV = [
   ['inbox', () => true],
+  ['sep_insight'],
   ['overview', () => can('view_group')], ['brief', () => S.user.role !== 'driver' && S.user.role !== 'admin'], ['variance', () => !['driver', 'receiver', 'admin'].includes(S.user.role)],
-  ['assistant', () => can('assistant')], ['profit', () => can('view_group') || S.user.role === 'branch_manager'], ['ai', () => S.user.role !== 'driver'], ['sep_ops'], ['invoices', () => can('invoice_upload') || can('invoice_approve')], ['transfers', () => ['transfer_request', 'transfer_approve', 'transfer_dispatch', 'transfer_receive'].some(can)],
+  ['assistant', () => can('assistant')], ['profit', () => can('view_group') || S.user.role === 'branch_manager'], ['sep_ops'], ['invoices', () => can('invoice_upload') || can('invoice_approve')], ['transfers', () => ['transfer_request', 'transfer_approve', 'transfer_dispatch', 'transfer_receive'].some(can)],
   ['inventory', () => S.user.role !== 'driver'], ['production', () => can('production_record')], ['waste', () => can('waste_log')], ['purchasing', () => can('recommend_view')],
-  ['sep_ctl'], ['master', () => can('mapping_edit') || can('view_group')], ['recipes', () => can('view_group') || can('production_record')], ['anomalies', () => can('view_group') || S.user.role === 'branch_manager'],
-  ['reports', () => can('view_group')], ['audit', () => can('audit_view')], ['settings', () => true], ['platform', () => can('view_group') || can('policy_edit')],
+  ['sep_manage'], ['master', () => can('mapping_edit') || can('view_group')], ['recipes', () => can('view_group') || can('production_record')], ['anomalies', () => can('view_group') || S.user.role === 'branch_manager'],
+  ['reports', () => can('view_group')], ['ai', () => can('view_group') || can('policy_edit')], ['audit', () => can('audit_view')], ['settings', () => can('policy_edit') || can('view_group')], ['platform', () => can('view_group') || can('policy_edit')],
 ];
 const HOME = { ceo: 'overview', cost_controller: 'inbox', procurement: 'inbox', warehouse: 'inbox', branch_manager: 'inbox', receiver: 'inbox', driver: 'inbox', kitchen: 'inbox', admin: 'settings' };
 function renderNav(cur) {
-  $('#nav').innerHTML = NAV.map(([k, ok]) => k.startsWith('sep_') ? `<div class="sep">${k === 'sep_ops' ? A('Operations', 'العمليات') : A('Control', 'الرقابة')}</div>` : ok() ? `<a href="#${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon(k)}<span>${t('nav_' + k)}</span>${k === 'inbox' && INBOX.open ? ` <span class="pill warn">${INBOX.open}</span>` : ''}</a>` : '').join('');
+  const groups = { sep_insight: A('Insights', 'الرؤى'), sep_ops: A('Operations', 'العمليات'), sep_manage: A('Manage', 'الإدارة') };
+  $('#nav').innerHTML = NAV.map(([k, ok]) => k.startsWith('sep_') ? `<div class="sep">${groups[k]}</div>` : ok() ? `<a href="#${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon(k)}<span>${t('nav_' + k)}</span>${k === 'inbox' && INBOX.open ? ` <span class="pill warn">${INBOX.open}</span>` : ''}</a>` : '').join('');
+  $('#mobile-nav').innerHTML = NAV.filter(([k, ok]) => !k.startsWith('sep_') && ok()).map(([k]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(t('nav_' + k))}${k === 'inbox' && INBOX.open ? ` (${INBOX.open})` : ''}</option>`).join('');
 }
 function chrome() {
-  $('#banner').textContent = t('demo_banner'); $('#brand-tag').textContent = t('tagline'); $('#brand-name').textContent = t('brand');
+  $('#banner').textContent = t('demo_banner'); $('#brand-tag').textContent = t('tagline'); $('#brand-name').textContent = t('brand'); $('#mobile-nav-label').textContent = A('Screen', 'الشاشة');
   $('#who-label').textContent = t('signed_in_as'); $('#reset').textContent = t('reset'); $('#lang').innerHTML = `${icon('globe')}<span>${lang === 'ar' ? 'English' : 'العربية'}</span>`; $('#reset').innerHTML = `${icon('reset')}<span>${esc(t('reset'))}</span>`;
-  $('#kbar').innerHTML = `${icon('search')}<span>${A('Jump to…', 'انتقل إلى…')}</span><kbd>Ctrl K</kbd>`; $('#kbar').setAttribute('aria-label', A('Jump to a screen (Ctrl K)', 'انتقل إلى شاشة (Ctrl K)'));
+  $('#kbar').innerHTML = `${icon('search')}<span>${A('Jump to…', 'انتقل إلى…')}</span><kbd>Ctrl K</kbd>`; $('#kbar').removeAttribute('aria-label'); $('#kbar').title = A('Jump to a screen', 'انتقل إلى شاشة');
   const demoAuth = !S.platform || S.platform.auth_mode === 'demo';
   $('#who').disabled = !demoAuth; $('#reset').hidden = !demoAuth || S.platform?.data_source === 'tenant';
   if (S.platform?.data_source === 'tenant' || !demoAuth) $('#banner').textContent = A(`${S.platform.app_env === 'production' ? 'Production' : 'Pilot'} · ${S.platform.data_source === 'tenant' ? 'company data' : 'demo data'} · signed in with your company account`, `${S.platform.app_env === 'production' ? 'تشغيل فعلي' : 'تجربة تشغيلية'} · ${S.platform.data_source === 'tenant' ? 'بيانات الشركة' : 'بيانات تجريبية'} · دخول بحساب الشركة`);
@@ -59,10 +73,12 @@ function chrome() {
 }
 const roleName = (u) => A(u.name, { 'U-CEO': 'الرئيس التنفيذي', 'U-CC': 'مراقب التكاليف', 'U-PROC': 'مدير المشتريات', 'U-WH': 'مدير المستودع', 'U-BM1': 'مدير الفرع أ', 'U-BM2': 'مدير الفرع ب', 'U-RCV1': 'مستلم الفرع أ', 'U-DRV': 'السائق', 'U-CK': 'مدير المطبخ المركزي', 'U-ADM': 'مسؤول النظام' }[u.id] || u.name);
 $('#who').onchange = async (e) => { await api('/api/session', { body: { user: e.target.value } }); S = await api('/api/session'); location.hash = HOME[S.user.role]; route(); autopilot(); };
+$('#mobile-nav').onchange = (e) => { location.hash = e.target.value; };
 $('#lang').onclick = () => { setLang(lang === 'ar' ? 'en' : 'ar'); chrome(); route(); };
 $('#reset').onclick = async () => { if (!confirm(A('Start a fresh copy of the demo data? Your changes in this copy will be gone.', 'هل تبدأ نسخة جديدة من البيانات؟ ستُفقد تغييراتك في هذه النسخة.'))) return; await api('/api/sandbox/new', { body: { user: S.user.id } }); S = await api('/api/session'); route(); autopilot(); toast(t('done')); };
 
 async function route() {
+  activeViewController?.abort(); activeViewController = new AbortController();
   const v = (location.hash.slice(1) || HOME[S.user.role]).split('/')[0];
   const allowed = NAV.find(([k]) => k === v)?.[1]?.() ?? false;
   const view = allowed ? v : HOME[S.user.role];
@@ -70,7 +86,7 @@ async function route() {
   const main = $('#main'), seq = ++route.seq;
   main.innerHTML = `<div class="skel" aria-label="${t('loading')}"><i></i><div class="grid g4"><i></i><i></i><i></i><i></i></div><i></i></div>`;
   try { await VIEWS[view](main, location.hash.split('/').slice(1)); }
-  catch (e) { main.innerHTML = `<div class="card"><h2>${t('error')}</h2><p>${esc(e.message)}</p></div>`; }
+  catch (e) { if (seq !== route.seq || e.name === 'AbortError') return; main.innerHTML = `<div class="card"><h2>${t('error')}</h2><p>${esc(e.message)}</p><button class="ghost" id="retry-view">${A('Try again', 'حاول مجددًا')}</button></div>`; $('#retry-view').onclick = route; }
   if (seq === route.seq) animateIn(main);
   main.focus({ preventScroll: true });
 }
@@ -104,8 +120,9 @@ function countUp(el) {
 // --- Command palette (Ctrl/⌘ K): jump to any screen this role can open, or ask the assistant ---------------------------
 function openPalette() {
   if (!S || $('.cmdk')) return;
+  /** @type {any[]} */
   const items = NAV.filter(([k, ok]) => !k.startsWith('sep_') && ok()).map(([k]) => ({ k, label: t('nav_' + k) }));
-  const wrap = document.createElement('div'); wrap.className = 'cmdk'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true');
+  dialogReturnFocus = document.activeElement; const wrap = document.createElement('div'); wrap.className = 'cmdk'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', A('Jump to a screen', 'انتقل إلى شاشة'));
   wrap.innerHTML = `<div class="cmdk-box"><div class="cmdk-in">${icon('search')}<input id="cmdk-q" autocomplete="off" placeholder="${esc(A('Go to a screen, or type a question…', 'انتقل إلى شاشة أو اكتب سؤالًا…'))}" aria-label="${esc(A('Search', 'بحث'))}"><kbd>Esc</kbd></div><ul id="cmdk-list" role="listbox"></ul>
     <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> ${A('move', 'تنقّل')}</span><span><kbd>Enter</kbd> ${A('open', 'فتح')}</span></div></div>`;
   document.body.append(wrap);
@@ -130,7 +147,7 @@ function openPalette() {
   wrap.onclick = (e) => { if (e.target === wrap) closePalette(); };
   draw(); $('#cmdk-q').focus();
 }
-function closePalette() { $('.cmdk')?.remove(); }
+function closePalette() { const p = $('.cmdk'); if (!p) return; p.remove(); dialogReturnFocus?.focus?.(); dialogReturnFocus = null; }
 
 // --- Shared pieces ----------------------------------------------------------------------------------------------------
 function costBars(r) {
@@ -141,7 +158,7 @@ function costBars(r) {
 const gapsHtml = (gaps) => gaps?.length ? `<ul class="list">${gaps.map((g) => `<li><span class="pill ${g.severity === 'high' ? 'bad' : g.severity === 'medium' ? 'warn' : ''}">${t(g.severity)}</span> ${esc(lang === 'ar' ? g.ar : g.en)}${g.refs?.length ? `<div>${g.refs.slice(0, 6).map((r) => `<span class="ref">${esc(r)}</span>`).join('')}</div>` : ''}</li>`).join('')}</ul>` : `<p class="muted">${A('No gaps.', 'لا توجد فجوات.')}</p>`;
 const driversHtml = (ds, locId) => ds.length ? `<div class="scroll"><table><thead><tr><th>${t('item')}</th><th class="n">${t('variance')}</th><th class="n">${t('pts')}</th><th class="n">${t('waste')}</th><th class="n">${t('unexplained')}</th></tr></thead><tbody>${ds.map((d) => `<tr class="click" data-line="${esc(d.item_id)}" data-loc="${esc(locId)}"><td><b>${esc(nm(d))}</b><div class="small muted">${esc(d.facts[0])}</div>${d.hypotheses.map((h) => `<div class="small" style="color:var(--warn)">${A('Hypothesis', 'فرضية')}: ${esc(h)}</div>`).join('')}</td><td class="n">${money(d.variance_value)}</td><td class="n">${num(d.pts, 2)}</td><td class="n">${money(d.waste_value)}</td><td class="n">${money(d.unexplained_value)}</td></tr>`).join('')}</tbody></table></div>` : empty();
 function bindLines(root) {
-  root.querySelectorAll('[data-line]').forEach((tr) => tr.onclick = async () => {
+  root.querySelectorAll('[data-line]').forEach((tr) => { tr.tabIndex = 0; tr.setAttribute('role', 'button'); const open = async () => {
     const j = await api(`/api/cost/lineage?loc=${tr.dataset.loc}&item=${encodeURIComponent(tr.dataset.line)}`);
     const l = j.line;
     drawer(`<h2>${esc(nm(l))} · ${esc(locName(tr.dataset.loc))}</h2>
@@ -154,7 +171,7 @@ function bindLines(root) {
       <h3>${A('Movements in the period', 'الحركات خلال الفترة')} (${j.movements.length})</h3>
       <div class="scroll"><table><thead><tr><th>${t('date')}</th><th>${A('Type', 'النوع')}</th><th class="n">${t('qty')}</th><th>${A('Reference', 'المرجع')}</th><th>${A('By', 'بواسطة')}</th></tr></thead><tbody>${j.movements.map((m) => `<tr><td class="small">${esc(m.event_at.replace('T', ' ').slice(0, 16))}</td><td class="small">${esc(m.type.replace(/_/g, ' '))}</td><td class="n">${num(m.qty_base, 3)}</td><td><span class="ref">${esc(m.ref_id || m.id)}</span></td><td class="small">${esc(m.actor)}</td></tr>`).join('')}</tbody></table></div>
       <h3>${t('method')}</h3><ul class="small">${j.method.formulas.map((f) => `<li>${esc(f)}</li>`).join('')}<li>${esc(j.method.label)}</li></ul>`);
-  });
+  }; tr.onclick = open; tr.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }; });
 }
 
 // --- Views ------------------------------------------------------------------------------------------------------------
@@ -281,14 +298,14 @@ const VIEWS = {
       ${c.counts.length ? `<ul class="list">${c.counts.map((k) => `<li><span class="ref">${esc(k.id)}</span> ${esc(locName(k.location_id))} · ${esc(k.count_date.replace('T', ' ').slice(0, 16))} · ${k.lines.length} ${A('items', 'أصناف')} · ${statusPill(k.status)} <span class="small muted">${A('by', 'بواسطة')} ${esc(k.counted_by)}</span>
         ${k.status === 'submitted' && c.can_approve ? `<button class="small" data-capp="${k.id}">${t('approve')}</button> <button class="small ghost" data-crej="${k.id}">${t('reject')}</button>` : ''}</li>`).join('')}</ul>` : ''}`;
     main.append(box);
-    box.querySelectorAll('[data-capp],[data-crej]').forEach((b) => b.onclick = async () => { try { const r = await api(`/api/counts/${b.dataset.capp || b.dataset.crej}/${b.dataset.capp ? 'approve' : 'reject'}`, { body: {} }); toast(`${t('done')}${r.adjustments != null ? ` · ${r.adjustments} ${A('adjustments', 'تسويات')}` : ''}`); route(); } catch (e) { toast(e.message); } });
+    box.querySelectorAll('[data-capp],[data-crej]').forEach((/** @type {HTMLElement} */ b) => b.onclick = async () => { try { const r = await api(`/api/counts/${b.dataset.capp || b.dataset.crej}/${b.dataset.capp ? 'approve' : 'reject'}`, { body: {} }); toast(`${t('done')}${r.adjustments != null ? ` · ${r.adjustments} ${A('adjustments', 'تسويات')}` : ''}`); route(); } catch (e) { toast(e.message); } });
     if ($('#cstart')) $('#cstart').onclick = async () => {
       const plan = await api(`/api/ai/count-plan?loc=${l}`).catch(() => ({ items: [] })), pick = new Set(plan.items.map((x) => x.item_id));
       const rows = [...j.rows.filter((r) => pick.has(r.item_id)), ...j.rows.filter((r) => r.on_hand > 0 && !pick.has(r.item_id))].slice(0, 25);
       drawer(`<h2>${A('Spot count', 'جرد جزئي')} · ${esc(j.name)}</h2><p class="small muted">${A('Leave an item empty if you did not count it.', 'اترك الصنف فارغًا إن لم تجرده.')}</p><div class="mobile-card">${rows.map((r) => `<label class="row" style="justify-content:space-between;margin-bottom:6px"><span>${pick.has(r.item_id) ? pill(A('suggested', 'مقترح'), 'warn') + ' ' : ''}${esc(nm(r))} <span class="muted small">(${esc(r.unit)})</span></span><input type="number" min="0" step="0.1" data-cnt="${r.item_id}"></label>`).join('')}<button id="csend">${t('submit')}</button></div>`);
       $('#csend').onclick = async () => {
-        const lines = [...document.querySelectorAll('[data-cnt]')].filter((i) => i.value !== '').map((i) => ({ item_id: i.dataset.cnt, qty: Number(i.value) }));
-        try { const r = await api('/api/counts', { body: { location: l, lines } }); $('#drawer').hidden = true; toast(`${t('done')} · ${r.lines.filter((x) => Math.abs(x.difference) > 0.001).length} ${A('differences, waiting for approval', 'فروقات بانتظار الاعتماد')}`); route(); } catch (e) { toast(e.message); }
+        const lines = [.../** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('[data-cnt]'))].filter((i) => i.value !== '').map((i) => ({ item_id: i.dataset.cnt, qty: Number(i.value) }));
+        try { const r = await api('/api/counts', { body: { location: l, lines } }); closeDrawer(); toast(`${t('done')} · ${r.lines.filter((x) => Math.abs(x.difference) > 0.001).length} ${A('differences, waiting for approval', 'فروقات بانتظار الاعتماد')}`); route(); } catch (e) { toast(e.message, 'error'); }
       };
     };
   },
@@ -459,7 +476,7 @@ const VIEWS = {
       <div class="grid g2">${ap.kinds.map((k) => `<label><input type="checkbox" data-ap="${k.kind}" ${ap.switches[k.kind] === false ? '' : 'checked'} ${j.can_edit ? '' : 'disabled'}> ${esc(A(k.en, k.ar))}</label>`).join('')}</div>
       ${j.can_edit ? `<button class="ghost" id="ap-save" style="margin-top:8px">${t('save')}</button>` : ''}`;
     main.append(box);
-    if ($('#ap-save')) $('#ap-save').onclick = async () => { const sw = Object.fromEntries([...box.querySelectorAll('[data-ap]')].map((c) => [c.dataset.ap, c.checked])); try { await api('/api/settings', { body: { autopilot: sw } }); toast(t('done')); autopilot(true); } catch (e) { toast(e.message); } };
+    if ($('#ap-save')) $('#ap-save').onclick = async () => { const sw = Object.fromEntries([.../** @type {NodeListOf<HTMLInputElement>} */ (box.querySelectorAll('[data-ap]'))].map((c) => [c.dataset.ap, c.checked])); try { await api('/api/settings', { body: { autopilot: sw } }); toast(t('done')); autopilot(true); } catch (e) { toast(e.message); } };
     if (!j.can_edit) return;
     $('#ssave').onclick = async () => {
       const v = (id) => $(id).value === '' ? null : Number($(id).value);
@@ -472,6 +489,7 @@ const VIEWS = {
   },
 };
 // --- AI tools: the 13 ideas, each with a rules-only path and a clear "draft, a person confirms" step ---------------------
+/** @type {[string, string, string, () => boolean][]} */
 const AI_IDEAS = [
   ['recipe', 'Recipe card → draft recipe', 'بطاقة وصفة ← مسودة وصفة', () => can('policy_edit') || can('production_record')],
   ['voice', 'Voice logging (Arabic or English)', 'التسجيل الصوتي (عربي أو إنجليزي)', () => can('waste_log') || can('transfer_receive')],
@@ -494,7 +512,7 @@ const AI = {
     const smp = await api('/api/ai/recipe-samples');
     el.innerHTML = `<div class="row">${Object.entries(smp.samples).map(([k, v]) => `<button class="ghost small" data-rs="${k}">${esc(v.title)}</button>`).join('')}</div>
       <textarea id="rc-text" rows="5" style="width:100%;margin-top:8px" placeholder="${A('Paste or type a recipe card (first line: the dish; then one ingredient per line)', 'الصق بطاقة الوصفة (السطر الأول: الصنف ثم مكوّن في كل سطر)')}"></textarea>
-      <div class="row"><input type="file" id="rc-file" accept="image/png,image/jpeg,image/webp"><button id="rc-go">${A('Draft the recipe', 'صغ مسودة الوصفة')}</button></div><div id="rc-out"></div>`;
+      <div class="row"><input type="file" id="rc-file" accept="image/png,image/jpeg,image/webp" capture="environment"><button id="rc-go">${A('Draft the recipe', 'صغ مسودة الوصفة')}</button></div><div id="rc-out"></div>`;
     el.querySelectorAll('[data-rs]').forEach((b) => b.onclick = () => ($('#rc-text').value = smp.samples[b.dataset.rs].text));
     $('#rc-go').onclick = async () => {
       const f = $('#rc-file').files[0];
@@ -566,7 +584,7 @@ const AI = {
     const opts = r.menu.flatMap((m) => m.items.map((i) => `<option value="${m.id}|${i.item_id}">${esc(nm(m))} · ${esc(i.name_en)} (${num(i.standard_g, 0)} g)</option>`)).join('');
     el.innerHTML = `<table><thead><tr><th>${t('location')}</th><th>${A('Dish · ingredient', 'الصنف · المكوّن')}</th><th class="n">${A('Checks', 'الفحوص')}</th><th class="n">${A('Standard', 'المعيار')}</th><th class="n">${A('Average', 'المتوسط')}</th><th></th></tr></thead><tbody>${r.summary.map((x) => `<tr><td>${esc(locName(x.location_id))}</td><td>${esc(x.name)} · ${esc(x.item)}</td><td class="n">${x.n}</td><td class="n">${num(x.standard_g, 0)} g</td><td class="n">${num(x.avg_g, 0)} g (${num(x.avg_pct, 0)}%)</td><td>${x.flag ? pill(x.flag === 'over' ? A('over-portioned', 'حصة زائدة') : A('under', 'حصة ناقصة'), 'bad') : ''}</td></tr>`).join('')}</tbody></table>
       <h3 style="margin-top:10px">${A('Weigh a portion', 'زن حصة')}</h3><div class="row"><label>${t('location')} ${locSelect('pc-loc', l0, ['branch'])}</label><select id="pc-di">${opts}</select><input type="number" id="pc-g" placeholder="g" min="1"><button id="pc-save">${t('save')}</button></div>
-      <h3 style="margin-top:10px">${A('Or estimate from a photo of the plate', 'أو قدّر من صورة الطبق')}</h3><div class="row">${Object.entries(r.samples).map(([k, v]) => `<button class="ghost small" data-ps="${k}">${esc(v.title)}</button>`).join('')}<input type="file" id="pc-file" accept="image/png,image/jpeg,image/webp"><button class="ghost" id="pc-photo">${A('Estimate', 'قدّر')}</button></div><div id="pc-out"></div>
+      <h3 style="margin-top:10px">${A('Or estimate from a photo of the plate', 'أو قدّر من صورة الطبق')}</h3><div class="row">${Object.entries(r.samples).map(([k, v]) => `<button class="ghost small" data-ps="${k}">${esc(v.title)}</button>`).join('')}<input type="file" id="pc-file" accept="image/png,image/jpeg,image/webp" capture="environment"><button class="ghost" id="pc-photo">${A('Estimate', 'قدّر')}</button></div><div id="pc-out"></div>
       <p class="small muted">${A('Photos are of food only, never of people. A photo estimate below 60% confidence is “inconclusive” and is not recorded unless a person confirms it.', 'الصور للطعام فقط وليست للأشخاص. التقدير بثقة أقل من 60٪ «غير حاسم» ولا يُسجّل إلا إذا أكده شخص.')}</p>`;
     $('#pc-save').onclick = async () => { const [m, i] = $('#pc-di').value.split('|'); try { const x = await api('/api/ai/portions', { body: { location: $('#pc-loc').value, menu_item_id: m, item_id: i, measured_g: Number($('#pc-g').value), method: 'scale' } }); toast(`${num(x.pct, 0)}% ${A('of standard', 'من المعيار')}`); route(); } catch (e) { toast(e.message); } };
     const estimate = async (body) => { try { const x = await api('/api/ai/portions/estimate', { body }); if (!x.ok) return toast(x.error);
@@ -708,8 +726,8 @@ VIEWS.inbox = async (main) => {
     `<p class="small muted" style="margin-top:10px">${A('Stages run today', 'المراحل المنفذة اليوم')}: ${st.done.map((x) => `${esc(A(x.stage, { operations: 'العمليات', counts: 'الجرد', kitchen: 'المطبخ', expiry: 'الصلاحية', purchases: 'المشتريات', suppliers: 'الموردون', insight: 'التحليل', profit: 'الأرباح' }[x.stage] || x.stage))} (${x.tasks}, ${x.ms} ${A('ms', 'ملّي ث')})`).join(' · ') || '—'}</p>`;
   const act2 = async (fn) => { try { await fn(); toast(t('done')); await autopilot(true); route(); } catch (e) { toast(e.message); } };
   const leave = (b) => { const li = b.closest('li'); if (li && !calm()) li.classList.add('leaving'); };
-  main.querySelectorAll('[data-done]').forEach((b) => b.onclick = () => leave(b) || act2(() => api(`/api/tasks/${encodeURIComponent(b.dataset.done)}/done`, { body: {} })));
-  main.querySelectorAll('[data-dismiss]').forEach((b) => b.onclick = () => leave(b) || act2(() => api(`/api/tasks/${encodeURIComponent(b.dataset.dismiss)}/dismiss`, { body: {} })));
+  main.querySelectorAll('[data-done]').forEach((b) => b.onclick = () => { leave(b); act2(() => api(`/api/tasks/${encodeURIComponent(b.dataset.done)}/done`, { body: {} })); });
+  main.querySelectorAll('[data-dismiss]').forEach((b) => b.onclick = () => { leave(b); act2(() => api(`/api/tasks/${encodeURIComponent(b.dataset.dismiss)}/dismiss`, { body: {} })); });
   main.querySelectorAll('[data-q="receive_all"]').forEach((b) => b.onclick = () => { if (confirm(A('Confirm that every dispatched item arrived in full?', 'تأكيد وصول كل الأصناف المرسلة كاملة؟'))) act2(() => api(`/api/transfers/${b.dataset.tr}/receive-all`, { body: {} })); });
   main.querySelectorAll('[data-q="approve_clean"]').forEach((b) => b.onclick = () => act2(async () => { const r = await api('/api/invoices/approve-clean', { body: {} }); toast(`${r.approved.length} ${A('approved', 'معتمدة')}, ${r.skipped.length} ${A('need a look', 'تحتاج مراجعة')}`); }));
   $('#ap-run').onclick = () => { toast(A('Running…', 'جارٍ التشغيل…')); autopilot(true); };
@@ -719,7 +737,7 @@ const statusPillText = (k) => A(k, { submitted: 'مُرسل', approved: 'معت�
 
 async function transferAction(x, a) {
   if (a !== 'receive') {
-    try { await api(`/api/transfers/${x.id}/${a}`, { body: { request_id: crypto.randomUUID() } }); toast(t('done')); route(); } catch (e) { toast(e.message); }
+    try { await api(`/api/transfers/${x.id}/${a}`, { body: { request_id: crypto.randomUUID(), version: x.version } }); toast(t('done')); route(); } catch (e) { toast(e.message); }
     return;
   }
   drawer(`<h2>${t('receive')} · ${esc(x.code)}</h2><p class="small muted">${A('Count what arrived. Anything not received or damaged stays in transit until it arrives or the warehouse closes it as a loss.', 'عدّ ما وصل. ما لم يصل أو وصل تالفًا يبقى في الطريق حتى يصل أو يغلقه المستودع كعجز.')}</p>
@@ -728,7 +746,7 @@ async function transferAction(x, a) {
     <button id="rcv">${t('confirm')}</button></div>`);
   $('#rcv').onclick = async () => {
     const lines = x.lines.map((l) => ({ item_id: l.item_id, received: Number($(`[data-r="${l.item_id}"]`)?.value || 0), damaged: Number($(`[data-dm="${l.item_id}"]`)?.value || 0), note: $(`[data-n="${l.item_id}"]`)?.value || '' })).filter((l) => $(`[data-r="${l.item_id}"]`));
-    try { const r = await api(`/api/transfers/${x.id}/receive`, { body: { lines, request_id: crypto.randomUUID() } }); $('#drawer').hidden = true; toast(`${t('done')} · ${statusPillText(r.transfer.status) || r.transfer.status}`); route(); } catch (e) { toast(e.message); }
+    try { const r = await api(`/api/transfers/${x.id}/receive`, { body: { lines, request_id: crypto.randomUUID(), version: x.version } }); closeDrawer(); toast(`${t('done')} · ${statusPillText(r.transfer.status) || r.transfer.status}`); route(); } catch (e) { toast(e.message, 'error'); }
   };
 }
 
@@ -756,7 +774,7 @@ async function invoiceReview(main, id) {
       <td>${l.item_id ? `<span class="ref">${esc(l.item_id)}</span> ×${num(l.factor)} ${(l.flags || []).includes('suggested_mapping') ? pill(`${A('suggested', 'مقترح')} ${Math.round((l.match_score || 0) * 100)}%`, 'warn') : ''}` : pill(A('not mapped', 'غير مربوط'), 'bad')}</td><td class="n">${Math.round((l.confidence || 0) * 100)}%</td>
       <td>${editable ? `${!ex2 ? `<button class="small ghost" data-map="${l.line_no}">${t('map_item')}</button>` : ''} <button class="small ghost" data-ex="${l.line_no}" data-v="${ex2 ? 0 : 1}">${ex2 ? t('include') : t('exclude')}</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="small muted">${A('Every change is recorded with the value before and after.', 'كل تعديل يُسجّل بقيمته قبل وبعد.')} ${j.actions.length} ${A('review actions so far.', 'إجراء مراجعة حتى الآن.')}</p></div>`;
-  const send = async (b) => { try { await api(`/api/invoices/${inv.id}/edit`, { body: b }); await invoiceReview(main, id); } catch (e) { toast(e.message); } };
+  const send = async (b) => { try { await api(`/api/invoices/${inv.id}/edit`, { body: { ...b, version: inv.version } }); await invoiceReview(main, id); } catch (e) { toast(e.message); } };
   main.querySelectorAll('[data-f]').forEach((i) => i.onchange = () => send({ field: i.dataset.f, value: i.type === 'number' ? (i.value === '' ? '' : Number(i.value)) : i.value }));
   main.querySelectorAll('[data-l]').forEach((i) => i.onchange = () => send({ line_no: Number(i.dataset.l), set: { [i.dataset.k]: i.dataset.k === 'unit' ? i.value : i.value === '' ? '' : Number(i.value) } }));
   main.querySelectorAll('[data-ex]').forEach((b) => b.onclick = () => send({ line_no: Number(b.dataset.ex), exclude: b.dataset.v === '1' }));
@@ -764,21 +782,22 @@ async function invoiceReview(main, id) {
     const l = inv.lines.find((x) => x.line_no === Number(b.dataset.map));
     drawer(`<h2>${t('map_item')}: “${esc(l.source_desc || '')}”</h2><div class="grid"><label>${t('item')}<select id="mi">${j.items.map((i) => `<option value="${i.id}" ${i.id === l.item_id ? 'selected' : ''}>${esc(nm(i))} (${esc(i.unit)})</option>`).join('')}</select></label>
       <label>${t('factor')} (${A('one', 'كل')} “${esc(l.unit || '?')}” = ? )<input type="number" id="mf" min="0" step="0.01" value="${l.factor || 1}"></label><label><input type="checkbox" id="mr" checked> ${t('remember')}</label><button id="mok">${t('confirm')}</button></div>`);
-    $('#mok').onclick = async () => { $('#drawer').hidden = true; await send({ line_no: l.line_no, map: { item_id: $('#mi').value, factor: Number($('#mf').value), remember: $('#mr').checked } }); };
+    $('#mok').onclick = async () => { closeDrawer(); await send({ line_no: l.line_no, map: { item_id: $('#mi').value, factor: Number($('#mf').value), remember: $('#mr').checked } }); };
   });
   if ($('#iapprove')) {
-    $('#iapprove').onclick = async () => { try { const r = await api(`/api/invoices/${inv.id}/approve`, { body: {} }); toast(`${t('done')} · ${r.posted} ${A('stock movements posted', 'حركات مخزون مرحّلة')}${r.alerts.length ? ` · ${r.alerts.length} ${A('price alert', 'تنبيه سعر')}` : ''}`); await invoiceReview(main, id); } catch (e) { toast(e.message); } };
-    $('#ireject').onclick = async () => { const reason = prompt(A('Reason for rejecting?', 'سبب الرفض؟')); if (reason == null) return; try { await api(`/api/invoices/${inv.id}/reject`, { body: { reason } }); toast(t('done')); await invoiceReview(main, id); } catch (e) { toast(e.message); } };
+    $('#iapprove').onclick = async () => { try { const r = await api(`/api/invoices/${inv.id}/approve`, { body: { version: inv.version } }); toast(`${t('done')} · ${r.posted} ${A('stock movements posted', 'حركات مخزون مرحّلة')}${r.alerts.length ? ` · ${r.alerts.length} ${A('price alert', 'تنبيه سعر')}` : ''}`); await invoiceReview(main, id); } catch (e) { toast(e.message); } };
+    $('#ireject').onclick = async () => { const reason = prompt(A('Reason for rejecting?', 'سبب الرفض؟')); if (reason == null) return; try { await api(`/api/invoices/${inv.id}/reject`, { body: { reason, version: inv.version } }); toast(t('done')); await invoiceReview(main, id); } catch (e) { toast(e.message); } };
   }
 }
 
 (async function start() {
   setLang(lang);
-  S = await api('/api/session');
-  chrome();
-  route();
-  autopilot();
+  try { S = await api('/api/session'); chrome(); route(); autopilot(); }
+  catch (e) { $('#main').innerHTML = `<div class="card"><h1>${t('error')}</h1><p>${esc(e.message)}</p><button class="ghost" id="boot-retry">${A('Try again', 'حاول مجددًا')}</button></div>`; $('#boot-retry').onclick = () => location.reload(); }
 })();
+window.addEventListener('offline', () => toast(A('You are offline. Changes are disabled until the connection returns.', 'أنت غير متصل. تتوقف التغييرات حتى عودة الاتصال.'), 'warn'));
+window.addEventListener('online', () => toast(A('Connection restored.', 'عاد الاتصال.')));
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => null));
 
 // --- Platform & integrations: production readiness, AI providers, hooks, pilot data import ------------------------------
 const ST = { done: ['good', A('Done', 'مكتمل')], partial: ['warn', A('Partly', 'جزئي')], todo: ['bad', A('To do', 'مطلوب')], manual: ['blue', A('Off-system', 'خارج النظام')] };

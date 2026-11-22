@@ -30,7 +30,7 @@ export interface TransferLine { item_id: string; qty_requested: number; qty_allo
 export interface Transfer {
   id: string; code: string; from_loc: string; to_loc: string; status: TransferStatus; requested_by?: string | null; approved_by?: string | null;
   allocated_by?: string | null; dispatched_by?: string | null; received_by?: string | null; created_at: string; dispatched_at?: string | null;
-  received_at?: string | null; sla_due?: string | null; urgent: boolean; lines: TransferLine[];
+  received_at?: string | null; sla_due?: string | null; urgent: boolean; version?: number; lines: TransferLine[];
 }
 
 export interface Sale { location_id: string; sale_date: string; menu_item_id: string; qty: number; gross: number; discount: number; vat: number; net: number; flag: 'normal' | 'staff_meal' | 'comp' | 'refund' }
@@ -43,7 +43,7 @@ export interface Invoice {
   id: string; document_id?: string | null; supplier_id: string | null; supplier_raw: string | null; invoice_no: string | null; invoice_date: string | null;
   location_id: string; subtotal: number | null; vat: number | null; total: number | null; status: 'review' | 'approved' | 'rejected';
   confidence: number; flags: string[]; adapter?: string | null; created_by: string; created_at: string; approved_by?: string | null; approved_at?: string | null;
-  lines: InvoiceLine[]; doc_hash?: string | null;
+  lines: InvoiceLine[]; doc_hash?: string | null; version?: number;
 }
 
 export interface PurchaseOrder { id: string; supplier_id: string; location_id: string; status: 'draft' | 'approved' | 'rejected' | 'cancelled'; total: number; created_by: string; created_at: string; approved_by?: string | null; approved_at?: string | null; lines: { item_id: string; qty_base: number; unit_cost: number }[] }

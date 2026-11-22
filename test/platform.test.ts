@@ -11,6 +11,7 @@ import { costRun } from '../src/cost.ts';
 import { runStage, STAGES } from '../src/ai/autopilot.ts';
 import { opportunities } from '../src/ai/profit.ts';
 import { buildInvoice, validate } from '../src/invoice.ts';
+import { uploadMime } from '../src/worker.ts';
 import { data } from './helpers.ts';
 
 type Call = { url: string; init: any; body: any };
@@ -172,6 +173,13 @@ test('ZATCA UBL 2.1 e-invoices are read without AI and go through the same check
   assert.ok(Array.isArray(validate(d, inv)));
   assert.equal(parseUbl('<!DOCTYPE x [<!ENTITY a "b">]><Invoice/>'), null, 'entity declarations are refused');
   assert.equal(parseUbl('<NotAnInvoice/>'), null);
+});
+
+test('Document uploads are identified by magic bytes, not the browser MIME claim', () => {
+  assert.equal(uploadMime(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'image/png');
+  assert.equal(uploadMime(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), 'image/jpeg');
+  assert.equal(uploadMime(new TextEncoder().encode('%PDF-1.7\n')), 'application/pdf');
+  assert.equal(uploadMime(new TextEncoder().encode('<script>alert(1)</script>')), null);
 });
 
 test('Outbound events: signed webhook and WhatsApp template; failures are reported, never thrown', async () => {
