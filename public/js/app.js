@@ -1,5 +1,6 @@
 // Kulfa demo front end: plain modules, no build step. Every action calls the API, which checks roles on the server.
 import { lang, money, nm, num, pct, setLang, t } from './i18n.js';
+import { icon } from './icons.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,11 +15,14 @@ async function api(path, opts = {}) {
   if (!res.ok) { const e = new Error(j.error || t('error')); e.data = j; throw e; }
   return j;
 }
-function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
+function toast(msg) { const el = $('#toast'); el.innerHTML = `${icon('check')}<span>${esc(msg)}</span>`; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
 function drawer(html) { $('#drawer-body').innerHTML = html; $('#drawer').hidden = false; $('#drawer-x').focus(); }
 $('#drawer-x').onclick = () => ($('#drawer').hidden = true);
 $('#drawer').onclick = (e) => { if (e.target.id === 'drawer') $('#drawer').hidden = true; };
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#drawer').hidden = true; });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { $('#drawer').hidden = true; closePalette(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('.cmdk') ? closePalette() : openPalette(); }
+});
 const pill = (txt, k = '') => `<span class="pill ${k}">${esc(txt)}</span>`;
 const confPill = (c) => pill(`${t('confidence')}: ${t(c)}`, c === 'high' ? 'good' : c === 'medium' ? 'warn' : 'bad');
 const gapPill = (g) => (g == null ? pill('—') : pill(`${g >= 0 ? '+' : ''}${num(g, 1)} ${t('pts')}`, g > 0.5 ? 'bad' : g < -0.5 ? 'good' : 'warn'));
@@ -39,11 +43,12 @@ const NAV = [
 ];
 const HOME = { ceo: 'overview', cost_controller: 'inbox', procurement: 'inbox', warehouse: 'inbox', branch_manager: 'inbox', receiver: 'inbox', driver: 'inbox', kitchen: 'inbox', admin: 'settings' };
 function renderNav(cur) {
-  $('#nav').innerHTML = NAV.map(([k, ok]) => k.startsWith('sep_') ? `<div class="sep">${k === 'sep_ops' ? A('Operations', 'العمليات') : A('Control', 'الرقابة')}</div>` : ok() ? `<a href="#${k}" class="${k === cur ? 'on' : ''}">${t('nav_' + k)}${k === 'inbox' && INBOX.open ? ` <span class="pill warn">${INBOX.open}</span>` : ''}</a>` : '').join('');
+  $('#nav').innerHTML = NAV.map(([k, ok]) => k.startsWith('sep_') ? `<div class="sep">${k === 'sep_ops' ? A('Operations', 'العمليات') : A('Control', 'الرقابة')}</div>` : ok() ? `<a href="#${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon(k)}<span>${t('nav_' + k)}</span>${k === 'inbox' && INBOX.open ? ` <span class="pill warn">${INBOX.open}</span>` : ''}</a>` : '').join('');
 }
 function chrome() {
   $('#banner').textContent = t('demo_banner'); $('#brand-tag').textContent = t('tagline'); $('#brand-name').textContent = t('brand');
-  $('#who-label').textContent = t('signed_in_as'); $('#reset').textContent = t('reset'); $('#lang').textContent = lang === 'ar' ? 'English' : 'العربية';
+  $('#who-label').textContent = t('signed_in_as'); $('#reset').textContent = t('reset'); $('#lang').innerHTML = `${icon('globe')}<span>${lang === 'ar' ? 'English' : 'العربية'}</span>`; $('#reset').innerHTML = `${icon('reset')}<span>${esc(t('reset'))}</span>`;
+  $('#kbar').innerHTML = `${icon('search')}<span>${A('Jump to…', 'انتقل إلى…')}</span><kbd>Ctrl K</kbd>`; $('#kbar').setAttribute('aria-label', A('Jump to a screen (Ctrl K)', 'انتقل إلى شاشة (Ctrl K)'));
   $('#who').innerHTML = S.users.map((u) => `<option value="${u.id}" ${u.id === S.user.id ? 'selected' : ''}>${esc(roleName(u))}</option>`).join('');
 }
 const roleName = (u) => A(u.name, { 'U-CEO': 'الرئيس التنفيذي', 'U-CC': 'مراقب التكاليف', 'U-PROC': 'مدير المشتريات', 'U-WH': 'مدير المستودع', 'U-BM1': 'مدير الفرع أ', 'U-BM2': 'مدير الفرع ب', 'U-RCV1': 'مستلم الفرع أ', 'U-DRV': 'السائق', 'U-CK': 'مدير المطبخ المركزي', 'U-ADM': 'مسؤول النظام' }[u.id] || u.name);
@@ -56,18 +61,76 @@ async function route() {
   const allowed = NAV.find(([k]) => k === v)?.[1]?.() ?? false;
   const view = allowed ? v : HOME[S.user.role];
   renderNav(view);
-  const main = $('#main'); main.innerHTML = `<p class="muted">${t('loading')}</p>`;
+  const main = $('#main'), seq = ++route.seq;
+  main.innerHTML = `<div class="skel" aria-label="${t('loading')}"><i></i><div class="grid g4"><i></i><i></i><i></i><i></i></div><i></i></div>`;
   try { await VIEWS[view](main, location.hash.split('/').slice(1)); }
   catch (e) { main.innerHTML = `<div class="card"><h2>${t('error')}</h2><p>${esc(e.message)}</p></div>`; }
+  if (seq === route.seq) animateIn(main);
   main.focus({ preventScroll: true });
 }
+route.seq = 0;
 window.addEventListener('hashchange', route);
+$('#kbar').onclick = () => openPalette();
+
+// --- Motion: stagger the screen in, count KPI numbers up (skipped under reduced motion) -------------------------------
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function animateIn(root) {
+  if (calm()) return;
+  let i = 0;
+  for (const el of root.children) {
+    const kids = el.classList.contains('grid') ? [...el.children] : [el];
+    for (const k of kids) { k.classList.remove('enter'); k.style.setProperty('--i', Math.min(i++, 12)); k.classList.add('enter'); }
+  }
+  root.querySelectorAll('.kpi .v').forEach(countUp);
+}
+function countUp(el) {
+  if (el.children.length) return;
+  const txt = el.textContent, m = txt.match(/^([^\d−-]*)(-|−)?([\d,]+(?:\.\d+)?)(.*)$/s);
+  if (!m || /\d/.test(m[4])) return;
+  const target = Number(m[3].replace(/,/g, '')), dec = (m[3].split('.')[1] || '').length, comma = m[3].includes(',') || target >= 1000;
+  if (!isFinite(target) || target === 0) return;
+  const fmt = (v) => `${m[1]}${m[2] || ''}${v.toLocaleString('en-GB', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: comma })}${m[4]}`;
+  const t0 = performance.now(), dur = 900;
+  const step = (now) => { const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(target * e); if (p < 1) requestAnimationFrame(step); else el.textContent = txt; };
+  el.textContent = fmt(0); requestAnimationFrame(step);
+}
+
+// --- Command palette (Ctrl/⌘ K): jump to any screen this role can open, or ask the assistant ---------------------------
+function openPalette() {
+  if (!S || $('.cmdk')) return;
+  const items = NAV.filter(([k, ok]) => !k.startsWith('sep_') && ok()).map(([k]) => ({ k, label: t('nav_' + k) }));
+  const wrap = document.createElement('div'); wrap.className = 'cmdk'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true');
+  wrap.innerHTML = `<div class="cmdk-box"><div class="cmdk-in">${icon('search')}<input id="cmdk-q" autocomplete="off" placeholder="${esc(A('Go to a screen, or type a question…', 'انتقل إلى شاشة أو اكتب سؤالًا…'))}" aria-label="${esc(A('Search', 'بحث'))}"><kbd>Esc</kbd></div><ul id="cmdk-list" role="listbox"></ul>
+    <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> ${A('move', 'تنقّل')}</span><span><kbd>Enter</kbd> ${A('open', 'فتح')}</span></div></div>`;
+  document.body.append(wrap);
+  let sel = 0, list = items;
+  const ask = can('assistant');
+  const draw = () => {
+    const q = $('#cmdk-q').value.trim().toLowerCase();
+    list = items.filter((x) => !q || x.label.toLowerCase().includes(q) || x.k.includes(q));
+    if (q && ask) list = [...list, { k: 'assistant', label: `${A('Ask', 'اسأل')}: “${$('#cmdk-q').value.trim()}”`, q: $('#cmdk-q').value.trim(), icon: 'sparkle' }];
+    sel = Math.min(sel, Math.max(0, list.length - 1));
+    $('#cmdk-list').innerHTML = list.map((x, i) => `<li role="option" data-i="${i}" class="${i === sel ? 'sel' : ''}" aria-selected="${i === sel}">${icon(x.icon || x.k)}<span>${esc(x.label)}</span>${x.q ? `<small>${A('assistant', 'المساعد')}</small>` : ''}</li>`).join('') || `<li class="muted">${t('empty')}</li>`;
+    $('#cmdk-list').querySelectorAll('[data-i]').forEach((li) => { li.onmousemove = () => { if (sel !== +li.dataset.i) { sel = +li.dataset.i; draw(); } }; li.onclick = () => go(list[+li.dataset.i]); });
+    $('#cmdk-list .sel')?.scrollIntoView({ block: 'nearest' });
+  };
+  const go = (x) => { if (!x) return; closePalette(); if (x.q) { try { sessionStorage.setItem('kulfa_ask', x.q); } catch {} } location.hash = x.k; if (location.hash.slice(1) === x.k) route(); };
+  $('#cmdk-q').oninput = () => { sel = 0; draw(); };
+  $('#cmdk-q').onkeydown = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % Math.max(1, list.length); draw(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = (sel - 1 + list.length) % Math.max(1, list.length); draw(); }
+    else if (e.key === 'Enter') { e.preventDefault(); go(list[sel]); }
+  };
+  wrap.onclick = (e) => { if (e.target === wrap) closePalette(); };
+  draw(); $('#cmdk-q').focus();
+}
+function closePalette() { $('.cmdk')?.remove(); }
 
 // --- Shared pieces ----------------------------------------------------------------------------------------------------
 function costBars(r) {
   const max = Math.max(r.actual_pct || 0, r.theo_pct || 0, r.target_pct || 0, 1) * 1.15;
   const b = (label, v, cls = '') => `<div class="bar"><span>${label}</span><span class="track"><span class="fill ${cls}" style="width:${(v || 0) / max * 100}%"></span>${r.target_pct ? `<span class="tick" style="inset-inline-start:${r.target_pct / max * 100}%" title="${t('target')}"></span>` : ''}</span><span class="num">${pct(v)}</span></div>`;
-  return `<div class="bars">${b(t('actual'), r.actual_pct, 'a')}${b(t('theoretical'), r.theo_pct)}</div><div class="small muted">${A('Black mark', 'العلامة السوداء')} = ${t('target')} ${pct(r.target_pct)}</div>`;
+  return `<div class="bars">${b(t('actual'), r.actual_pct, 'a')}${b(t('theoretical'), r.theo_pct)}</div><div class="small muted">${A('White mark', 'العلامة البيضاء')} = ${t('target')} ${pct(r.target_pct)}</div>`;
 }
 const gapsHtml = (gaps) => gaps?.length ? `<ul class="list">${gaps.map((g) => `<li><span class="pill ${g.severity === 'high' ? 'bad' : g.severity === 'medium' ? 'warn' : ''}">${t(g.severity)}</span> ${esc(lang === 'ar' ? g.ar : g.en)}${g.refs?.length ? `<div>${g.refs.slice(0, 6).map((r) => `<span class="ref">${esc(r)}</span>`).join('')}</div>` : ''}</li>`).join('')}</ul>` : `<p class="muted">${A('No gaps.', 'لا توجد فجوات.')}</p>`;
 const driversHtml = (ds, locId) => ds.length ? `<div class="scroll"><table><thead><tr><th>${t('item')}</th><th class="n">${t('variance')}</th><th class="n">${t('pts')}</th><th class="n">${t('waste')}</th><th class="n">${t('unexplained')}</th></tr></thead><tbody>${ds.map((d) => `<tr class="click" data-line="${esc(d.item_id)}" data-loc="${esc(locId)}"><td><b>${esc(nm(d))}</b><div class="small muted">${esc(d.facts[0])}</div>${d.hypotheses.map((h) => `<div class="small" style="color:var(--warn)">${A('Hypothesis', 'فرضية')}: ${esc(h)}</div>`).join('')}</td><td class="n">${money(d.variance_value)}</td><td class="n">${num(d.pts, 2)}</td><td class="n">${money(d.waste_value)}</td><td class="n">${money(d.unexplained_value)}</td></tr>`).join('')}</tbody></table></div>` : empty();
@@ -356,6 +419,8 @@ const VIEWS = {
     $('#ask').onclick = () => { ask($('#q').value.trim()); $('#q').value = ''; };
     $('#q').onkeydown = (e) => { if (e.key === 'Enter') $('#ask').click(); };
     main.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => ask(b.dataset.q));
+    let pending = null; try { pending = sessionStorage.getItem('kulfa_ask'); sessionStorage.removeItem('kulfa_ask'); } catch {}
+    if (pending) ask(pending);
   },
 
   async audit(main) {
@@ -636,8 +701,9 @@ VIEWS.inbox = async (main) => {
     (closed.length ? `<details class="card"><summary>${A('Closed today', 'أُغلق اليوم')} (${closed.length})</summary><ul class="list" style="margin-top:8px">${closed.map(card).join('')}</ul></details>` : '') +
     `<p class="small muted" style="margin-top:10px">${A('Stages run today', 'المراحل المنفذة اليوم')}: ${st.done.map((x) => `${esc(x.stage)} (${x.tasks}, ${x.ms} ms)`).join(' · ') || '—'}</p>`;
   const act2 = async (fn) => { try { await fn(); toast(t('done')); await autopilot(true); route(); } catch (e) { toast(e.message); } };
-  main.querySelectorAll('[data-done]').forEach((b) => b.onclick = () => act2(() => api(`/api/tasks/${encodeURIComponent(b.dataset.done)}/done`, { body: {} })));
-  main.querySelectorAll('[data-dismiss]').forEach((b) => b.onclick = () => act2(() => api(`/api/tasks/${encodeURIComponent(b.dataset.dismiss)}/dismiss`, { body: {} })));
+  const leave = (b) => { const li = b.closest('li'); if (li && !calm()) li.classList.add('leaving'); };
+  main.querySelectorAll('[data-done]').forEach((b) => b.onclick = () => leave(b) || act2(() => api(`/api/tasks/${encodeURIComponent(b.dataset.done)}/done`, { body: {} })));
+  main.querySelectorAll('[data-dismiss]').forEach((b) => b.onclick = () => leave(b) || act2(() => api(`/api/tasks/${encodeURIComponent(b.dataset.dismiss)}/dismiss`, { body: {} })));
   main.querySelectorAll('[data-q="receive_all"]').forEach((b) => b.onclick = () => { if (confirm(A('Confirm that every dispatched item arrived in full?', 'تأكيد وصول كل الأصناف المرسلة كاملة؟'))) act2(() => api(`/api/transfers/${b.dataset.tr}/receive-all`, { body: {} })); });
   main.querySelectorAll('[data-q="approve_clean"]').forEach((b) => b.onclick = () => act2(async () => { const r = await api('/api/invoices/approve-clean', { body: {} }); toast(`${r.approved.length} ${A('approved', 'معتمدة')}, ${r.skipped.length} ${A('need a look', 'تحتاج مراجعة')}`); }));
   $('#ap-run').onclick = () => { toast(A('Running…', 'جارٍ التشغيل…')); autopilot(true); };

@@ -6,14 +6,18 @@
 <title>Kulfa · Food cost control (demo)</title>
 <meta name="description" content="A working demo of daily food-cost control for a multi-branch restaurant group, on fictional data.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<meta name="theme-color" content="#07090C">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
+<div class="aurora" aria-hidden="true"></div>
 <div class="banner" id="banner"></div>
 <header class="top">
   <a class="brand" href="#" id="brand"><span class="mark">ك</span><span><b id="brand-name">Kulfa</b><small id="brand-tag"></small></span></a>
   <div class="top-right">
+    <button class="ghost kbar" id="kbar" type="button"></button>
     <label class="who"><span id="who-label"></span>
       <select id="who" aria-label="Role"></select></label>
     <button class="ghost" id="lang" type="button">العربية</button>
