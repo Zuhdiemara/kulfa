@@ -525,7 +525,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const kinds = KINDS.filter((k) => k.stage === stage).map((k) => k.kind);
     const prev = (await db.prepare(`SELECT id FROM tasks WHERE sb = ? AND day = ? AND status = 'open' AND kind IN (${kinds.map(() => '?').join(',')})`).bind(S, d.today, ...kinds).all<any>()).results.map((r) => r.id);
     const now2 = new Set(tasks.map((t) => t.id));
-    await db.batch([...tasks.map((t) => db.prepare('INSERT OR IGNORE INTO tasks (sb, id, day, kind, payload, status, created_at) VALUES (?,?,?,?,?,?,?)').bind(S, t.id, d.today, t.kind, JSON.stringify(t), 'open', at)),
+    await db.batch([...tasks.map((t) => db.prepare('INSERT INTO tasks (sb, id, day, kind, payload, status, created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT (sb, id) DO UPDATE SET payload = excluded.payload').bind(S, t.id, d.today, t.kind, JSON.stringify(t), 'open', at)),
       ...prev.filter((x) => !now2.has(x)).map((x) => db.prepare("UPDATE tasks SET status = 'resolved', done_by = 'autopilot', done_at = ? WHERE sb = ? AND id = ?").bind(at, S, x)),
       db.prepare('INSERT OR REPLACE INTO autopilot_runs (sb, day, stage, tasks, ms, at) VALUES (?,?,?,?,?,?)').bind(S, d.today, stage, tasks.length, Date.now() - t0, at)]);
     return ok({ stage, tasks: tasks.length, resolved: prev.filter((x) => !now2.has(x)).length });
