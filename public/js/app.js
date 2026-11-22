@@ -31,7 +31,7 @@ const locSelect = (id, val, kinds = ['branch', 'kitchen', 'warehouse']) => `<sel
 // --- Navigation -------------------------------------------------------------------------------------------------------
 const NAV = [
   ['overview', () => can('view_group')], ['brief', () => S.user.role !== 'driver' && S.user.role !== 'admin'], ['variance', () => !['driver', 'receiver', 'admin'].includes(S.user.role)],
-  ['assistant', () => can('assistant')], ['ai', () => S.user.role !== 'driver'], ['sep_ops'], ['invoices', () => can('invoice_upload') || can('invoice_approve')], ['transfers', () => ['transfer_request', 'transfer_approve', 'transfer_dispatch', 'transfer_receive'].some(can)],
+  ['assistant', () => can('assistant')], ['profit', () => can('view_group') || S.user.role === 'branch_manager'], ['ai', () => S.user.role !== 'driver'], ['sep_ops'], ['invoices', () => can('invoice_upload') || can('invoice_approve')], ['transfers', () => ['transfer_request', 'transfer_approve', 'transfer_dispatch', 'transfer_receive'].some(can)],
   ['inventory', () => S.user.role !== 'driver'], ['production', () => can('production_record')], ['waste', () => can('waste_log')], ['purchasing', () => can('recommend_view')],
   ['sep_ctl'], ['master', () => can('mapping_edit') || can('view_group')], ['recipes', () => can('view_group') || can('production_record')], ['anomalies', () => can('view_group') || S.user.role === 'branch_manager'],
   ['reports', () => can('view_group')], ['audit', () => can('audit_view')], ['settings', () => true],
@@ -552,6 +552,56 @@ VIEWS.ai = async (main, args) => {
   if (args[0]) document.getElementById(`ai-${args[0]}`)?.scrollIntoView({ block: 'start' });
 };
 
+VIEWS.profit = async (main) => {
+  const j = await api('/api/ai/profit');
+  const area = { sales: A('Sales', 'المبيعات'), cost: A('Cost', 'التكلفة'), waste: A('Waste', 'الهدر'), quality: A('Quality', 'الجودة') };
+  const DAY_AR = { Sunday: 'أحد', Monday: 'اثنين', Tuesday: 'ثلاثاء', Wednesday: 'أربعاء', Thursday: 'خميس', Friday: 'جمعة', Saturday: 'سبت' };
+  const conf = (c) => pill(t(c), c === 'high' ? 'good' : c === 'medium' ? 'warn' : '');
+  const branchCard = (b) => `<div class="card"><h2>${esc(locName(b.location))}</h2>
+    <div class="grid g3"><div class="kpi"><div class="l">${A('Net sales / month', 'صافي المبيعات شهريًا')}</div><div class="v">${money(b.net_sales_month)}</div></div>
+    <div class="kpi"><div class="l">${A('Gross profit / month', 'إجمالي الربح شهريًا')}</div><div class="v">${money(b.gross_profit_month)}</div><div class="s">${pct(b.gp_pct)} ${A('after food cost', 'بعد تكلفة الطعام')}</div></div>
+    <div class="kpi"><div class="l">${A('Food cost', 'تكلفة الطعام')}</div><div class="v">${pct(b.food_cost_pct)}</div></div></div>
+    <p class="small" style="margin-top:8px"><b>${A('Average day by weekday', 'متوسط اليوم حسب أيام الأسبوع')}:</b> ${b.weekdays.map((w) => `${esc(A(w.day.slice(0, 3), DAY_AR[w.day]))} <span style="color:${w.vs_average_pct < -8 ? 'var(--bad)' : w.vs_average_pct > 8 ? 'var(--good)' : 'inherit'}">${w.vs_average_pct > 0 ? '+' : ''}${num(w.vs_average_pct, 0)}%</span>`).join(' · ')}</p>
+    <p class="small"><b>${A('Top profit contributors', 'الأكثر مساهمة في الربح')}:</b> ${b.top_contributors.map((x) => `${esc(nm(x))} (${A('margin', 'هامش')} ${money(x.margin)})`).join(' · ')}</p>
+    <p class="small"><b>${A('Quality', 'الجودة')}:</b> ${A('refunds', 'المرتجعات')} ${num(b.quality.refunds_per_1000)} · ${A('comps', 'المجاني')} ${num(b.quality.comps_per_1000)} · ${A('voids', 'الملغاة')} ${num(b.quality.voids_per_1000)} ${A('per 1,000 sold', 'لكل 1000 مباع')} · ${A('portions within ±10%', 'الحصص ضمن ±10٪')}: ${b.quality.portion_compliance_pct == null ? '—' : pct(b.quality.portion_compliance_pct)}</p></div>`;
+  const oppRow = (o) => `<tr><td><input type="checkbox" data-op="${esc(o.id)}" ${o.gp_month > 0 && !o.one_off ? 'checked' : ''} aria-label="${esc(o.title)}"></td>
+    <td>${pill(area[o.area], o.area === 'sales' ? 'good' : o.area === 'quality' ? 'blue' : 'warn')}</td>
+    <td><b>${esc(o.title)}</b><div class="small muted">${esc(o.method)}</div><details class="small"><summary>${A('How, KPI and guardrail', 'الطريقة والمؤشر وضابط الجودة')}</summary><ul>${o.actions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul><div>${A('Track', 'المؤشر')}: ${esc(o.kpi)}</div><div>${A('Guardrail', 'ضابط الجودة')}: ${esc(o.guardrail)}</div>${o.overlaps ? `<div class="muted">${A('Overlaps with', 'يتداخل مع')} ${esc(o.overlaps)}: ${A('counted once', 'يُحسب مرة واحدة')}</div>` : ''}</details></td>
+    <td class="n">${money(o.gp_month)}${o.one_off ? `<div class="small muted">${A('one-off', 'لمرة واحدة')}</div>` : ''}</td><td>${conf(o.confidence)}</td><td>${esc(o.effort)}</td><td class="small">${esc(o.owner)}</td></tr>`;
+  main.innerHTML = head(A('Profit studio', 'استوديو الأرباح'), esc(j.note)) + `
+  <div class="grid ${j.branches.length > 1 ? 'g2' : ''}">${j.branches.map(branchCard).join('')}</div>
+  <div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between"><h2>${A('Profit plan', 'خطة الأرباح')}</h2><div class="row"><button class="ghost small" id="pf-all">${A('Select all', 'تحديد الكل')}</button><button id="pf-sim">${A('What if we do the selected?', 'ماذا لو نفذنا المحدد؟')}</button></div></div>
+    <div id="pf-sim-out"></div>
+    <div class="scroll"><table><thead><tr><th></th><th>${A('Area', 'المجال')}</th><th>${A('Opportunity', 'الفرصة')}</th><th class="n">${A('SAR / month', 'ريال شهريًا')}</th><th>${t('confidence')}</th><th>${A('Effort', 'الجهد')}</th><th>${A('Owner', 'المسؤول')}</th></tr></thead><tbody>${j.opportunities.map(oppRow).join('')}</tbody></table></div></div>
+  <div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between"><h2>${A('Advisor note', 'ملاحظة المستشار')}</h2><button class="ghost small" id="pf-adv">${A('Write it', 'اكتبها')}</button></div><div id="pf-adv-out" class="muted small">${A('A short, numbered plan from the top opportunities.', 'خطة مختصرة مرقمة من أهم الفرص.')}</div></div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h2>${A('Grow sales', 'زيادة المبيعات')}</h2>
+      <h3>${A('Add-on sales vs the best branch', 'المبيعات الإضافية مقارنة بأفضل فرع')}</h3>${j.attach.length ? `<ul class="small">${j.attach.map((a) => `<li><b>${esc(a.name_en)}</b> · ${esc(locName(a.location))}: ${num(a.rate)} → ${num(a.best_rate)} ${A('per main', 'لكل طبق رئيسي')} · ${money(a.gp_month)}/${A('month', 'شهر')}</li>`).join('')}</ul>` : `<p class="muted small">${t('empty')}</p>`}
+      ${j.branches.map((b) => `<h3>${A('Price tests', 'اختبارات السعر')} · ${esc(locName(b.location))}</h3><div class="scroll"><table class="small"><tbody>${b.price_tests.map((x) => `<tr><td>${esc(x.name_en)} (${num(x.price)})</td>${x.tests.map((te) => `<td>→ ${num(te.new_price)}: +${money(te.gp_month_if_no_loss)} · ${A('pays unless volume falls more than', 'مربح ما لم تنخفض الكمية أكثر من')} ${num(te.breakeven_volume_loss_pct, 1)}%</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        ${b.mix.length ? `<p class="small"><b>${A('Mix shift', 'تحويل المزيج')}:</b> ${b.mix.map((m) => `${esc(m.from)} → ${esc(m.to)} (${num(m.share_pct, 0)}%): +${money(m.gp_month)}`).join(' · ')}</p>` : ''}`).join('')}</div>
+    <div class="card"><h2>${A('Cut waste', 'تقليل الهدر')}</h2>
+      <p class="small">${A('Recorded waste', 'الهدر المسجل')}: <b>${money(j.waste.recorded_month)}</b>/${A('month', 'شهر')} (${num(j.waste.recorded_pct_of_purchases)}% ${A('of purchases', 'من المشتريات')}) · ${j.waste.by_reason.map((r) => `${esc(r.reason.replace('_', ' '))} ${money(r.value_month)}`).join(' · ')}</p>
+      <div class="scroll"><table class="small"><thead><tr><th>${t('item')}</th><th>${t('location')}</th><th>${A('Reason', 'السبب')}</th><th class="n">${t('value')}</th></tr></thead><tbody>${j.waste.pareto.map((x) => `<tr><td>${esc(x.name_en)}</td><td>${esc(locName(x.location))}</td><td>${esc(x.reason.replace('_', ' '))}</td><td class="n">${money(x.value)}</td></tr>`).join('')}</tbody></table></div>
+      ${j.waste.kitchen_overproduction.length ? `<p class="small"><b>${A('Kitchen over-production', 'إنتاج زائد في المطبخ')}:</b> ${j.waste.kitchen_overproduction.map((o) => `${esc(o.name_en)} ${money(o.value_month)}/${A('month', 'شهر')}`).join(' · ')}</p>` : ''}
+      ${j.waste.expiry_at_risk.length ? `<p class="small"><b>${A('At risk of expiry', 'معرض للانتهاء')}:</b> ${j.waste.expiry_at_risk.map((e) => `${esc(e.name_en)} (${esc(locName(e.location))}) ${money(e.value)}`).join(' · ')}</p>` : ''}
+      ${j.production.length ? `<h3>${A('Kitchen production plan (next 2 days)', 'خطة إنتاج المطبخ (يومان)')}</h3><div class="scroll"><table class="small"><thead><tr><th>${t('item')}</th><th class="n">${A('Need', 'المطلوب')}</th><th class="n">${A('Held', 'المتوفر')}</th><th class="n">${A('Make', 'أنتج')}</th><th class="n">${A('Over-made, last 2 weeks', 'زيادة آخر أسبوعين')}</th></tr></thead><tbody>${j.production.map((x) => `<tr><td>${esc(x.name_en)}</td><td class="n">${num(x.need_next_2_days)}</td><td class="n">${num(x.held)}</td><td class="n"><b>${num(x.make)}</b></td><td class="n">${x.last_2_weeks.over_pct == null ? '—' : pct(x.last_2_weeks.over_pct)}</td></tr>`).join('')}</tbody></table></div>` : ''}</div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>${A('Quality guardrails', 'ضوابط الجودة')}</h2><ul class="small">${(j.branches[0]?.quality.guardrails || []).map((g) => `<li>${esc(g)}</li>`).join('')}</ul></div>`;
+  const ids = () => [...main.querySelectorAll('[data-op]:checked')].map((c) => c.dataset.op);
+  $('#pf-all').onclick = () => main.querySelectorAll('[data-op]').forEach((c) => (c.checked = true));
+  $('#pf-sim').onclick = async () => {
+    try {
+      const r = await api('/api/ai/profit/simulate', { body: { ids: ids() } });
+      $('#pf-sim-out').innerHTML = `<div class="grid g4" style="margin:8px 0"><div class="kpi card"><div class="l">${A('Gross profit / month now', 'إجمالي الربح الشهري الآن')}</div><div class="v">${money(r.gp_month_now)}</div></div>
+        <div class="kpi card"><div class="l">${A('After the selected moves', 'بعد الخطوات المحددة')}</div><div class="v">${money(r.gp_month_after)}</div><div class="s">+${money(r.uplift_month)}/${A('month', 'شهر')}</div></div>
+        <div class="kpi card"><div class="l">${A('Food cost', 'تكلفة الطعام')}</div><div class="v">${pct(r.food_cost_pct_now)} → ${pct(r.food_cost_pct_after)}</div></div>
+        <div class="kpi card"><div class="l">${A('One-off savings', 'وفر لمرة واحدة')}</div><div class="v">${money(r.one_off_saving)}</div></div></div>
+        <p class="small muted">${esc(r.note)}${r.skipped_overlaps.length ? ` ${A('Counted once', 'حُسب مرة واحدة')}: ${r.skipped_overlaps.map(esc).join(', ')}.` : ''}</p>`;
+    } catch (e) { toast(e.message); }
+  };
+  $('#pf-adv').onclick = async () => { try { const r = await api(`/api/ai/profit/advisor?lang=${lang}`); $('#pf-adv-out').outerHTML = `<pre class="note" dir="auto" style="white-space:pre-wrap;font:inherit">${esc(r.text)}</pre><p class="small muted">${A('Written by', 'كتبها')} <code>${esc(r.by)}</code></p>`; } catch (e) { toast(e.message); } };
+  $('#pf-sim').click();
+};
 const r0btn = (l) => ((can('assistant') || can('view_group')) ? `<a href="#ai/investigate"><button class="ghost" type="button">${A('Investigate', 'حقّق')}</button></a>` : '');
 const statusPillText = (k) => A(k, { submitted: 'مُرسل', approved: 'معتمد', allocated: 'مخصص', dispatched: 'أُرسل', received: 'استُلم' }[k]);
 
