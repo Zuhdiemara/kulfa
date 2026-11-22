@@ -44,3 +44,13 @@ test('Tasks offer one-tap actions only where they are safe, and point to the scr
   assert.ok(t.filter((x) => x.quick === 'receive_all').every((x) => x.kind === 'confirm_receipt'));
   assert.ok(t.every((x) => x.link.startsWith('#') && x.title_en && x.title_ar));
 });
+
+test('Every task has an Arabic title and detail, written in Arabic and not left in English', () => {
+  const tasks = all(), arabic = /[؀-ۿ]/;
+  assert.ok(tasks.length > 5);
+  for (const t of tasks) {
+    assert.ok(t.detail_ar && arabic.test(t.detail_ar), `${t.kind} detail_ar: ${t.detail_ar}`);
+    assert.ok(arabic.test(t.title_ar), `${t.kind} title_ar: ${t.title_ar}`);
+    assert.ok(!/\b(item\(s\)|since|Missing|Special|Estimates|need|held|make)\b/.test(t.detail_ar), `${t.kind} detail_ar has English: ${t.detail_ar}`);
+  }
+});
