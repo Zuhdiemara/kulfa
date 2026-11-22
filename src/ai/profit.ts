@@ -204,8 +204,8 @@ export function simulate(d: Data, ids: string[]) {
 }
 
 /** A short advisory note on the top opportunities (rules-written; a model may reword it with the same numbers). */
-export async function advisor(env: LlmEnv & { AI_OFF?: boolean }, d: Data, lang: 'en' | 'ar') {
-  const top = opportunities(d).filter((o) => o.gp_month > 0 && !o.one_off).slice(0, 5);
+export async function advisor(env: LlmEnv & { AI_OFF?: boolean }, d: Data, lang: 'en' | 'ar', visible: (o: Opportunity) => boolean = () => true) {
+  const top = opportunities(d).filter((o) => o.gp_month > 0 && !o.one_off && visible(o)).slice(0, 5);
   const facts = top.map((o) => `${o.title}: about SAR ${o.gp_month} a month (${o.confidence} confidence, ${o.effort} effort, owner ${o.owner})`);
   const en = `Five moves for this month, largest first:\n${top.map((o, i) => `${i + 1}. ${o.title} — about SAR ${o.gp_month}/month (${o.confidence} confidence). ${o.actions[0].replace(/\.$/, '')}.`).join('\n')}\nGuardrail: savings come from bringing usage back to standard and from better buying, never from smaller portions.`;
   const ar = `خمس خطوات لهذا الشهر، الأكبر أولًا:\n${top.map((o, i) => `${i + 1}. ${o.title} — حوالي ${o.gp_month} ريال شهريًا (ثقة ${o.confidence === 'high' ? 'عالية' : o.confidence === 'medium' ? 'متوسطة' : 'منخفضة'}).`).join('\n')}\nضابط الجودة: الوفر يأتي من إعادة الاستهلاك إلى المعيار ومن الشراء الأفضل، لا من تصغير الحصص.`;

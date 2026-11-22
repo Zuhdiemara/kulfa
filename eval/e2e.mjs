@@ -274,5 +274,29 @@ await step('AI-13. POS patterns: off by default; enabled by the cost controller;
   await as('U-BM2'); ok((await call('/api/ai/pos-patterns')).patterns.length === 0, 'branch B sees none');
   await as('U-RCV1'); ok((await call('/api/ai/pos-patterns')).patterns.length === 0, 'receiver sees none');
 });
+await step('P-1. Profit studio: branch P&L, add-on gaps, waste, production plan and a ranked plan for the executive', async () => {
+  await as('U-CEO'); const r = await call('/api/ai/profit');
+  ok(r.branches.length === 2 && r.branches.every((b) => b.gross_profit_month > 0), 'two branches');
+  ok(r.attach.some((a) => a.menu_item_id === 'M-FRY' && a.location === 'B2'), 'fries gap at Branch B');
+  ok(r.opportunities.length >= 10 && r.opportunities.every((o) => o.method && o.guardrail), 'plan with methods');
+  ok(r.production.length === 3, 'production plan');
+});
+await step('P-2. What-if: selected moves raise gross profit, overlaps and one-offs handled; unknown ids ignored', async () => {
+  const all = (await call('/api/ai/profit')).opportunities.map((o) => o.id);
+  const s = await call('/api/ai/profit/simulate', { ids: [...all, 'made-up-id'] });
+  ok(s.gp_month_after > s.gp_month_now && s.food_cost_pct_after < s.food_cost_pct_now && s.one_off_saving > 0, JSON.stringify(s));
+  ok(s.selected === all.length, 'made-up id ignored');
+});
+await step('P-3. Scope: Branch B’s manager sees only Branch B; receivers and drivers are refused', async () => {
+  await as('U-BM2'); const r = await call('/api/ai/profit');
+  ok(r.branches.length === 1 && r.branches[0].location === 'B2' && r.opportunities.every((o) => !o.location || o.location === 'B2'), 'scoped');
+  const a = await call('/api/ai/profit/advisor?lang=ar'); ok(!/Olaya|العليا/.test(a.text), 'advisor scoped');
+  await as('U-RCV1'); await call('/api/ai/profit', null, 403);
+  await as('U-DRV'); await call('/api/ai/profit', null, 403);
+});
+await step('P-4. The assistant answers “how can we increase profit?” from the plan', async () => {
+  await as('U-CC'); const a = await call('/api/assistant', { question: 'How can we increase profit and reduce waste?', rules_only: true });
+  ok(a.intent === 'profit' && a.facts.length >= 3 && a.recommendations.length >= 3, JSON.stringify(a.summary));
+});
 console.log(`\n${n - failed}/${n} passed`);
 process.exit(failed ? 1 : 0);

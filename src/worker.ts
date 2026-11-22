@@ -8,6 +8,7 @@ import { investigate } from './ai/investigate.ts';
 import { menuEngineering } from './ai/menu.ts';
 import { estimateFromPhoto, PLATE_SAMPLES, portionSummary, standardGrams } from './ai/portion.ts';
 import { posPatterns } from './ai/pos.ts';
+import { advisor, attachGaps, branchPnl, mixShift, opportunities, priceTests, productionPlan, quality, simulate, wasteAnalytics } from './ai/profit.ts';
 import { readCard, RECIPE_SAMPLES } from './ai/recipecard.ts';
 import { calendar, seasonalForecast } from './ai/seasonal.ts';
 import { benchmark, negotiationDraft } from './ai/suppliers.ts';
@@ -629,6 +630,19 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (p === '/api/ai/expiry') { const l = url.searchParams.get('loc'); if (l && !sees(user, l)) return bad('This location is outside your access.', 403); return ok({ flags: nearExpiry(d, l || undefined).filter((f) => sees(user, f.location_id)) }); }
     // 13. POS patterns (off until an HR policy is confirmed)
     if (p === '/api/ai/pos-patterns') return ok(posPatterns(d, user));
+    // Profit studio: sales, cost, waste and quality analytics with a ranked plan and a what-if.
+    if (p.startsWith('/api/ai/profit')) {
+      if (!can(user, 'view_group') && user.role !== 'branch_manager') return bad('The profit studio needs a group or branch manager role.', 403);
+      const mine = (l: string | null) => !l || sees(user, l);
+      if (p === '/api/ai/profit') {
+        const bs = d.locations.filter((l) => l.kind === 'branch' && sees(user, l.id)).map((l) => l.id);
+        return ok({ branches: bs.map((b) => ({ ...branchPnl(d, b), quality: quality(d, b), price_tests: priceTests(d, b).slice(0, 3), mix: mixShift(d, b).slice(0, 3) })),
+          attach: attachGaps(d).filter((a) => mine(a.location)), waste: wasteAnalytics(d), production: can(user, 'production_record') || can(user, 'view_group') ? productionPlan(d) : [],
+          opportunities: opportunities(d).filter((o) => mine(o.location)), note: 'Estimates from the records with stated methods; on this demo, the data is fictional.' });
+      }
+      if (p === '/api/ai/profit/simulate' && M === 'POST') { const b = await body(req); const ids = (Array.isArray(b.ids) ? b.ids : []).map(String).slice(0, 60); const allowed = new Set(opportunities(d).filter((o) => mine(o.location)).map((o) => o.id)); return ok(simulate(d, ids.filter((x: string) => allowed.has(x)))); }
+      if (p === '/api/ai/profit/advisor') return ok(await advisor(await aiEnv(), d, lang, (o) => mine(o.location)));
+    }
     return bad('Not found', 404);
   }
 
