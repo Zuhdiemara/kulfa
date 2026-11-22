@@ -803,7 +803,7 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
 const ST = { done: ['good', A('Done', 'مكتمل')], partial: ['warn', A('Partly', 'جزئي')], todo: ['bad', A('To do', 'مطلوب')], manual: ['blue', A('Off-system', 'خارج النظام')] };
 const CAPS = { llm: [A('Text and reasoning', 'النصوص والتحليل'), 'sparkles', A('Assistant answers, messages, investigator, recipe drafts', 'إجابات المساعد والرسائل والمحقق ومسودات الوصفات')], vision: [A('Reading photos and documents', 'قراءة الصور والمستندات'), 'invoices', A('Invoice photos, recipe cards, plate photos', 'صور الفواتير وبطاقات الوصفات وصور الأطباق')], speech: [A('Speech to text', 'تحويل الكلام إلى نص'), 'chat', A('Arabic voice logging of waste and receipts', 'تسجيل الهدر والاستلام بالصوت بالعربية')], embed: [A('Meaning search (embeddings)', 'البحث بالمعنى'), 'cpu', A('Matching supplier wording to items in Arabic and English', 'مطابقة أوصاف الموردين بالأصناف بالعربية والإنجليزية')] };
 VIEWS.platform = async (main) => {
-  const P = await api('/api/platform'), admin = can('policy_edit');
+  const [P, PR] = await Promise.all([api('/api/platform'), api('/api/platform/pricing')]), admin = can('policy_edit');
   const envChip = (k, v, ic) => `<span class="pill ${v.ok ? 'good' : 'warn'}">${icon(ic)} ${esc(k)}: ${esc(v.label)}</span>`;
   const areas = [...new Set(P.checks.map((c) => c.area))];
   main.innerHTML = head(t('nav_platform'), A('What is ready for production, which provider each AI feature uses, and how the client’s systems plug in. Every setting here is also a configuration value, documented in docs/.', 'ما الجاهز للتشغيل الفعلي، وأي مزود يستخدمه كل خيار ذكاء اصطناعي، وكيف تتصل أنظمة العميل. كل إعداد هنا قيمة إعداد موثقة في docs/.')) + `
@@ -831,6 +831,7 @@ VIEWS.platform = async (main) => {
         ${admin ? `<button class="small ghost" id="ev-test" style="margin-top:8px">${icon('play')}<span>${A('Send a test event', 'أرسل حدثًا تجريبيًا')}</span></button><div id="ev-out" class="small"></div>` : ''}</div>
       <div class="note"><b>${icon('shield')} ${A('How hooks are protected', 'كيف تُحمى نقاط الاتصال')}</b><div class="small">${A('HMAC-SHA256 signature over the timestamp and body, rejected after 5 minutes; every delivery is de-duplicated by its external id; payloads are validated row by row and nothing is half-imported; every accepted delivery is audited.', 'توقيع HMAC-SHA256 على الوقت والمحتوى ويُرفض بعد 5 دقائق؛ كل إرسال يُمنع تكراره بمعرّفه الخارجي؛ يُتحقق من كل سطر ولا يُستورد شيء جزئيًا؛ وكل إرسال مقبول يُسجّل في التدقيق.')}</div></div>
     </div></div>
+  <div class="card" style="margin-top:14px" id="infra"></div>
   <div class="card" style="margin-top:14px"><h2>${icon('database')} ${A('Company data import', 'استيراد بيانات الشركة')}</h2>
     <p class="small muted">${P.imports.can_commit ? A('Pilot mode: validated files replace the master data of that kind.', 'وضع التجربة: الملفات السليمة تحل محل البيانات الأساسية من نوعها.') : A('Demo mode: files are validated against the demo data (references, units, dates) but not stored. Set DATA_SOURCE=tenant to commit.', 'الوضع التجريبي: تُفحص الملفات مقابل البيانات التجريبية دون حفظ. اضبط DATA_SOURCE=tenant للحفظ.')}</p>
     ${P.imports.gaps?.length ? `<div class="check warn">${P.imports.gaps.map(esc).join(' · ')}</div>` : ''}
@@ -838,6 +839,7 @@ VIEWS.platform = async (main) => {
       ${admin ? `<button class="ghost" id="im-check">${icon('check')}<span>${A('Validate', 'افحص')}</span></button>${P.imports.can_commit ? `<button id="im-commit">${icon('upload')}<span>${A('Import', 'استورد')}</span></button>` : ''}` : ''}
       <a id="im-tpl" href="/api/templates/${P.imports.kinds[0]}.csv">${A('Template', 'القالب')}</a></div>
     <div id="im-out" style="margin-top:8px"></div></div>`;
+  infraCard($('#infra'), PR);
   // Provider chain editing
   main.querySelectorAll('[data-cap]').forEach((card) => {
     const cap = card.dataset.cap, list = () => [...card.querySelectorAll('[data-pid]')];
@@ -886,4 +888,43 @@ function capCard(c, override, admin) {
       <div class="small muted">${p.model ? `<code>${esc(p.model)}</code> · ` : ''}${A('processed in', 'المعالجة في')}: ${esc(p.residency)}</div></li>`).join('')}</ul>
     ${admin ? `<div class="row" style="margin-top:8px"><button class="small" data-save>${t('save')}</button><button class="small ghost" data-reset>${A('Deployment default', 'الافتراضي للنشر')}</button><button class="small ghost" data-test>${icon('play')}<span>${A('Test', 'اختبر')}</span></button></div>` : ''}
     <div class="test-out" style="margin-top:6px"></div></div>`;
+}
+
+// Infrastructure options and monthly cost: pick an option per component; totals update live. Quote-only options are listed, never guessed.
+const BASIS = { official: ['good', 'vendor price', 'سعر المورد'], 'third-party': ['warn', 'verify', 'يُتحقق منه'], estimate: ['blue', 'estimate', 'تقدير'], quote: ['', 'quote needed', 'يحتاج عرض سعر'] };
+const usd = (c) => (c == null ? '—' : Array.isArray(c) ? (c[0] === c[1] ? `$${num(c[0], 0)}` : `$${num(c[0], 0)}–${num(c[1], 0)}`) : `$${num(c, c < 10 && c % 1 ? 2 : 0)}`);
+/** @param {HTMLElement} box @param {any} PR */
+function infraCard(box, PR) {
+  const KEY = 'kulfa_infra';
+  let st = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '') || null; } catch { return null; } })() || { scenario: 'production', choice: {} };
+  const scale = () => (st.scenario === 'pilot' ? 'pilot' : 'production');
+  const pick = (c) => st.choice[`${st.scenario}:${c.id}`] || c.pick[st.scenario];
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* private mode: choices last for the visit */ } };
+  const draw = () => {
+    let lo = 0, hi = 0; const quotes = [];
+    const rows = PR.components.map((c) => {
+      const o = c.options.find((x) => x.id === pick(c)) || c.options[0], cost = o.cost[scale()], b = BASIS[o.basis];
+      if (cost == null) quotes.push(o.name); else if (Array.isArray(cost)) { lo += cost[0]; hi += cost[1]; } else { lo += cost; hi += cost; }
+      const res = o.residency === 'Saudi Arabia' ? [A('In KSA', 'داخل المملكة'), 'good'] : o.residency === 'Outside KSA' ? [A('Outside KSA', 'خارج المملكة'), 'warn'] : [A('Depends', 'حسب الإعداد'), 'blue'];
+      return `<tr><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.what)}</div></td>
+        <td><select data-comp="${c.id}" aria-label="${esc(c.name)}" style="max-width:100%">${c.options.map((x) => `<option value="${x.id}" ${x.id === o.id ? 'selected' : ''}>${esc(x.name)}${x.id === c.pick[st.scenario] ? ' ★' : ''}</option>`).join('')}</select>
+          <div class="small" style="margin-top:4px">${esc(o.price)}</div><div class="small muted">${esc(o.note)}${o.config ? ` <code>${esc(o.config)}</code>` : ''}</div></td>
+        <td>${pill(res[0], res[1])}</td>
+        <td class="n"><b>${usd(cost)}</b><div>${pill(A(b[1], b[2]), b[0])}</div>${o.source ? `<a class="small" href="${esc(o.source)}" target="_blank" rel="noopener noreferrer">${A('source', 'المصدر')}</a>` : ''}</td></tr>`;
+    }).join('');
+    const w = PR.workloads[scale()], inKsa = PR.components.filter((c) => (c.options.find((x) => x.id === pick(c)) || c.options[0]).residency === 'Saudi Arabia').length;
+    box.innerHTML = `<div class="row" style="justify-content:space-between"><h2>${icon('cloud')} ${A('Infrastructure options and monthly cost', 'خيارات البنية التحتية والتكلفة الشهرية')}</h2>
+      <div class="row" role="tablist">${[['pilot', A('Pilot', 'التجربة')], ['production', A('Production', 'التشغيل الفعلي')], ['ksa', A('Production in KSA', 'تشغيل داخل المملكة')]].map(([k, l]) => `<button class="small ${st.scenario === k ? '' : 'ghost'}" role="tab" aria-selected="${st.scenario === k}" data-scen="${k}">${l}</button>`).join('')}</div></div>
+      <p class="small muted">${esc(w.label)} · ${num(w.invoices, 0)} ${A('invoices', 'فاتورة')} · ${num(w.assistant_calls, 0)} ${A('AI answers', 'إجابة ذكاء اصطناعي')} · ${num(w.speech_hours, 0)} ${A('voice hours a month', 'ساعة صوت شهريًا')}. ${A('List prices in USD checked', 'أسعار القوائم بالدولار بتاريخ')} ${esc(PR.checked)}; ★ = ${A('recommended', 'الموصى به')}. ${A('Volumes are assumptions until the client confirms them.', 'الأحجام افتراضات حتى يؤكدها العميل.')}</p>
+      <div class="grid g3" style="margin:6px 0 12px"><div class="card kpi"><div class="l">${A('Monthly running cost', 'التكلفة الشهرية')}</div><div class="v">${usd([Math.round(lo), Math.round(hi)])}</div><div class="s">${A('≈ SAR', '≈ ريال')} ${num(lo * 3.75, 0)}–${num(hi * 3.75, 0)}</div></div>
+        <div class="card kpi"><div class="l">${A('Data processed in KSA', 'بيانات تُعالج داخل المملكة')}</div><div class="v">${inKsa}/${PR.components.length}</div><div class="s">${A('components', 'مكونات')}</div></div>
+        <div class="card kpi"><div class="l">${A('Needs a quote', 'تحتاج عرض سعر')}</div><div class="v">${quotes.length}</div><div class="s">${quotes.length ? A('not included in the total', 'غير مشمولة في الإجمالي') : A('everything priced', 'كل شيء مسعّر')}</div></div></div>
+      ${quotes.length ? `<div class="check warn small">${A('Quote needed for', 'يحتاج عرض سعر')}: ${quotes.map(esc).join(' · ')}</div>` : ''}
+      <div class="scroll"><table><thead><tr><th>${A('Component', 'المكوّن')}</th><th>${A('Option', 'الخيار')}</th><th>${A('Data in', 'البيانات في')}</th><th class="n">${A('Per month', 'شهريًا')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="row" style="margin-top:8px"><button class="small ghost" id="infra-reset">${A('Back to the recommended set', 'العودة للخيارات الموصى بها')}</button><span class="small muted">${A('Full comparison and sources: docs/INFRASTRUCTURE_AND_PRICING.md', 'المقارنة الكاملة والمصادر: docs/INFRASTRUCTURE_AND_PRICING.md')}</span></div>`;
+    box.querySelectorAll('[data-scen]').forEach((/** @type {HTMLElement} */ b) => b.addEventListener('click', () => { st.scenario = b.dataset.scen; save(); draw(); }));
+    box.querySelectorAll('[data-comp]').forEach((/** @type {HTMLSelectElement} */ sel) => sel.addEventListener('change', () => { st.choice[`${st.scenario}:${sel.dataset.comp}`] = sel.value; save(); draw(); }));
+    box.querySelector('#infra-reset').addEventListener('click', () => { st.choice = Object.fromEntries(Object.entries(st.choice).filter(([k]) => !k.startsWith(`${st.scenario}:`))); save(); draw(); });
+  };
+  draw();
 }

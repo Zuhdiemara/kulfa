@@ -19,7 +19,7 @@ The principle: **AI reads, matches, forecasts and drafts. Deterministic rules co
 | Assistant explains a variance from engine outputs with references | Assistant | e2e 10 · `assistant.test.ts` |
 | Unauthorised users can't approve or post | Switch role in the header and try | e2e 2, 5, 7, 12, 13, 15, 17 · `auth.ts` |
 | Mobile spot counts, approved by someone else | Inventory → Count items here | e2e 16b |
-| Critical formulas and state transitions tested | — | 83 unit tests, 44 end-to-end steps |
+| Critical formulas and state transitions tested | — | 84 unit tests, 44 end-to-end steps |
 
 Planted in the fictional data for the demo to find: Branch A over-portions mozzarella and cooked chicken; Branch B's mozzarella sits under a duplicate item code (merge it and the "variance" disappears); the poultry supplier raised chicken 15%; two event platters have no recipe; one kitchen-to-branch transfer was only partly received; the kitchen uses more raw chicken than its recipe (yield).
 
@@ -85,7 +85,7 @@ Key rules in code:
 ```bash
 npm install            # TypeScript + types (wrangler via npx)
 npm run typecheck
-npm test               # 83 unit tests
+npm test               # 84 unit tests
 npx wrangler d1 migrations apply kulfa --local
 npx wrangler dev --port 8812 --var LLM_CHAIN:none --var VISION_CHAIN:none
 node eval/e2e.mjs http://127.0.0.1:8812   # 44 end-to-end steps (acceptance criteria, 13 AI features, profit studio, autopilot)

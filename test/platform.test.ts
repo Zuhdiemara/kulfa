@@ -249,3 +249,22 @@ test('Pilot data runs through the whole engine: cost, autopilot and profit plan 
   for (const s of STAGES) assert.doesNotThrow(() => runStage(d, s), s);
   assert.doesNotThrow(() => opportunities(d));
 });
+
+// --- Pricing catalogue ----------------------------------------------------------------------------------------------------------
+import { COMPONENTS, estimate, picks, WORKLOADS } from '../src/pricing.ts';
+test('Pricing catalogue: every recommended pick exists, sources are https, quotes are never guessed', () => {
+  for (const c of COMPONENTS) {
+    for (const s of ['pilot', 'production', 'ksa'] as const) assert.ok(c.options.some((o) => o.id === c.pick[s]), `${c.id}.${s}`);
+    for (const o of c.options) {
+      if (o.source) assert.match(o.source, /^https:\/\//, `${c.id}.${o.id}`);
+      if (o.basis === 'quote') assert.equal(o.cost(WORKLOADS.production), null, `${c.id}.${o.id} is quote-only`);
+    }
+  }
+  const prod = estimate(picks('production'), WORKLOADS.production), pilot = estimate(picks('pilot'), WORKLOADS.pilot);
+  assert.ok(pilot.high < prod.high, 'pilot costs less than production');
+  assert.ok(prod.low > 0 && prod.high < 1000, `production on Cloudflare stays in the low hundreds (${prod.low}–${prod.high})`);
+  const ksa = estimate(picks('ksa'), WORKLOADS.production);
+  assert.ok(ksa.quotes.length >= 1 && ksa.low > prod.low, 'in-Kingdom hosting costs more and needs quotes for the AI');
+  // Token arithmetic: 9,000 invoices × (2,500 in, 800 out) on Sonnet 5.5 ($2/$10) = $45 + $72.
+  assert.equal(COMPONENTS.find((c) => c.id === 'vision')!.options.find((o) => o.id === 'claude-sonnet')!.cost(WORKLOADS.production), 117);
+});
