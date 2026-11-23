@@ -20,3 +20,9 @@ Each assumption is reversible: it is a setting or an adapter, not code that woul
 | 14 | Counting | Opening and closing counts per period; spot counts as adjustments | How often can branches count key items (daily top 20?) | Counts |
 | 15 | Data residency | Demo is outside the Kingdom (fictional data only) | Any requirement to keep data in-Kingdom (PDPL, contracts, group policy)? | Production architecture |
 | 16 | Supplier e-invoices | Photo/PDF capture | How many suppliers already issue ZATCA Phase 2 e-invoices that we can read as structured data? | Invoice adapter |
+| 17 | Supplier credit | Credit limits and payment days are set per supplier in Kulfa | Where are supplier balances kept today (ERP)? Should Kulfa import them nightly instead of recording payments? | Suppliers & balances |
+| 18 | Goods receipt vs invoice | Stock enters at the receipt (order cost); the invoice adds the price (three-way match) | Do deliveries always come with an order? What tolerance applies to quantity and price differences? | `src/procurement.ts` (`RECEIPT_TOLERANCE`, `MATCH_TOLERANCE`) |
+| 19 | Month-end close | One close for the whole company per period; reopen by the cost controller with a reason | Who signs off the close? Is a second approval needed to reopen? | Finance → Month-end close |
+| 20 | Business type and targets | Template targets are starting points | Confirm the food-cost target per branch | Service & operations → Onboarding |
+| 21 | Plan | Pilot plan limits (6 locations, 40 people, 2,000 invoices a month) | Expected volumes at go-live; which plan and price | `TENANT_PLAN` |
+| 22 | MFA | Required for executive, cost controller, procurement and administrator | Does the identity provider already enforce MFA (and send `amr`)? | `REQUIRE_MFA_ROLES` |

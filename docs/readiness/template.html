@@ -78,24 +78,25 @@ footer { color: var(--muted); font-size: 13px; display: grid; gap: 6px; }
 
 <div class="wrap">
   <header style="display:grid;gap:14px">
-    <span class="eyebrow">Kulfa · food cost control · 22 November 2026</span>
-    <h1>Ready for a controlled pilot.<br>Not yet for production.</h1>
-    <p class="lede">The code for production is in place and tested: company sign-in, switchable AI providers, signed POS and e-invoice hooks, pilot data import, audit, backups and monitoring hooks. What remains is deployment, configuration with the client's systems, and the evidence a production go-live needs.</p>
+    <span class="eyebrow">Kulfa · food cost control · 23 November 2026</span>
+    <h1>Production-ready in code.<br>Go-live needs deployment and evidence.</h1>
+    <p class="lede">Every item from the production assessment is built and tested: month-end close with a locked ledger, full purchasing with a supplier link and three-way match, people and access with MFA, brands, plans, templates, AI quality controls, operations monitoring, and a second hosting path on PostgreSQL for data that must stay in the Kingdom. What remains is outside the code: deploying, connecting the client's systems, the client's decisions, and the independent evidence a go-live needs.</p>
   </header>
 
   <section aria-labelledby="h-status">
     <div class="verdict">
       <h2 id="h-status">Where it stands</h2>
       <div class="tiles">
-        <div class="tile t1"><b>84</b><span>unit tests passing</span></div>
-        <div class="tile t2"><b>44</b><span>end-to-end checks against the running app</span></div>
-        <div class="tile t3"><b>4</b><span>pilot checks on company data (no fictional data)</span></div>
-        <div class="tile t4"><b>6</b><span>browser and accessibility tests, desktop and phone</span></div>
+        <div class="tile t1"><b>109</b><span>unit tests passing</span></div>
+        <div class="tile t2"><b>73</b><span>end-to-end and scenario checks, on both databases</span></div>
+        <div class="tile t3"><b>8</b><span>security checks: permissions, isolation, hostile input, hooks</span></div>
+        <div class="tile t4"><b>18</b><span>browser and accessibility tests, four looks, desktop and phone</span></div>
       </div>
       <div class="row">
-        <span class="pill good">Code for pilot: complete</span>
-        <span class="pill warn">Deployment and configuration: to do</span>
-        <span class="pill info">Production evidence: after the pilot</span>
+        <span class="pill good">Code for production: complete</span>
+        <span class="pill good">Load test, restore drills: passed locally</span>
+        <span class="pill warn">Deployment and client decisions: to do</span>
+        <span class="pill info">Pen test, live AI accuracy: before go-live</span>
         <span class="pill plain">Demo figures are fictional</span>
       </div>
     </div>
@@ -107,36 +108,38 @@ footer { color: var(--muted); font-size: 13px; display: grid; gap: 6px; }
       <article class="gate">
         <header><span class="pill good">Done in code</span><h3>Built and tested</h3></header>
         <ul>
-          <li class="done"><i></i><span>Company sign-in: Microsoft Entra ID, Okta, Google or Keycloak (OpenID Connect), or Cloudflare Access; roles from company groups<small>Tokens verified against the provider's keys; unmapped people get no access</small></span></li>
-          <li class="done"><i></i><span>AI providers switch by setting, per capability: Claude, OpenAI, Azure OpenAI, Gemini, Groq, Workers AI, or a model hosted in the Kingdom<small>Every feature also works with no model; numbers never come from a model</small></span></li>
-          <li class="done"><i></i><span>Signed hooks for POS sales and ZATCA e-invoices; repeats ignored<small>5-minute replay window, row-by-row validation, nothing half-imported</small></span></li>
-          <li class="done"><i></i><span>Outbound events with retry, WhatsApp alerts, balanced accounting journal</span></li>
-          <li class="done"><i></i><span>Company data import with dry run; works without a central kitchen</span></li>
-          <li class="done"><i></i><span>Exact money storage, idempotent actions, append-only ledger, full audit trail</span></li>
-          <li class="done"><i></i><span>Malware-scan hook (uploads refused if the scanner is down), rate limits, security headers</span></li>
-          <li class="done"><i></i><span>Readiness checklist, provider tests and cost calculator inside the app</span></li>
+          <li class="done"><i></i><span>Month-end close: checklist, final stored results, ledger locked by the database, audited reopen</span></li>
+          <li class="done"><i></i><span>Purchasing: orders, signed supplier link, goods receipts, three-way match, supplier balances and credit, returns<small>Stock never counted twice; approvals by a second person</small></span></li>
+          <li class="done"><i></i><span>Company sign-in with MFA for privileged roles; people and access managed in the app, removal immediate</span></li>
+          <li class="done"><i></i><span>Brands, plans and usage limits, 12 restaurant templates, onboarding checklist</span></li>
+          <li class="done"><i></i><span>AI: switchable providers, budgets and cost per company, invoice-reading evaluation, stronger model only when needed, forecast backtests, price what-ifs</span></li>
+          <li class="done"><i></i><span>Integrity: database-checked versions, idempotency keys, offline receipts sent once<small>Five simultaneous approvals: exactly one wins, on both databases</small></span></li>
+          <li class="done"><i></i><span>Scale: one year of a 15-branch company (219,000 POS lines) tested; caching and bounded loading</span></li>
+          <li class="done"><i></i><span>Two hosting paths, same code: Cloudflare, or a container with PostgreSQL in the Kingdom</span></li>
+          <li class="done"><i></i><span>Operations: status checks and alerts, structured logs, restore drills, security suite in CI</span></li>
+          <li class="done"><i></i><span>Four looks including a high-contrast field mode, Arabic and English, Hijri dates</span></li>
         </ul>
       </article>
       <article class="gate">
         <header><span class="pill warn">Before the pilot</span><h3>Deploy and connect</h3></header>
         <ul>
-          <li class="todo"><i></i><span>Create the pilot database and file bucket, deploy<small>Owner: Kulfa team · about 1 day</small></span></li>
-          <li class="todo"><i></i><span>Register the app in the company identity provider, map groups to roles<small>Owner: client IT · MFA enforced there</small></span></li>
+          <li class="todo"><i></i><span>Create the pilot database and file bucket, deploy<small>Owner: delivery team · about 1 day on Cloudflare, 1–2 weeks for a first in-Kingdom environment</small></span></li>
+          <li class="todo"><i></i><span>Register the app in the company identity provider, map groups to roles, confirm MFA<small>Owner: client IT</small></span></li>
           <li class="todo"><i></i><span>Choose AI providers and set keys and the daily budget<small>Owner: client and Kulfa · decided with the data-location answer</small></span></li>
           <li class="todo"><i></i><span>Import items, suppliers, recipes, prices and opening counts<small>Owner: cost controller with the Kulfa team</small></span></li>
           <li class="todo"><i></i><span>POS feed: daily CSV first, then the signed relay<small>Owner: Kulfa team with the POS admin</small></span></li>
           <li class="todo"><i></i><span>Finance confirms VAT rule, valuation, targets, fixed costs and GL codes<small>Owner: client finance</small></span></li>
           <li class="todo"><i></i><span>Malware scanner and error monitoring switched on<small>Owner: Kulfa team</small></span></li>
-          <li class="todo"><i></i><span>Data-location decision recorded under PDPL<small>Owner: client DPO</small></span></li>
+          <li class="todo"><i></i><span>PDPL decisions D1–D6 signed (data location, AI processing, transfers, voice, POS patterns, retention)<small>Owner: client DPO · pack in docs/DATA_PROTECTION.md</small></span></li>
+          <li class="todo"><i></i><span>Invoice-reading accuracy measured on the client's real invoices<small>Owner: delivery team · harness ready, needs keys and anonymised invoices</small></span></li>
         </ul>
       </article>
       <article class="gate">
         <header><span class="pill info">Before production</span><h3>Prove it</h3></header>
         <ul>
           <li class="later"><i></i><span>Independent penetration test, findings fixed and re-tested</span></li>
-          <li class="later"><i></i><span>Load test at a peak month of POS lines and invoices</span></li>
-          <li class="later"><i></i><span>Backup restore drill, timed and recorded</span></li>
-          <li class="later"><i></i><span>Move to hosting in the Kingdom, if the PDPL decision requires it<small>One-off port estimated at 3–5 engineering weeks</small></span></li>
+          <li class="later"><i></i><span>Load test and restore drill repeated in the pilot environment<small>Passed locally; the figures that count come from the real environment</small></span></li>
+          <li class="later"><i></i><span>First month-end close done with finance</span></li>
           <li class="later"><i></i><span>Pilot results reviewed: variance found, time saved, data quality</span></li>
           <li class="later"><i></i><span>Support model, service levels and on-call agreed</span></li>
         </ul>
@@ -170,6 +173,10 @@ flowchart LR
         <button role="tab" id="tab-pilot" data-s="pilot" aria-selected="false">Pilot on Cloudflare</button>
         <button role="tab" id="tab-production" data-s="production" aria-selected="true">Production on Cloudflare</button>
         <button role="tab" id="tab-ksa" data-s="ksa" aria-selected="false">Production in the Kingdom</button>
+        <button role="tab" id="tab-growth" data-s="growth" aria-selected="false">Service · 75 branches</button>
+        <button role="tab" id="tab-growth-ksa" data-s="growth-ksa" aria-selected="false">75 branches in the Kingdom</button>
+        <button role="tab" id="tab-enterprise" data-s="enterprise" aria-selected="false">Service · 400 branches</button>
+        <button role="tab" id="tab-enterprise-ksa" data-s="enterprise-ksa" aria-selected="false">400 branches in the Kingdom</button>
       </div>
       <p class="small muted" id="volumes"></p>
       <div class="tiles" id="totals"></div>
@@ -178,7 +185,7 @@ flowchart LR
         <thead><tr><th style="width:24%">Component</th><th>Option</th><th style="width:13%">Data processed in</th><th style="width:14%" class="n">Per month</th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
-      <p class="small muted">Not included: the one-off in-Kingdom port, the POS relay build, the penetration test, and onboarding. Prompt caching would lower AI input costs further.</p>
+      <p class="small muted">Not included: setting up the first in-Kingdom environment (about 1–2 weeks), the POS relay build, the penetration test, and onboarding. The 75- and 400-branch tabs are planning volumes for running Kulfa as a service across companies. In-Kingdom hosting is a tiered estimate until the provider calculator is run. Prompt caching would lower AI input costs further.</p>
     </div>
   </section>
 
@@ -187,25 +194,25 @@ flowchart LR
     <div class="ksa">
       <div><h3>Oracle Cloud, Riyadh / Jeddah</h3><span class="pill good">Available</span><p class="small muted">Hosting and OCI Generative AI both in Riyadh (AI since August 2025): one in-Kingdom provider for app and models.</p></div>
       <div><h3>Google Cloud, Dammam</h3><span class="pill good">Available</span><p class="small muted">Bought through CNTXT. Gemini is not listed for Dammam, so pair it with a self-hosted model.</p></div>
-      <div><h3>Microsoft Azure, Saudi East</h3><span class="pill warn">Not yet GA</span><p class="small muted">Microsoft targets Q4 2026. Attractive with Microsoft 365; confirm Azure OpenAI in-region first.</p></div>
+      <div><h3>Microsoft Azure, Saudi East</h3><span class="pill warn">Not confirmed live</span><p class="small muted">Announced for November 2026; no service list published yet. Attractive with Microsoft 365; confirm Azure OpenAI in-region first.</p></div>
       <div><h3>AWS, Saudi Arabia</h3><span class="pill warn">Planned Dec 2026</span><p class="small muted">Bedrock planned, including HUMAIN's ALLaM Arabic model.</p></div>
     </div>
-    <p class="small muted">AI models in the Kingdom connect through the existing OpenAI-compatible adapter: no code change. Hosting needs a one-off port of the storage layer to PostgreSQL and object storage, estimated at 3–5 engineering weeks.</p>
+    <p class="small muted">The in-Kingdom path is built: the same code runs in a container with PostgreSQL and S3-compatible storage, and every test suite passes on PostgreSQL 17. AI models in the Kingdom connect through the OpenAI-compatible adapter. Azure and AWS status re-checked on 23 November 2026; confirm again before deciding.</p>
   </section>
 
   <section aria-labelledby="h-next">
     <h2 id="h-next">Next steps</h2>
     <ol class="next">
-      <li>Agree volumes and the data-location answer with the client (decision record in <code>docs/INFRASTRUCTURE_AND_PRICING.md</code>).</li>
-      <li>Deploy the pilot environment and connect company sign-in.</li>
-      <li>Two-week diagnostic on the client's sample data: import, POS CSV, first variance report.</li>
-      <li>Pilot at two branches and the central kitchen with the signed POS feed and e-invoices.</li>
-      <li>Security and load tests, restore drill, then the production decision.</li>
+      <li>Agree volumes, the plan and the PDPL decisions with the client (<code>docs/DATA_PROTECTION.md</code>).</li>
+      <li>Deploy the pilot environment on the chosen path and connect company sign-in with MFA.</li>
+      <li>Measure invoice reading on the client's real invoices; choose the AI providers and budgets.</li>
+      <li>Import the client's data, start the POS feed, pilot at two branches and the central kitchen; run the first month-end close.</li>
+      <li>Penetration test, load test and restore drill in the pilot environment, then the production decision.</li>
     </ol>
   </section>
 
   <footer>
-    <span>Technical documents in the repository: <code>docs/INFRASTRUCTURE_AND_PRICING.md</code>, <code>docs/INTEGRATIONS.md</code>, <code>docs/CONFIGURATION.md</code>, <code>docs/SECURITY.md</code>, <code>docs/DEPLOYMENT.md</code>, <code>docs/RUNBOOK.md</code>.</span>
+    <span>Technical documents in the repository: <code>docs/INFRASTRUCTURE_AND_PRICING.md</code>, <code>docs/INTEGRATIONS.md</code>, <code>docs/CONFIGURATION.md</code>, <code>docs/SECURITY.md</code>, <code>docs/DATA_PROTECTION.md</code>, <code>docs/DEPLOYMENT.md</code>, <code>docs/RUNBOOK.md</code>, <code>docs/TESTING.md</code>.</span>
     <span>Prices marked "verify" come from third-party sources and must be confirmed with the vendor before procurement.</span>
   </footer>
 </div>
@@ -217,20 +224,22 @@ const usd = (c) => c == null ? 'quote' : Array.isArray(c) ? (c[0] === c[1] ? `$$
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const BASIS = { official: ['good', 'vendor price'], 'third-party': ['warn', 'verify'], estimate: ['info', 'estimate'], quote: ['plain', 'quote needed'] };
 let scenario = 'production'; const choice = {};
+const SCEN = { pilot: ['pilot', 'pilot'], production: ['production', 'production'], ksa: ['ksa', 'production'], growth: ['production', 'growth'], 'growth-ksa': ['ksa', 'growth'], enterprise: ['production', 'enterprise'], 'enterprise-ksa': ['ksa', 'enterprise'] };
 try { const s = JSON.parse(localStorage.getItem('kulfa-readiness') || 'null'); if (s) { scenario = s.scenario || scenario; Object.assign(choice, s.choice || {}); } } catch {}
 const save = () => { try { localStorage.setItem('kulfa-readiness', JSON.stringify({ scenario, choice })); } catch {} };
 function draw() {
-  const scale = scenario === 'pilot' ? 'pilot' : 'production', w = DATA.workloads[scale];
+  if (!SCEN[scenario]) scenario = 'production';
+  const [set, scale] = SCEN[scenario], w = DATA.workloads[scale];
   document.querySelectorAll('[data-s]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.s === scenario)));
   document.getElementById('volumes').textContent = `${w.label}. ${fmt(w.invoices)} invoices read, ${fmt(w.assistant_calls)} AI answers, ${fmt(w.speech_hours)} hours of voice and ${fmt(w.notifications)} notifications a month.`;
   let lo = 0, hi = 0, ksa = 0; const quotes = [];
   document.getElementById('rows').innerHTML = DATA.components.map((c) => {
-    const id = choice[`${scenario}:${c.id}`] || c.pick[scenario], o = c.options.find((x) => x.id === id) || c.options[0], cost = o.cost[scale], b = BASIS[o.basis];
+    const id = choice[`${scenario}:${c.id}`] || c.pick[set], o = c.options.find((x) => x.id === id) || c.options[0], cost = o.cost[scale], b = BASIS[o.basis];
     if (cost == null) quotes.push(o.name); else if (Array.isArray(cost)) { lo += cost[0]; hi += cost[1]; } else { lo += cost; hi += cost; }
     if (o.residency === 'Saudi Arabia') ksa++;
     const res = o.residency === 'Saudi Arabia' ? ['good', 'Saudi Arabia'] : o.residency === 'Outside KSA' ? ['warn', 'Outside KSA'] : ['info', 'Depends on setup'];
     return `<tr><td><b>${esc(c.name)}</b><div class="opt-note">${esc(c.what)}</div></td>
-      <td><select id="sel-${c.id}" data-c="${c.id}" aria-label="${esc(c.name)}">${c.options.map((x) => `<option value="${x.id}"${x.id === o.id ? ' selected' : ''}>${esc(x.name)}${x.id === c.pick[scenario] ? ' ★' : ''}</option>`).join('')}</select>
+      <td><select id="sel-${c.id}" data-c="${c.id}" aria-label="${esc(c.name)}">${c.options.map((x) => `<option value="${x.id}"${x.id === o.id ? ' selected' : ''}>${esc(x.name)}${x.id === c.pick[set] ? ' ★' : ''}</option>`).join('')}</select>
         <div class="opt-price">${esc(o.price)}</div>${o.note ? `<div class="opt-note">${esc(o.note)}</div>` : ''}</td>
       <td><span class="pill ${res[0]}">${res[1]}</span></td>
       <td class="n"><b>${usd(cost)}</b><div style="margin-top:6px"><span class="pill ${b[0]}">${b[1]}</span></div>${o.source ? `<div style="margin-top:6px"><a class="small" href="${esc(o.source)}" target="_blank" rel="noopener noreferrer">source</a></div>` : ''}</td></tr>`;

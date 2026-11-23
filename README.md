@@ -80,18 +80,34 @@ Key rules in code:
 - No savings figure, VAT rule, valuation method or break-even input is assumed: they are settings, labelled on every report, and break-even shows what is missing instead of a number.
 - The assistant can only call read tools. A model may reword the summary only if every number it writes already appears in the tool results.
 
+## Production features (added 2026-11-23)
+
+- **Month-end close** with a readiness checklist, final stored results, a database-enforced period lock and audited reopen.
+- **Purchasing**: orders approved by another person, a signed supplier link to confirm or decline, goods receipts, three-way match, supplier balances and credit, payments, returns with credit notes.
+- **People & access** with immediate removal, invitations and MFA for privileged roles; **brands** (company → brand → branch); **plans and usage**; **12 restaurant templates** and onboarding.
+- **AI quality**: invoice-reading evaluation harness, escalation to a stronger model only when needed, forecast backtests, price what-ifs, answer charts, per-company AI budgets and cost telemetry.
+- **Integrity and scale**: database-checked versions, idempotency keys, an offline queue, bounded loading and read caching (one year of 15-branch data tested).
+- **Two hosting paths, same code**: Cloudflare (D1, R2) or a container with PostgreSQL and S3-compatible storage for in-Kingdom hosting.
+- **Operations**: status checks and alerts, structured logs, load test, restore drills, security suite. Four looks (Aurora, Midnight, Light, Field) and Hijri dates.
+
+Documents: `docs/CONFIGURATION.md`, `docs/DEPLOYMENT.md`, `docs/SECURITY.md`, `docs/DATA_PROTECTION.md`, `docs/RUNBOOK.md`, `docs/INTEGRATIONS.md`, `docs/INFRASTRUCTURE_AND_PRICING.md`, `docs/TESTING.md`, `docs/open-questions.md`.
+
 ## Run it
 
 ```bash
-npm install            # TypeScript + types (wrangler via npx)
-npm run typecheck
-npm test               # 84 unit tests
+npm install
+npm run check                       # types (server and client) + 109 unit tests
 npx wrangler d1 migrations apply kulfa --local
 npx wrangler dev --port 8812 --var LLM_CHAIN:none --var VISION_CHAIN:none
-node eval/e2e.mjs http://127.0.0.1:8812   # 44 end-to-end steps (acceptance criteria, 13 AI features, profit studio, autopilot)
+for s in e2e integrity close procurement admin insights security; do node eval/$s.mjs http://127.0.0.1:8812; done
+npm run test:browser                # browser + accessibility tests (starts its own Worker)
 ```
 
-## Deploy (Cloudflare free plan)
+The container path against a local PostgreSQL: `DATABASE_URL=postgres://… PORT=8820 node server/node.ts`, then the same `eval/*.mjs` suites against `http://127.0.0.1:8820`.
+
+## Deploy
+
+See `docs/DEPLOYMENT.md` for both paths. The demo on the Cloudflare free plan:
 
 ```bash
 npx wrangler d1 create kulfa                 # put the id in wrangler.jsonc
@@ -100,24 +116,18 @@ npx wrangler secret put GROQ_API_KEY         # optional: free Groq key for photo
 npx wrangler deploy
 ```
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `LLM_CHAIN` | `groq,workers-ai` | Models for wording and routing; `none` = rules only |
-| `VISION_CHAIN` | `groq,workers-ai` | Models for reading invoice photos; `none` = manual entry |
-| `AI_DAILY_CAP` | `150` | Model calls per day across all visitors, then rules only |
-| `DEMO_RETENTION_HOURS` | `48` | Sandbox lifetime |
-| `GROQ_API_KEY` | — (secret) | Optional |
+Every variable is listed in `docs/CONFIGURATION.md`.
 
 ## Known limitations (honest list)
 
-- **Demo sign-in**: choosing a role in the header. Production uses the client's identity provider (SSO) with real accounts.
-- **Branch stock between counts** is the last count plus movements; sales are not booked item by item, so actual food cost exists only between two approved counts (daily for key items needs daily spot counts).
-- **Reading photos** uses free-tier general vision models whose accuracy on real Saudi supplier invoices has **not been measured**; the sample invoices use a pre-recorded extraction and say so. PDFs go to manual entry (a document-AI service is a paid component).
-- **Data residency**: D1 and the free AI tiers are not in-Kingdom. Acceptable for fictional data only.
-- **No malware scanning** (an integration point is marked in the upload route), no backups beyond the platform's, sandbox data deleted after 48 hours.
-- **Free-plan CPU**: a warm request uses up to ~8 ms of the 10 ms free-plan budget; the first request of the day in a new isolate also builds the fictional dataset (~12 ms) and may occasionally be cut off. A retry succeeds. (Workers Paid removes this; it was kept at $0 on purpose.)
-- Security headers (CSP, frame denial, nosniff) are set on pages and API; styles allow inline attributes, scripts do not.
-- **Forecasts** are transparent baselines (moving average, same-weekday) on 4 weeks of fictional data; advanced models are deliberately out of scope until history exists.
+- **Demo sign-in** is choosing a role in the header. Pilot and production use the client's identity provider with MFA.
+- **Invoice reading accuracy on real Saudi supplier invoices has not been measured.** The evaluation harness is ready (`eval/invoice-eval.mjs`); it needs provider keys and anonymised client invoices. Sample invoices in the demo use recorded extractions and say so. PDFs need a document-AI service.
+- **Not deployed yet.** No environment exists; the deploy, the provider keys, the PDPL decisions and an independent penetration test are open (see `docs/DEPLOYMENT.md → Deployment gates`).
+- **Load figures are from one laptop** (`docs/TESTING.md`); re-run `eval/load.mjs` against the pilot environment. One Node instance queues heavy reads under frequent writes; run at least two.
+- **The container image** is built in CI; it was not built locally (Docker was not running). The same code ran directly under Node against PostgreSQL 17 and passed every suite.
+- **Front end**: new screens are separate modules (`public/js/views/`) on a shared core (`public/js/core.js`); the original screens are still in `public/js/app.js` and can be moved into modules one by one.
+- **Free-plan CPU** (demo only): a cold isolate builds the fictional dataset (~12 ms) and may occasionally hit the 10 ms limit; a retry succeeds. Workers Paid removes this.
+- **Forecasts** are transparent baselines; the backtest shows where they do not beat the naive baseline. Advanced models wait for real history.
 - Engine explanations (facts, gaps) are in English; the interface is Arabic and English.
 
 See `docs/open-questions.md` for every assumption and the question that confirms it.
