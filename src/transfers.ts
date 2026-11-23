@@ -5,6 +5,18 @@ import { can, sees } from './auth.ts';
 import { positions } from './ledger.ts';
 import type { Data, Movement, Transfer, TransferStatus, User } from './types.ts';
 
+/** A receipt code people can read out at the door: K + 6 characters with no look-alikes (no 0/O, 1/I/L, 2/Z, 5/S, 8/B).
+ * About 113 million combinations, checked against existing codes; the database index (sb, code) is the final guard. */
+const CODE_CHARS = 'ACDEFGHJKMNPQRTUVWXY34679';
+export function receiptCode(existing: Pick<Transfer, 'code'>[], rnd: () => number = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32): string {
+  const used = new Set(existing.map((t) => t.code));
+  for (let i = 0; i < 20; i++) {
+    const c = 'K' + Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(rnd() * CODE_CHARS.length)]).join('');
+    if (!used.has(c)) return c;
+  }
+  throw new Error('Could not generate a unique receipt code');
+}
+
 export type TransferAction = 'approve' | 'reject' | 'allocate' | 'dispatch' | 'receive' | 'close' | 'cancel';
 const NEXT: Record<TransferAction, TransferStatus[]> = {
   approve: ['submitted'], reject: ['submitted'], allocate: ['approved'], dispatch: ['allocated'],
