@@ -2,28 +2,19 @@
 // Kulfa demo front end: plain modules, no build step. Every action calls the API, which checks roles on the server.
 import { lang, money, nm, num, pct, setLang, t } from './i18n.js';
 import { icon } from './icons.js';
+import { closeView } from './views/close.js';
+import { ordersView } from './views/orders.js';
+import { returnsView, suppliersView } from './views/suppliers.js';
+import { peopleView } from './views/people.js';
+import { serviceView } from './views/service.js';
+import { backtestPanel, whatIfPanel } from './views/insights.js';
+import { applyTheme, cycleTheme, themeName } from './theme.js';
+import { $, A, api, barsCard, can, closeDrawer, ctx, date, drawer, empty, esc, finalityBanner, flushQueue, head, hijriOn, locName, locSelect, pill, queued, sar, setHijri, statusPill, table, toast } from './core.js';
 
-/** @param {string} s @param {any} [el] @returns {any} */
-const $ = (s, el = document) => el.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const A = (en, ar) => (lang === 'ar' ? ar : en);
 let S = null; // session
 let activeViewController = null;
-let dialogReturnFocus = null;
-let toastTimer = 0, lastApiError = null;
-const can = (a) => S?.permissions.includes(a);
-const locName = (id) => nm(S.all_locations.find((l) => l.id === id)) || id;
+/** @type {any} */ let dialogReturnFocus = null; // the command palette's focus return
 
-async function api(path, opts = {}) {
-  const res = await fetch(path, { method: opts.body ? 'POST' : 'GET', headers: opts.body ? { 'content-type': 'application/json' } : {}, body: opts.body ? JSON.stringify(opts.body) : undefined, credentials: 'same-origin', signal: opts.detached ? undefined : activeViewController?.signal });
-  const j = await res.json().catch(() => ({ error: t('error') }));
-  if (res.status === 401 && j.login) { location.href = j.login; throw new Error(j.error); }
-  if (!res.ok) { const e = new Error(j.error || t('error')); lastApiError = e.message; throw e; }
-  return j;
-}
-function toast(msg, kind = 'success') { if (kind === 'success' && lastApiError === String(msg)) { kind = 'error'; lastApiError = null; } const el = $('#toast'); el.className = `toast ${kind}`; el.innerHTML = `${icon(kind === 'error' || kind === 'warn' ? 'alert' : 'check')}<span>${esc(msg)}</span>`; requestAnimationFrame(() => el.classList.add('on')); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el.classList.remove('on'), kind === 'error' ? 5200 : 3200); }
-function closeDrawer() { const d = $('#drawer'); if (d.hidden) return; d.hidden = true; dialogReturnFocus?.focus?.(); dialogReturnFocus = null; }
-function drawer(html) { dialogReturnFocus = document.activeElement; $('#drawer-body').innerHTML = html.replace(/<h2(\s|>)/, '<h2 id="drawer-title"$1'); $('#drawer').hidden = false; $('#drawer-x').focus(); }
 $('#drawer-x').onclick = closeDrawer;
 $('#drawer').onclick = (e) => { if (e.target.id === 'drawer') closeDrawer(); };
 document.addEventListener('keydown', (e) => {
@@ -34,35 +25,50 @@ document.addEventListener('keydown', (e) => {
   }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('.cmdk') ? closePalette() : openPalette(); }
 });
-const pill = (txt, k = '') => `<span class="pill ${k}">${esc(txt)}</span>`;
 const confPill = (c) => pill(`${t('confidence')}: ${t(c)}`, c === 'high' ? 'good' : c === 'medium' ? 'warn' : 'bad');
 const gapPill = (g) => (g == null ? pill('—') : pill(`${g >= 0 ? '+' : ''}${num(g, 1)} ${t('pts')}`, g > 0.5 ? 'bad' : g < -0.5 ? 'good' : 'warn'));
-const statusPill = (s) => pill(A(s.replace(/_/g, ' '), { submitted: 'مُرسل', approved: 'معتمد', allocated: 'مخصص', dispatched: 'مُرسل للفرع', partially_received: 'مستلم جزئيًا', received: 'مستلم', closed_short: 'مغلق بعجز', rejected: 'مرفوض', cancelled: 'ملغى', review: 'قيد المراجعة', draft: 'مسودة', deferred_cash: 'مؤجل (السيولة)', open: 'مفتوح' }[s] || s),
-  ['received', 'approved'].includes(s) ? 'good' : ['rejected', 'closed_short', 'deferred_cash'].includes(s) ? 'bad' : ['review', 'partially_received', 'dispatched'].includes(s) ? 'warn' : 'blue');
-const empty = () => `<div class="empty">${t('empty')}</div>`;
-const head = (title, sub = '', right = '') => `<div class="head"><div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="row">${right}</div></div>`;
-const locSelect = (id, val, kinds = ['branch', 'kitchen', 'warehouse']) => `<select id="${id}">${S.locations.filter((l) => kinds.includes(l.kind)).map((l) => `<option value="${l.id}" ${l.id === val ? 'selected' : ''}>${esc(nm(l))}</option>`).join('')}</select>`;
 
 // --- Navigation -------------------------------------------------------------------------------------------------------
 /** @type {any[]} */
 const NAV = [
-  ['inbox', () => true],
-  ['sep_insight'],
-  ['overview', () => can('view_group')], ['brief', () => S.user.role !== 'driver' && S.user.role !== 'admin'], ['variance', () => !['driver', 'receiver', 'admin'].includes(S.user.role)],
-  ['assistant', () => can('assistant')], ['profit', () => can('view_group') || S.user.role === 'branch_manager'], ['sep_ops'], ['invoices', () => can('invoice_upload') || can('invoice_approve')], ['transfers', () => ['transfer_request', 'transfer_approve', 'transfer_dispatch', 'transfer_receive'].some(can)],
-  ['inventory', () => S.user.role !== 'driver'], ['production', () => can('production_record')], ['waste', () => can('waste_log')], ['purchasing', () => can('recommend_view')],
-  ['sep_manage'], ['master', () => can('mapping_edit') || can('view_group')], ['recipes', () => can('view_group') || can('production_record')], ['anomalies', () => can('view_group') || S.user.role === 'branch_manager'],
-  ['reports', () => can('view_group')], ['ai', () => can('view_group') || can('policy_edit')], ['audit', () => can('audit_view')], ['settings', () => can('policy_edit') || can('view_group')], ['platform', () => can('view_group') || can('policy_edit')],
+  ['inbox', () => true], ['brief', () => S.user.role !== 'driver' && S.user.role !== 'admin'],
+  ['sep_perf'],
+  ['overview', () => can('view_group')], ['variance', () => !['driver', 'receiver', 'admin'].includes(S.user.role)], ['profit', () => can('view_group') || S.user.role === 'branch_manager'],
+  ['reports', () => can('view_group')], ['anomalies', () => can('view_group') || S.user.role === 'branch_manager'],
+  ['sep_supply'],
+  ['invoices', () => can('invoice_upload') || can('invoice_approve')], ['orders', () => can('recommend_view') || can('po_create') || can('po_receive')], ['purchasing', () => can('recommend_view')],
+  ['suppliers', () => can('supplier_edit') || can('view_group') || can('recommend_view')], ['returns', () => can('return_create') || can('return_approve') || can('payment_record')],
+  ['transfers', () => ['transfer_request', 'transfer_approve', 'transfer_allocate', 'transfer_dispatch', 'transfer_receive'].some(can)],
+  ['sep_stock'],
+  ['inventory', () => S.user.role !== 'driver'], ['production', () => can('production_record')], ['waste', () => can('waste_log')], ['recipes', () => can('view_group') || can('production_record')], ['master', () => can('mapping_edit') || can('view_group')],
+  ['sep_finance'],
+  ['close', () => can('view_group') || can('period_close')],
+  ['sep_ai'],
+  ['assistant', () => can('assistant')], ['ai', () => can('view_group') || can('policy_edit')],
+  ['sep_admin'],
+  ['people', () => can('user_admin')], ['settings', () => can('policy_edit') || can('view_group')], ['platform', () => can('view_group') || can('policy_edit')], ['service', () => can('view_group') || can('policy_edit') || can('user_admin')], ['audit', () => can('audit_view')],
 ];
 const HOME = { ceo: 'overview', cost_controller: 'inbox', procurement: 'inbox', warehouse: 'inbox', branch_manager: 'inbox', receiver: 'inbox', driver: 'inbox', kitchen: 'inbox', admin: 'settings' };
 function renderNav(cur) {
-  const groups = { sep_insight: A('Insights', 'الرؤى'), sep_ops: A('Operations', 'العمليات'), sep_manage: A('Manage', 'الإدارة') };
-  $('#nav').innerHTML = NAV.map(([k, ok]) => k.startsWith('sep_') ? `<div class="sep">${groups[k]}</div>` : ok() ? `<a href="#${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon(k)}<span>${t('nav_' + k)}</span>${k === 'inbox' && INBOX.open ? ` <span class="pill warn">${INBOX.open}</span>` : ''}</a>` : '').join('');
+  const groups = { sep_perf: A('Performance', 'الأداء'), sep_supply: A('Supply chain', 'سلسلة الإمداد'), sep_stock: A('Stock & kitchen', 'المخزون والمطبخ'), sep_finance: A('Finance', 'المالية'), sep_ai: A('AI', 'الذكاء الاصطناعي'), sep_admin: A('Administration', 'الإدارة') };
+  // A group heading shows only when at least one of its screens is visible to this role.
+  const visible = []; let sep = null;
+  for (const e of NAV) { if (e[0].startsWith('sep_')) sep = e; else if (e[1]()) { if (sep) { visible.push(sep); sep = null; } visible.push(e); } }
+  $('#nav').innerHTML = visible.map(([k, ok]) => k.startsWith('sep_') ? `<div class="sep">${groups[k]}</div>` : ok() ? `<a href="#${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon(k)}<span>${t('nav_' + k)}</span>${k === 'inbox' && INBOX.open ? ` <span class="pill warn">${INBOX.open}</span>` : ''}</a>` : '').join('');
   $('#mobile-nav').innerHTML = NAV.filter(([k, ok]) => !k.startsWith('sep_') && ok()).map(([k]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(t('nav_' + k))}${k === 'inbox' && INBOX.open ? ` (${INBOX.open})` : ''}</option>`).join('');
 }
 function chrome() {
   $('#banner').textContent = t('demo_banner'); $('#brand-tag').textContent = t('tagline'); $('#brand-name').textContent = t('brand'); $('#mobile-nav-label').textContent = A('Screen', 'الشاشة');
   $('#who-label').textContent = t('signed_in_as'); $('#reset').textContent = t('reset'); $('#lang').innerHTML = `${icon('globe')}<span>${lang === 'ar' ? 'English' : 'العربية'}</span>`; $('#reset').innerHTML = `${icon('reset')}<span>${esc(t('reset'))}</span>`;
+  if (!$('#theme')) {
+    const right = $('.top-right'), mk = (/** @type {string} */ id) => { const b = document.createElement('button'); b.id = id; b.type = 'button'; b.className = 'ghost'; right.insertBefore(b, $('#lang')); return b; };
+    const q = document.createElement('span'); q.id = 'queue'; q.className = 'pill warn'; q.hidden = true; q.setAttribute('role', 'status'); right.insertBefore(q, right.firstChild);
+    mk('hijri').onclick = () => { setHijri(!hijriOn()); chrome(); route(); };
+    mk('theme').onclick = () => { cycleTheme(); chrome(); };
+    flushQueue();
+  }
+  $('#theme').innerHTML = `${icon('theme')}<span>${esc(themeName())}</span>`; $('#theme').title = A('Change the look: Aurora, Midnight, Light, Field (high contrast)', 'غيّر المظهر: أورورا، منتصف الليل، فاتح، ميداني (تباين عالٍ)');
+  $('#hijri').innerHTML = `${icon('calendar')}<span>${hijriOn() ? A('Hijri on', 'الهجري مفعّل') : A('Hijri off', 'الهجري متوقف')}</span>`; $('#hijri').setAttribute('aria-pressed', String(hijriOn()));
   $('#kbar').innerHTML = `${icon('search')}<span>${A('Jump to…', 'انتقل إلى…')}</span><kbd>Ctrl K</kbd>`; $('#kbar').removeAttribute('aria-label'); $('#kbar').title = A('Jump to a screen', 'انتقل إلى شاشة');
   const demoAuth = !S.platform || S.platform.auth_mode === 'demo';
   $('#who').disabled = !demoAuth; $('#reset').hidden = !demoAuth || S.platform?.data_source === 'tenant';
@@ -72,13 +78,13 @@ function chrome() {
   $('#who').innerHTML = S.users.map((u) => `<option value="${u.id}" ${u.id === S.user.id ? 'selected' : ''}>${esc(roleName(u))}</option>`).join('');
 }
 const roleName = (u) => A(u.name, { 'U-CEO': 'الرئيس التنفيذي', 'U-CC': 'مراقب التكاليف', 'U-PROC': 'مدير المشتريات', 'U-WH': 'مدير المستودع', 'U-BM1': 'مدير الفرع أ', 'U-BM2': 'مدير الفرع ب', 'U-RCV1': 'مستلم الفرع أ', 'U-DRV': 'السائق', 'U-CK': 'مدير المطبخ المركزي', 'U-ADM': 'مسؤول النظام' }[u.id] || u.name);
-$('#who').onchange = async (e) => { await api('/api/session', { body: { user: e.target.value } }); S = await api('/api/session'); location.hash = HOME[S.user.role]; route(); autopilot(); };
+$('#who').onchange = async (e) => { await api('/api/session', { body: { user: e.target.value } }); S = ctx.S = await api('/api/session'); location.hash = HOME[S.user.role]; route(); autopilot(); };
 $('#mobile-nav').onchange = (e) => { location.hash = e.target.value; };
 $('#lang').onclick = () => { setLang(lang === 'ar' ? 'en' : 'ar'); chrome(); route(); };
-$('#reset').onclick = async () => { if (!confirm(A('Start a fresh copy of the demo data? Your changes in this copy will be gone.', 'هل تبدأ نسخة جديدة من البيانات؟ ستُفقد تغييراتك في هذه النسخة.'))) return; await api('/api/sandbox/new', { body: { user: S.user.id } }); S = await api('/api/session'); route(); autopilot(); toast(t('done')); };
+$('#reset').onclick = async () => { if (!confirm(A('Start a fresh copy of the demo data? Your changes in this copy will be gone.', 'هل تبدأ نسخة جديدة من البيانات؟ ستُفقد تغييراتك في هذه النسخة.'))) return; await api('/api/sandbox/new', { body: { user: S.user.id } }); S = ctx.S = await api('/api/session'); route(); autopilot(); toast(t('done')); };
 
 async function route() {
-  activeViewController?.abort(); activeViewController = new AbortController();
+  activeViewController?.abort(); activeViewController = new AbortController(); ctx.ctrl = activeViewController;
   const v = (location.hash.slice(1) || HOME[S.user.role]).split('/')[0];
   const allowed = NAV.find(([k]) => k === v)?.[1]?.() ?? false;
   const view = allowed ? v : HOME[S.user.role];
@@ -176,11 +182,12 @@ function bindLines(root) {
 
 // --- Views ------------------------------------------------------------------------------------------------------------
 const VIEWS = {
-  async overview(main) {
-    const o = await api('/api/overview');
+  async overview(main, args = []) {
+    const o = await api(`/api/overview${args[0] ? `?brand=${encodeURIComponent(args[0])}` : ''}`);
     const k = o.kpis;
     main.innerHTML = head(t('nav_overview'), `${t('period')}: ${o.period[0]} → ${o.period[1]} · ${S.platform?.data_source === 'tenant' ? A('company data', 'بيانات الشركة') : A('fictional demo group', 'مجموعة تجريبية وهمية')}`) + `
-    <div class="grid g4">
+    ${finalityBanner(o.finality)}${o.brands?.length > 1 ? `<div class="row" style="margin:10px 0"><label>${A('Brand', 'العلامة')} <select id="ov-brand"><option value="">${A('All brands', 'كل العلامات')}</option>${o.brands.map((b) => `<option value="${esc(b.id)}" ${b.id === o.brand ? 'selected' : ''}>${esc(nm(b))}</option>`).join('')}</select></label></div>` : ''}
+    <div class="grid g4" style="margin-top:10px">
       <div class="card kpi"><div class="l">${t('group')} · ${t('actual')}</div><div class="v">${pct(o.group.actual_pct)}</div><div class="s">${t('theoretical')} ${pct(o.group.theo_pct)} · ${t('variance')} ${money(o.group.variance_value)}</div></div>
       <div class="card kpi"><div class="l">${t('net_sales')}</div><div class="v">${money(o.group.net_sales)}</div><div class="s">${o.branches.length} ${A('branch(es), 28 days', 'فرع، 28 يومًا')}</div></div>
       <div class="card kpi"><div class="l">${A('Receipts confirmed within 24 h', 'استلامات مؤكدة خلال 24 ساعة')}</div><div class="v">${pct(k.confirmation.within_24h_pct)}</div><div class="s">${A('median', 'الوسيط')} ${num(k.confirmation.median_h, 1)} h · ${k.overdue_transfers} ${t('overdue').toLowerCase()}</div></div>
@@ -194,6 +201,8 @@ const VIEWS = {
       <div class="card"><h2>${A('Alerts', 'التنبيهات')}</h2>${o.alerts.length ? `<ul class="list">${o.alerts.map((a) => `<li>${pill(a.severity, a.severity === 'high' ? 'bad' : 'warn')} ${esc(a.kind.replace('_', ' '))}: ${esc(a.item_id || '')} ${a.detail?.pct ? `${a.detail.pct > 0 ? '+' : ''}${num(a.detail.pct, 1)}% · ${money(a.detail.monthly)}/${A('month', 'شهر')}` : ''}</li>`).join('')}</ul>` : `<p class="muted">${A('No new alerts in this copy yet. Approve the sample poultry invoice to see one.', 'لا تنبيهات جديدة بعد. اعتمد فاتورة الدواجن النموذجية لترى تنبيهًا.')}</p>`}
       <p class="small muted" style="margin-top:10px">${esc(o.group.note)} ${esc(o.valuation)}.</p></div>
     </div>`;
+    if (o.brands?.length > 1) main.insertAdjacentHTML('beforeend', `<div class="card" style="margin-top:14px"><h2>${A('By brand', 'حسب العلامة')}</h2><div class="scroll"><table><thead><tr><th>${A('Brand', 'العلامة')}</th><th class="n">${A('Branches', 'الفروع')}</th><th class="n">${t('net_sales')}</th><th class="n">${t('actual')}</th><th class="n">${t('theoretical')}</th><th class="n">${t('variance')}</th></tr></thead><tbody>${o.brands.map((b) => `<tr><td>${esc(nm(b))}</td><td class="n">${b.branches}</td><td class="n">${money(b.net_sales)}</td><td class="n">${pct(b.actual_pct)}</td><td class="n">${pct(b.theo_pct)}</td><td class="n">${money(b.variance_value)}</td></tr>`).join('')}</tbody></table></div></div>`);
+    $('#ov-brand')?.addEventListener('change', (e) => { location.hash = e.target.value ? `overview/${e.target.value}` : 'overview'; });
     bindLines(main);
   },
 
@@ -224,9 +233,13 @@ const VIEWS = {
 
   async variance(main, args) {
     const l = args[0] || S.locations.find((x) => x.kind === 'branch')?.id || S.locations[0].id;
-    const j = await api(`/api/cost?loc=${l}`), r = j.run, T = r.totals;
+    let j = await api(`/api/cost?loc=${l}`);
+    const closes = j.closes || [], pc = closes.find((c) => c.id === args[1]);
+    if (pc) j = await api(`/api/cost?loc=${l}&from=${pc.period_from}&to=${pc.period_to}`);
+    const r = j.run, T = r.totals;
     const isBranch = r.kind === 'branch';
-    main.innerHTML = head(`${t('nav_variance')} · ${esc(j.name)}`, `${t('period')} ${r.period_from} → ${r.period_to} · ${A('engine', 'المحرك')} ${esc(r.engine_version)}`, `${locSelect('vloc', l)}${r0btn(l)}<a class="ghost" href="/api/export/cost.csv?loc=${l}"><button class="ghost" type="button">${t('export_csv')}</button></a>`) + `
+    const periodSel = closes.length ? `<select id="vper" aria-label="${A('Period', 'الفترة')}"><option value="">${A('Current period (provisional)', 'الفترة الحالية (مؤقتة)')}</option>${closes.map((c) => `<option value="${c.id}" ${c.id === pc?.id ? 'selected' : ''}>${c.period_from} → ${c.period_to} (${A('final', 'نهائي')})</option>`).join('')}</select>` : '';
+    main.innerHTML = head(`${t('nav_variance')} · ${esc(j.name)}`, `${t('period')} ${r.period_from} → ${r.period_to} · ${A('engine', 'المحرك')} ${esc(r.engine_version)}`, `${locSelect('vloc', l)}${periodSel}${r0btn(l)}<a class="ghost" href="/api/export/cost.csv?loc=${l}"><button class="ghost" type="button">${t('export_csv')}</button></a>`) + `
     <div class="grid g4">
       <div class="card kpi"><div class="l">${t('actual')}</div><div class="v">${isBranch ? pct(T.actual_pct) : money(T.actual_value)}</div><div class="s">${money(T.actual_value)}</div></div>
       <div class="card kpi"><div class="l">${t('theoretical')}</div><div class="v">${isBranch ? pct(T.theo_pct) : money(T.theo_value)}</div><div class="s">${money(T.theo_value)}</div></div>
@@ -245,7 +258,9 @@ const VIEWS = {
     ${j.break_even ? `<div class="card" style="margin-top:14px"><h2>${A('Monthly break-even', 'نقطة التعادل الشهرية')}</h2>${j.break_even.available ? `<p>${money(j.break_even.break_even_monthly)} · ${A('current run-rate', 'المعدل الحالي')} ${money(j.break_even.current_monthly_run_rate)} (${num(j.break_even.headroom_pct, 1)}%)</p>` : `<p>${A('Not shown, because these inputs are missing:', 'غير معروضة لأن هذه المدخلات مفقودة:')}</p><ul>${j.break_even.missing.map((m) => `<li>${esc(m)}</li>`).join('')}</ul><p class="small muted">${A('Finance enters them in Settings & policy.', 'يدخلها قسم المالية في الإعدادات والسياسات.')}</p>`}</div>` : ''}
     <div class="card" style="margin-top:14px"><h2>${A('All lines', 'كل الأسطر')}</h2><div class="scroll"><table><thead><tr><th>${t('item')}</th><th class="n">${t('opening')}</th><th class="n">${t('receipts')}</th><th class="n">${t('transfers_in')}</th><th class="n">${t('production_out')}</th><th class="n">${t('transfers_out')}</th><th class="n">${t('closing')}</th><th class="n">${t('actual')}</th><th class="n">${t('theoretical')}</th><th class="n">${t('variance')}</th></tr></thead><tbody>
       ${r.lines.map((x) => `<tr class="click" data-line="${esc(x.item_id)}" data-loc="${l}"><td>${esc(nm(x))}${x.food ? '' : ` ${pill(A('non-food', 'غير غذائي'))}`}</td><td class="n">${num(x.opening, 2)}</td><td class="n">${num(x.receipts, 2)}</td><td class="n">${num(x.transfers_in, 2)}</td><td class="n">${num(x.production_out, 2)}</td><td class="n">${num(x.transfers_out, 2)}</td><td class="n">${num(x.closing, 2)}</td><td class="n">${num(x.actual_qty, 2)}</td><td class="n">${num(x.theo_qty, 2)}</td><td class="n">${money(x.variance_value)}</td></tr>`).join('')}</tbody></table></div></div>`;
-    $('#vloc').onchange = (e) => (location.hash = `variance/${e.target.value}`);
+    $('#vloc').onchange = (e) => (location.hash = `variance/${e.target.value}${pc ? `/${pc.id}` : ''}`);
+    $('#vper')?.addEventListener('change', (e) => { location.hash = `variance/${l}${e.target.value ? `/${e.target.value}` : ''}`; });
+    main.querySelector('.head')?.insertAdjacentHTML('afterend', finalityBanner(j.finality));
     bindLines(main);
   },
 
@@ -302,10 +317,11 @@ const VIEWS = {
     if ($('#cstart')) $('#cstart').onclick = async () => {
       const plan = await api(`/api/ai/count-plan?loc=${l}`).catch(() => ({ items: [] })), pick = new Set(plan.items.map((x) => x.item_id));
       const rows = [...j.rows.filter((r) => pick.has(r.item_id)), ...j.rows.filter((r) => r.on_hand > 0 && !pick.has(r.item_id))].slice(0, 25);
-      drawer(`<h2>${A('Spot count', 'جرد جزئي')} · ${esc(j.name)}</h2><p class="small muted">${A('Leave an item empty if you did not count it.', 'اترك الصنف فارغًا إن لم تجرده.')}</p><div class="mobile-card">${rows.map((r) => `<label class="row" style="justify-content:space-between;margin-bottom:6px"><span>${pick.has(r.item_id) ? pill(A('suggested', 'مقترح'), 'warn') + ' ' : ''}${esc(nm(r))} <span class="muted small">(${esc(r.unit)})</span></span><input type="number" min="0" step="0.1" data-cnt="${r.item_id}"></label>`).join('')}<button id="csend">${t('submit')}</button></div>`);
+      drawer(`<h2>${A('Spot count', 'جرد جزئي')} · ${esc(j.name)}</h2><p class="small muted">${A('Leave an item empty if you did not count it.', 'اترك الصنف فارغًا إن لم تجرده.')}</p><div class="row" style="margin-bottom:8px"><label><input type="checkbox" id="c-period"> ${A('Period-end stocktake (closing count)', 'جرد نهاية الفترة (جرد الإقفال)')}</label><input type="date" id="c-date" value="${esc(S.period?.[1] || '')}" max="${esc(S.today)}" aria-label="${A('Count date', 'تاريخ الجرد')}"></div><div class="mobile-card">${rows.map((r) => `<label class="row" style="justify-content:space-between;margin-bottom:6px"><span>${pick.has(r.item_id) ? pill(A('suggested', 'مقترح'), 'warn') + ' ' : ''}${esc(nm(r))} <span class="muted small">(${esc(r.unit)})</span></span><input type="number" min="0" step="0.1" data-cnt="${r.item_id}"></label>`).join('')}<button id="csend">${t('submit')}</button></div>`);
       $('#csend').onclick = async () => {
         const lines = [.../** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('[data-cnt]'))].filter((i) => i.value !== '').map((i) => ({ item_id: i.dataset.cnt, qty: Number(i.value) }));
-        try { const r = await api('/api/counts', { body: { location: l, lines } }); closeDrawer(); toast(`${t('done')} · ${r.lines.filter((x) => Math.abs(x.difference) > 0.001).length} ${A('differences, waiting for approval', 'فروقات بانتظار الاعتماد')}`); route(); } catch (e) { toast(e.message, 'error'); }
+        const period = /** @type {HTMLInputElement} */ ($('#c-period')).checked, cdate = /** @type {HTMLInputElement} */ ($('#c-date')).value;
+        try { const r = await api('/api/counts', { body: { location: l, lines, ...(period ? { kind: 'closing', count_date: cdate } : {}) } }); closeDrawer(); if (r.queued) { toast(A('No connection: the count is saved and will be sent automatically.', 'لا يوجد اتصال: حُفظ الجرد وسيُرسل تلقائيًا.'), 'warn'); return; } toast(`${t('done')} · ${r.lines.filter((x) => Math.abs(x.difference) > 0.001).length} ${A('differences, waiting for approval', 'فروقات بانتظار الاعتماد')}`); route(); } catch (e) { toast(e.message, 'error'); }
       };
     };
   },
@@ -431,6 +447,7 @@ const VIEWS = {
       try {
         const a = await api('/api/assistant', { body: { question: q, lang, rules_only: $('#ro').checked } });
         $('.ans', box).innerHTML = `<div class="sum">${esc(a.summary)}</div><div class="small muted">${t('summary_by')}: ${esc(a.summary_by)} · ${t('confidence')}: ${t(a.confidence)} · ${A('scope', 'النطاق')}: ${esc(a.scope.locations.join(', ') || '—')} ${esc(a.scope.period.join(' → '))}</div>
+          ${a.card ? barsCard(a.card) : ''}${a.uncertainty ? `<div class="check warn small">${icon('info')} ${esc(a.uncertainty)}</div>` : ''}
           ${a.facts.length ? `<details open><summary>${t('facts')} (${a.facts.length})</summary><ul>${a.facts.map((f) => `<li>${esc(f.text)} ${f.refs.slice(0, 6).map((r) => `<span class="ref">${esc(r)}</span>`).join('')}</li>`).join('')}</ul></details>` : ''}
           ${a.inferences.length ? `<details><summary>${t('hypotheses')} (${a.inferences.length})</summary><ul>${a.inferences.map((f) => `<li>${esc(f.text)} <span class="small muted">(${esc(f.basis)})</span></li>`).join('')}</ul></details>` : ''}
           ${a.recommendations.length ? `<details open><summary>${t('recommendations')}</summary><ul>${a.recommendations.map((r) => `<li>${esc(r.text)} ${r.approval ? pill(`${A('approval', 'اعتماد')}: ${r.approval}`, 'warn') : pill(A('no approval needed', 'لا يتطلب اعتمادًا'))}</li>`).join('')}</ul></details>` : ''}
@@ -504,10 +521,13 @@ const AI_IDEAS = [
   ['suppliers', 'Supplier benchmark and negotiation', 'مقارنة الموردين والتفاوض', () => can('recommend_view')],
   ['expiry', 'Use before expiry', 'الاستخدام قبل انتهاء الصلاحية', () => true],
   ['pos', 'POS pattern alerts', 'تنبيهات أنماط نقاط البيع', () => ['ceo', 'cost_controller', 'branch_manager', 'admin'].includes(S.user.role)],
+  ['whatif', 'Price what-if', 'ماذا لو تغيّر السعر', () => can('view_group') || S.user.role === 'branch_manager'],
+  ['backtest', 'Forecast quality (backtest)', 'جودة التنبؤ (اختبار رجعي)', () => can('recommend_view') || can('view_group') || can('waste_log')],
 ];
 const myBranch = () => S.locations.find((l) => l.kind === 'branch')?.id || S.locations[0]?.id;
 const fileB64 = (f) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(f); });
 const AI = {
+  whatif: whatIfPanel, backtest: backtestPanel,
   async recipe(el) {
     const smp = await api('/api/ai/recipe-samples');
     el.innerHTML = `<div class="row">${Object.entries(smp.samples).map(([k, v]) => `<button class="ghost small" data-rs="${k}">${esc(v.title)}</button>`).join('')}</div>
@@ -640,6 +660,8 @@ const AI = {
     el.innerHTML += `<p class="small muted">${esc(r.rule || '')} ${A('Pseudonymous codes only; review with the void reasons and the HR policy.', 'رموز مستعارة فقط؛ تُراجع مع أسباب الإلغاء وسياسة الموارد البشرية.')}</p>`;
   },
 };
+Object.assign(VIEWS, { close: closeView, orders: ordersView, suppliers: suppliersView, returns: returnsView, people: peopleView, service: serviceView });
+
 VIEWS.ai = async (main, args) => {
   const list = AI_IDEAS.filter(([, , , ok]) => ok());
   main.innerHTML = head(A('AI tools', 'أدوات الذكاء الاصطناعي'), A('Thirteen AI features. Each one drafts or ranks; rules compute the numbers; a person confirms anything that changes stock, money or records. Every one also works with no model.', 'ثلاث عشرة ميزة: كل منها يصوغ أو يرتب، والقواعد تحسب الأرقام، والشخص يؤكد أي تغيير على المخزون أو المال أو السجلات. وكلها تعمل حتى دون نموذج.')) +
@@ -760,7 +782,9 @@ async function invoiceReview(main, id) {
   main.innerHTML = head(`${t('review')} · ${inv.id}`, `${statusPill(inv.status)} · ${A('read by', 'قُرئت بواسطة')} <code>${esc(inv.adapter)}</code> · ${A('uploaded by', 'رفعها')} ${esc(inv.created_by)} ${inv.approved_by ? `· ${A('decided by', 'قرر')} ${esc(inv.approved_by)}` : ''}`, `<a href="#invoices">← ${t('nav_invoices')}</a>`) + `
   <div class="split"><div class="card doc"><h2>${A('Original document', 'المستند الأصلي')}</h2>${j.document ? (j.document.mime === 'application/pdf' ? `<a href="/api/documents/${j.document.id}" target="_blank" rel="noopener">${esc(j.document.name)}</a>` : `<img src="/api/documents/${j.document.id}" alt="${A('Invoice image', 'صورة الفاتورة')}">`) : ''}
     <p class="small muted">${A('Stored unchanged', 'محفوظ دون تعديل')} · ${A('hash', 'البصمة')} <span class="ref">${esc((j.document?.hash || '').slice(0, 16))}</span></p>${ex?.note ? `<p class="note">${esc(ex.note)}</p>` : ''}</div>
-  <div class="grid"><div class="card"><h2>${t('checks')}</h2>
+  <div class="grid">${(editable && j.po_candidates?.length) || inv.po_id ? `<div class="card"><h2>${A('Purchase order', 'أمر الشراء')}</h2>
+    <p class="small muted">${A('Link the order this invoice is for: the goods already entered stock at the receipt, so approving adds the price only, and the invoice is checked against what was ordered and received.', 'اربط الأمر الخاص بهذه الفاتورة: دخلت البضاعة المخزون عند الاستلام، فيضيف الاعتماد السعر فقط، وتُطابق الفاتورة مع المطلوب والمستلم.')}</p>
+    <label>${A('Order', 'الأمر')} <select data-f="po_id" ${editable ? '' : 'disabled'}><option value="">${A('Not linked to an order', 'غير مرتبطة بأمر')}</option>${[...(j.po_candidates || []), ...(inv.po_id && !(j.po_candidates || []).some((o) => o.id === inv.po_id) ? [{ id: inv.po_id, status: '', total: null, location_id: inv.location_id }] : [])].map((o) => `<option value="${esc(o.id)}" ${o.id === inv.po_id ? 'selected' : ''}>${esc(o.id)} · ${esc(locName(o.location_id))}${o.total != null ? ` · ${money(o.total)}` : ''}${o.status ? ` · ${esc(o.status.replace(/_/g, ' '))}` : ''}</option>`).join('')}</select></label></div>` : ''}<div class="card"><h2>${t('checks')}</h2>
     ${groups.block.length ? `<h3>${t('blocking')}</h3>${groups.block.map((c) => `<div class="check block">${esc(lang === 'ar' ? c.ar : c.en)}</div>`).join('')}` : inv.status === 'review' ? `<div class="check info">${A('No blocking checks. A person who did not upload it can approve it.', 'لا فحوصات مانعة. يمكن لشخص غير الرافع اعتمادها.')}</div>` : ''}
     ${groups.warn.length ? `<h3>${t('warnings')}</h3>${groups.warn.map((c) => `<div class="check warn">${esc(lang === 'ar' ? c.ar : c.en)}</div>`).join('')}` : ''}
     ${groups.info.map((c) => `<div class="check info">${esc(lang === 'ar' ? c.ar : c.en)}</div>`).join('')}
@@ -792,7 +816,7 @@ async function invoiceReview(main, id) {
 
 (async function start() {
   setLang(lang);
-  try { S = await api('/api/session'); chrome(); route(); autopilot(); }
+  try { S = ctx.S = await api('/api/session'); chrome(); route(); autopilot(); }
   catch (e) { $('#main').innerHTML = `<div class="card"><h1>${t('error')}</h1><p>${esc(e.message)}</p><button class="ghost" id="boot-retry">${A('Try again', 'حاول مجددًا')}</button></div>`; $('#boot-retry').onclick = () => location.reload(); }
 })();
 window.addEventListener('offline', () => toast(A('You are offline. Changes are disabled until the connection returns.', 'أنت غير متصل. تتوقف التغييرات حتى عودة الاتصال.'), 'warn'));
