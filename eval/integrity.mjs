@@ -6,14 +6,14 @@ const { raw, call, as } = client(BASE), { step, done } = runner();
 const pos = async (loc, item) => (await call(`/api/inventory?loc=${loc}`)).rows.find((r) => r.item_id === item) || { on_hand: 0 };
 await call('/api/sandbox/new', { user: 'U-WH' });
 
-await step('I-1. Two approvals of the same invoice at the same moment: one wins, the other gets 409, stock posts once', async () => {
+await step('I-1. Five approvals of the same invoice at the same moment: one wins, the others get 409, stock posts once', async () => {
   await as('U-WH');
   const inv = (await call('/api/invoices/upload', { sample: 'dairy' })).invoice;
   await as('U-CC');
   const before = await pos('WH', 'I-MOZ');
-  const rs = await Promise.all([raw(`/api/invoices/${inv.id}/approve`, {}), raw(`/api/invoices/${inv.id}/approve`, {})]);
+  const rs = await Promise.all(Array.from({ length: 5 }, () => raw(`/api/invoices/${inv.id}/approve`, {})));
   const st = rs.map((r) => r.status).sort();
-  ok(st[0] === 200 && st[1] === 409, `statuses ${st}`);
+  ok(st.filter((x) => x === 200).length === 1 && st.filter((x) => x === 409).length === 4, `exactly one of five wins (${st})`);
   const after = await pos('WH', 'I-MOZ');
   ok(Math.abs(after.on_hand - before.on_hand - 36) < 0.01, `MOZ +36 exactly once (${before.on_hand} → ${after.on_hand})`);
 });

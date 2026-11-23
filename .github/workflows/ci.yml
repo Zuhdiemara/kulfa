@@ -20,4 +20,33 @@ jobs:
           npx wait-on -t 60000 http://127.0.0.1:8812/api/health http://127.0.0.1:8813/api/health
           node eval/e2e.mjs http://127.0.0.1:8812
           node eval/pilot.mjs http://127.0.0.1:8813 ci-secret
+          for s in integrity close procurement admin insights; do node eval/$s.mjs http://127.0.0.1:8812; done
+          node eval/invoice-eval.mjs --mode fake && node eval/invoice-eval.mjs --mode noisy
       - run: npm run test:browser
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+      - run: npm audit --omit=dev --audit-level=high
+
+  # The same suites against the container path: Node + PostgreSQL (the in-Kingdom hosting option).
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: kulfa, POSTGRES_PASSWORD: kulfa, POSTGRES_DB: kulfa }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U kulfa" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Suites against Node + PostgreSQL
+        env: { DATABASE_URL: 'postgres://kulfa:kulfa@localhost:5432/kulfa', PORT: '8820', LLM_CHAIN: none, VISION_CHAIN: none }
+        run: |
+          node server/node.ts &
+          npx wait-on -t 60000 http://127.0.0.1:8820/api/ready
+          for s in e2e integrity close procurement admin insights; do node eval/$s.mjs http://127.0.0.1:8820; done
+      - name: Container image builds
+        run: docker build -t kulfa:ci .

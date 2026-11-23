@@ -1,0 +1,14 @@
+node_modules
+.git
+.wrangler
+.d1-*
+.playwright-d1
+test-results
+playwright-report
+work
+projects
+docs
+eval
+test
+.dev.vars
+*.md
