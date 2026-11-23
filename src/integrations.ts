@@ -39,7 +39,7 @@ export async function verifyBody(secret: string | undefined, raw: string, header
 // --- POS sales --------------------------------------------------------------------------------------------------------------
 export interface PosLine { external_id: string; sale_date: string; location_id: string; menu_item_id: string; qty: number; gross: number; discount?: number; vat?: number; net: number; flag?: 'normal' | 'staff_meal' | 'comp' | 'refund' }
 /** Validates POS lines against the known branches and menu. Returns the good lines and row errors (nothing is partially trusted). */
-export function validatePos(lines: unknown, known: { locations: Set<string>; menu: Set<string> }) {
+export function validatePos(lines: unknown, known: { locations: Set<string>; menu: Set<string>; lockedThrough?: string | null }) {
   const ok: PosLine[] = [], errors: { row: number; error: string }[] = [];
   if (!Array.isArray(lines)) return { ok, errors: [{ row: 0, error: 'Body must be {"lines": [...]}' }] };
   if (lines.length > 5000) return { ok, errors: [{ row: 0, error: 'At most 5,000 lines per call' }] };
@@ -48,6 +48,7 @@ export function validatePos(lines: unknown, known: { locations: Set<string>; men
     if (!l || typeof l !== 'object') return e('Not an object');
     if (!l.external_id) return e('external_id is required (used to ignore repeats)');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(l.sale_date))) return e('sale_date must be YYYY-MM-DD');
+    if (known.lockedThrough && String(l.sale_date) <= known.lockedThrough) return e(`sale_date ${l.sale_date} is in a closed period (closed through ${known.lockedThrough}); finance must reopen it first`);
     if (!known.locations.has(l.location_id)) return e(`Unknown location_id ${l.location_id}`);
     if (!known.menu.has(l.menu_item_id)) return e(`Unknown menu_item_id ${l.menu_item_id}: map it in the POS menu mapping first`);
     for (const k of ['qty', 'gross', 'net'] as const) if (typeof l[k] !== 'number' || !isFinite(l[k])) return e(`${k} must be a number`);
@@ -89,7 +90,7 @@ export function jsonInvoice(j: any): Extraction | null {
 }
 
 // --- Outbound events -------------------------------------------------------------------------------------------------------------
-export const EVENT_TYPES = ['invoice.approved', 'transfer.received', 'alert.created', 'autopilot.ready', 'policy.changed', 'test.ping'] as const;
+export const EVENT_TYPES = ['invoice.approved', 'transfer.received', 'alert.created', 'autopilot.ready', 'policy.changed', 'period.closed', 'period.reopened', 'test.ping'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 const wanted = (env: HooksEnv, type: string) => !env.EVENTS || env.EVENTS.split(',').map((x) => x.trim()).includes(type);
 /** Sends an event to every configured channel. Never throws; returns what happened per channel (for the test button and logs). */

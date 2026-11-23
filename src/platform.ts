@@ -90,7 +90,7 @@ async function resolveSandbox(env: PlatformEnv, req: Request, load: (sb: { id: s
   return sb ? { id: sb.id, d: await load(sb) } : null;
 }
 export async function processPos(db: D1Database, S: string, d: Data, lines: unknown, source: string) {
-  const v = validatePos(lines, { locations: new Set(d.locations.filter((l) => l.kind === 'branch').map((l) => l.id)), menu: new Set(d.menu.map((m) => m.id)) });
+  const v = validatePos(lines, { locations: new Set(d.locations.filter((l) => l.kind === 'branch').map((l) => l.id)), menu: new Set(d.menu.map((m) => m.id)), lockedThrough: d.locked_through });
   if (v.errors.length) return { accepted: 0, duplicates: 0, errors: v.errors.slice(0, 50) };
   const seen = new Set<string>();
   for (let i = 0; i < v.ok.length; i += 90) {

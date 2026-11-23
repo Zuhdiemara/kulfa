@@ -26,13 +26,15 @@ import { assistantRoutes } from './routes/assistant.ts';
 import { autopilotRoutes } from './routes/autopilot.ts';
 import { aiRoutes } from './routes/ai.ts';
 import { settingsRoutes } from './routes/settings.ts';
+import { closeRoutes } from './routes/close.ts';
 import { idempotent, purgeReceipts } from './idempotency.ts';
 import { withMeter } from './aiusage.ts';
+import { cacheLookup, cacheStore, purgeCache } from './readcache.ts';
 
 
 export { uploadMime };
 
-const ROUTES: Route[] = [sessionRoutes, dashboardsRoutes, invoicesRoutes, masterRoutes, transfersRoutes, operationsRoutes, countsRoutes, recipesRoutes, purchasingRoutes, assistantRoutes, autopilotRoutes, aiRoutes, settingsRoutes];
+const ROUTES: Route[] = [closeRoutes, sessionRoutes, dashboardsRoutes, invoicesRoutes, masterRoutes, transfersRoutes, operationsRoutes, countsRoutes, recipesRoutes, purchasingRoutes, assistantRoutes, autopilotRoutes, aiRoutes, settingsRoutes];
 
 export default {
   async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
@@ -57,7 +59,7 @@ export default {
   async scheduled(event: ScheduledController, env: Env) {
     if (event.cron === '17 3 * * *') await purge(env.DB, Number(env.DEMO_RETENTION_HOURS || 48), [tenantId(env)]);
     await drainOutbox(env.DB, env);
-    if (event.cron === '17 3 * * *') await purgeReceipts(env.DB);
+    if (event.cron === '17 3 * * *') { await purgeReceipts(env.DB); await purgeCache(env.DB); }
     await env.DB.prepare('DELETE FROM request_buckets WHERE bucket < ?').bind(new Date(Date.now() - 3_600_000).toISOString().slice(0, 16)).run();
   },
 };
@@ -90,8 +92,12 @@ async function api(req: Request, env: Env, url: URL, waitUntil: (p: Promise<unkn
   }
   const headers: Record<string, string> = {};
   let sb: { id: string; today: string } | null, from: Data | undefined;
-  if (tenant) { sb = await tenantSandbox(env.DB, tenantId(env), todayKsa(env)); from = tenantBase(await readMaster(env.DB, sb.id), sb.today); }
+  if (tenant) sb = await tenantSandbox(env.DB, tenantId(env), todayKsa(env));
   else { sb = await sandbox(env.DB, cookie(req, 'kulfa_sb')); if (!sb) { sb = await newSandbox(env.DB, todayKsa(env)); headers['set-cookie'] = setCookie('kulfa_sb', sb.id); } }
+  // Read models: an unchanged company answers heavy screens from the cache, without loading or recomputing anything.
+  const cached = headers['set-cookie'] ? null : await cacheLookup(env, req, url, sb.id, sb.today, (k) => cookie(req, k));
+  if (cached?.hit) return new Response(cached.hit, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-cache': 'hit' } });
+  if (tenant) from = tenantBase(await readMaster(env.DB, sb.id), sb.today);
   const d = await load(env.DB, sb, from);
   // Company data has no personas. With demo sign-in (local setup only; refused outside APP_ENV=demo) the group-wide
   // roles are available so an administrator can import the master data; with company sign-in, people come from the IdP.
@@ -119,7 +125,10 @@ async function api(req: Request, env: Env, url: URL, waitUntil: (p: Promise<unkn
 
   const c: Ctx = { req, env: env as Env, url, p, M, d, user, db, S, at, ok, bad, loc, name, headers, waitUntil };
   return idempotent(c, async () => {
-    for (const r of ROUTES) { const res = await r(c); if (res) return res; }
+    for (const r of ROUTES) {
+      const res = await r(c);
+      if (res) { if (cached) { res.headers.set('x-cache', 'miss'); waitUntil(cacheStore(env as Env, S, cached.key, cached.version, res)); } return res; }
+    }
     const pr = await platformRoutes({ req, env, url, db, S, d, user, waitUntil, body: () => body(req) });
     if (pr) return pr;
     return bad('Not found', 404);

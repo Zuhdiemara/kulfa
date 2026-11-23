@@ -8,7 +8,8 @@ type Bucket = 'on_hand' | 'in_transit';
 export function effects(m: Movement, all?: Map<string, Movement>): [Bucket, string, number][] {
   const q = m.qty_base;
   switch (m.type) {
-    case 'purchase_receipt': case 'production_output': return [['on_hand', m.to_loc!, q]];
+    case 'purchase_receipt': case 'production_output': case 'opening_balance': return [['on_hand', m.to_loc!, q]];
+    case 'opening_in_transit': return [['in_transit', m.to_loc!, q]];
     case 'transfer_dispatch': return [['on_hand', m.from_loc!, -q], ['in_transit', m.to_loc!, q]];
     case 'transfer_receipt': return [['in_transit', m.to_loc!, -q], ['on_hand', m.to_loc!, q]];
     case 'transfer_loss': return [['in_transit', m.to_loc!, -q]];

@@ -104,6 +104,8 @@ export function validate(d: Data, inv: Invoice): Check[] {
   const near = (a: number, b: number, tol = 0.02) => Math.abs(a - b) <= Math.max(0.05, Math.abs(b) * tol);
   for (const [k, en, ar] of [['supplier_id', 'Supplier', 'المورد'], ['invoice_no', 'Invoice number', 'رقم الفاتورة'], ['invoice_date', 'Invoice date', 'تاريخ الفاتورة'], ['total', 'Total', 'الإجمالي']] as const)
     if ((inv as any)[k] == null) out.push({ code: 'missing_field', severity: 'block', en: `${en} is missing or unreadable: enter it from the document.`, ar: `${ar} مفقود أو غير مقروء: أدخله من المستند.` });
+  if (d.locked_through && inv.invoice_date && inv.invoice_date <= d.locked_through && inv.status === 'review')
+    out.push({ code: 'period_closed', severity: 'block', en: `The invoice date ${inv.invoice_date} is in a closed period (closed through ${d.locked_through}). Finance must reopen the period, or the invoice is posted in the open period with a corrected date and a note.`, ar: `تاريخ الفاتورة ${inv.invoice_date} ضمن فترة مقفلة (حتى ${d.locked_through}).` });
   const sup = d.suppliers.find((s) => s.id === inv.supplier_id);
   if (inv.supplier_id && (!sup || !sup.active)) out.push({ code: 'supplier_inactive', severity: 'block', en: 'The supplier is not active.', ar: 'المورد غير نشط.' });
   const live = inv.lines.filter((l) => !l.flags.includes('excluded'));

@@ -1,5 +1,6 @@
 // Kulfa demo API (Cloudflare Worker + D1). Every route resolves the visitor's sandbox and demo persona, checks the
 // role and location on the server, and writes an audit event with every change.
+import { finality } from '../close.ts';
 import { anomalies } from '../anomalies.ts';
 import { can, require, sees, visibleLocations } from '../auth.ts';
 import { breakEven, canonical, costRun, drivers, groupRun, unitCosts, versionOn } from '../cost.ts';
@@ -19,7 +20,7 @@ export async function dashboardsRoutes(c: Ctx): Promise<Response | null> {
     const branches = g.runs.filter((r) => r.kind === 'branch').map((r) => ({ location: r.location_id, name: name(r.location_id), net_sales: r.net_sales, ...r.totals, confidence: r.confidence, gaps: r.gaps.length, top: drivers(d, r, 3) }));
     const ck = g.runs.find((r) => r.kind === 'kitchen') || null;
     const coverage = recipeCoverage(d);
-    return ok({ period: [d.period_from, d.period_to], valuation: (ck || g.runs[0])?.method.label ?? '', group: { net_sales: g.net_sales, actual_pct: g.actual_pct, theo_pct: g.theo_pct, variance_value: g.variance_value, note: g.note }, branches,
+    return ok({ finality: finality(d), period: [d.period_from, d.period_to], valuation: (ck || g.runs[0])?.method.label ?? '', group: { net_sales: g.net_sales, actual_pct: g.actual_pct, theo_pct: g.theo_pct, variance_value: g.variance_value, note: g.note }, branches,
       kitchen: ck ? { location: ck.location_id, variance_value: ck.totals.variance_value, top: drivers(d, ck, 3) } : null,
       kpis: { confirmation: confirmationStats(d, d.period_from, d.period_to), overdue_transfers: overdue(d, `${d.today}T12:00:00`, d.policy.transfer_sla_hours).length,
         invoices_in_review: d.invoices.filter((i) => i.status === 'review').length, active_items: d.items.filter((i) => i.status === 'active' && i.kind === 'raw').length,
@@ -49,8 +50,19 @@ export async function dashboardsRoutes(c: Ctx): Promise<Response | null> {
     const l = url.searchParams.get('loc') || 'B1';
     if (!loc(l)) return bad('Unknown location');
     if (!sees(user, l)) return bad('This location is outside your access.', 403);
-    const r = costRun(d, l);
-    return ok({ run: r, drivers: drivers(d, r, 8), break_even: r.kind === 'branch' ? breakEven(d, r) : null, name: name(l) });
+    // A closed period is served from its stored final run; anything else is computed now and marked provisional (F-1, F-2).
+    const qf = url.searchParams.get('from'), qt = url.searchParams.get('to');
+    const closed = qf && qt ? (d.closes || []).find((x) => x.status === 'closed' && x.period_from === qf && x.period_to === qt) : null;
+    if (closed) {
+      const row = await db.prepare('SELECT cost_run FROM period_snapshots WHERE sb = ? AND close_id = ? AND location_id = ?').bind(S, closed.id, l).first<{ cost_run: string }>();
+      if (!row) return bad('No stored result for this location in that close', 404);
+      const r = JSON.parse(row.cost_run);
+      return ok({ run: r, drivers: [], break_even: null, name: name(l), finality: { status: 'final', locked_through: d.locked_through, period: [qf, qt], close_id: closed.id, en: `Final: closed on ${closed.closed_at.slice(0, 10)}.`, ar: `نهائي: أُقفلت في ${closed.closed_at.slice(0, 10)}.` }, closes: (d.closes || []).filter((x) => x.status === 'closed') });
+    }
+    const okDay = (x: string | null) => !!x && /^\d{4}-\d{2}-\d{2}$/.test(x);
+    if ((qf || qt) && (!okDay(qf) || !okDay(qt) || qf! > qt! || (d.locked_through && qf! <= d.locked_through))) return bad('Choose an open period after the last close, or a closed period from the list.');
+    const r = qf && qt ? costRun(d, l, qf, qt) : costRun(d, l);
+    return ok({ run: r, drivers: drivers(d, r, 8), break_even: r.kind === 'branch' ? breakEven(d, r) : null, name: name(l), finality: finality(d, r.period_from, r.period_to), closes: (d.closes || []).filter((x) => x.status === 'closed') });
   }
   if (p === '/api/cost/lineage') {
     const l = url.searchParams.get('loc')!, item = url.searchParams.get('item')!;
