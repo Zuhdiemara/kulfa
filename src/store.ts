@@ -2,7 +2,8 @@
 // or adds, as an overlay. Append-only records (movements, prices, documents, audit) are only ever inserted.
 import { base, DEFAULT_POLICY } from './seed.ts';
 import { fromHalalas, fromMicros, halalas, micros } from './money.ts';
-import type { Batch, Data, Invoice, Item, MergeProposal, Movement, PricePoint, PurchaseOrder, Recipe, Sale, SupplierItem, Transfer, Waste } from './types.ts';
+import { addDays } from './dates.ts';
+import type { Batch, Data, Invoice, PeriodClose, Item, MergeProposal, Movement, PricePoint, PurchaseOrder, Recipe, Sale, SupplierItem, Transfer, Waste } from './types.ts';
 
 export const now = () => new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 19); // KSA local time
 export const uid = (p: string) => `${p}-${crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase()}`;
@@ -19,17 +20,43 @@ export async function newSandbox(db: D1Database, today: string): Promise<Sandbox
   return sb;
 }
 
-export async function load(db: D1Database, sb: Sandbox, from?: Data): Promise<Data & { alerts: any[] }> {
+/** History kept in memory for forecasts and trends (days before today). Older data stays in the database and in the closes. */
+export const HISTORY_DAYS = 120;
+const OPEN_TRANSFER = "('submitted','approved','allocated','dispatched','partially_received')";
+const OPEN_PO = "('draft','approved','sent','confirmed','partially_received')";
+
+/**
+ * Loads one company's working set (assessment B-1): master data in full; transactions only from the history window
+ * (HISTORY_DAYS, never later than the current period start); stock movements only after the last period close, with the
+ * close's snapshot as the starting positions. Open work (invoices in review, open transfers and orders) always loads.
+ * A monthly close therefore keeps the working set to about one period plus the history window, however old the company is.
+ */
+export async function load(db: D1Database, sb: Sandbox, from?: Data, opts: { historyDays?: number } = {}): Promise<Data & { alerts: any[] }> {
   const d = from ?? base(sb.today);
-  const q = (sql: string) => db.prepare(sql).bind(sb.id);
-  const [items, sis, merges, prices, rv, rec, rl, inv, il, tr, tl, mv, ws, bt, po, pol, sales, settings, alerts, events, checks] = (await db.batch([
+  const win = [addDays(sb.today, -(opts.historyDays ?? HISTORY_DAYS)), d.period_from].sort()[0];
+  const LOCK = "(SELECT MAX(period_to) FROM period_closes WHERE sb = ? AND status = 'closed')";
+  const q = (sql: string, ...extra: unknown[]) => db.prepare(sql).bind(sb.id, ...extra);
+  const invWhere = "sb = ? AND (status = 'review' OR COALESCE(invoice_date, substr(created_at, 1, 10)) >= ?)";
+  const trWhere = `sb = ? AND (status IN ${OPEN_TRANSFER} OR substr(created_at, 1, 10) >= ?)`;
+  const poWhere = `sb = ? AND (status IN ${OPEN_PO} OR substr(created_at, 1, 10) >= ?)`;
+  const [items, sis, merges, prices, rv, rec, rl, inv, il, tr, tl, mv, ws, bt, po, pol, sales, settings, alerts, events, checks, closes, snaps, counts, countLines] = (await db.batch([
     q('SELECT * FROM items WHERE sb = ?'), q('SELECT * FROM supplier_items WHERE sb = ?'), q('SELECT * FROM merge_proposals WHERE sb = ?'),
-    q('SELECT * FROM price_history WHERE sb = ?'), q('SELECT * FROM recipe_versions WHERE sb = ?'), q('SELECT * FROM recipes WHERE sb = ?'),
-    q('SELECT * FROM recipe_lines WHERE sb = ?'), q('SELECT * FROM invoices WHERE sb = ?'), q('SELECT * FROM invoice_lines WHERE sb = ? ORDER BY invoice_id, line_no'),
-    q('SELECT * FROM transfers WHERE sb = ?'), q('SELECT * FROM transfer_lines WHERE sb = ?'), q('SELECT * FROM stock_movements WHERE sb = ?'),
-    q('SELECT * FROM waste_events WHERE sb = ?'), q('SELECT * FROM production_batches WHERE sb = ?'), q('SELECT * FROM purchase_orders WHERE sb = ?'),
-    q('SELECT * FROM purchase_order_lines WHERE sb = ?'), q('SELECT * FROM sales_lines WHERE sb = ?'), q('SELECT * FROM settings WHERE sb = ?'),
-    q("SELECT * FROM alerts WHERE sb = ? ORDER BY at DESC LIMIT 100"), q('SELECT * FROM planned_events WHERE sb = ?'), q('SELECT * FROM portion_checks WHERE sb = ?'),
+    // Prices inside the window, plus the latest price before it for each item and supplier (valuation and price alerts need it).
+    q(`SELECT * FROM price_history WHERE sb = ? AND (effective >= ? OR id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY item_id, supplier_id ORDER BY effective DESC, id DESC) AS rn
+        FROM price_history WHERE sb = ? AND effective < ?) WHERE rn = 1))`, win, sb.id, win),
+    q('SELECT * FROM recipe_versions WHERE sb = ?'), q('SELECT * FROM recipes WHERE sb = ?'), q('SELECT * FROM recipe_lines WHERE sb = ?'),
+    q(`SELECT * FROM invoices WHERE ${invWhere}`, win),
+    q(`SELECT * FROM invoice_lines WHERE sb = ? AND invoice_id IN (SELECT id FROM invoices WHERE ${invWhere}) ORDER BY invoice_id, line_no`, sb.id, win),
+    q(`SELECT * FROM transfers WHERE ${trWhere}`, win), q(`SELECT * FROM transfer_lines WHERE sb = ? AND transfer_id IN (SELECT id FROM transfers WHERE ${trWhere})`, sb.id, win),
+    q(`SELECT * FROM stock_movements WHERE sb = ? AND (${LOCK} IS NULL OR substr(event_at, 1, 10) > ${LOCK})`, sb.id, sb.id),
+    q('SELECT * FROM waste_events WHERE sb = ? AND at >= ?', win), q('SELECT * FROM production_batches WHERE sb = ? AND batch_date >= ?', win),
+    q(`SELECT * FROM purchase_orders WHERE ${poWhere}`, win), q(`SELECT * FROM purchase_order_lines WHERE sb = ? AND po_id IN (SELECT id FROM purchase_orders WHERE ${poWhere})`, sb.id, win),
+    q('SELECT * FROM sales_lines WHERE sb = ? AND sale_date >= ?', win), q('SELECT * FROM settings WHERE sb = ?'),
+    q("SELECT * FROM alerts WHERE sb = ? ORDER BY at DESC LIMIT 100"), q('SELECT * FROM planned_events WHERE sb = ?'), q('SELECT * FROM portion_checks WHERE sb = ? AND at >= ?', win),
+    q('SELECT * FROM period_closes WHERE sb = ? ORDER BY period_to DESC, closed_at DESC'),
+    q(`SELECT * FROM period_snapshots WHERE sb = ? AND close_id = (SELECT id FROM period_closes WHERE sb = ? AND status = 'closed' ORDER BY period_to DESC LIMIT 1)`, sb.id),
+    q("SELECT * FROM stock_counts WHERE sb = ? AND kind IN ('opening', 'closing') AND status = 'approved' AND substr(count_date, 1, 10) >= ?", addDays(win, -1)),
+    q("SELECT l.* FROM stock_count_lines l JOIN stock_counts c ON c.sb = l.sb AND c.id = l.count_id WHERE l.sb = ? AND c.kind IN ('opening', 'closing') AND c.status = 'approved' AND substr(c.count_date, 1, 10) >= ?", addDays(win, -1)),
   ])).map((r) => r.results as any[]);
   const replace = <T extends { id: string }>(list: T[], rows: T[]) => { for (const r of rows) { const i = list.findIndex((x) => x.id === r.id); if (i >= 0) list[i] = r; else list.push(r); } };
   replace(d.items, items.map((r): Item => ({ ...r, food: !!r.food || r.category !== 'packaging', merged_into: r.merged_into || null })) as Item[]);
@@ -46,11 +73,37 @@ export async function load(db: D1Database, sb: Sandbox, from?: Data): Promise<Da
   d.invoices.push(...inv.map((i): Invoice => ({ ...i, subtotal: fromHalalas(i.subtotal_halalas) ?? i.subtotal, vat: fromHalalas(i.vat_halalas) ?? i.vat, total: fromHalalas(i.total_halalas) ?? i.total,
     extraction: J(i.extraction, null), flags: J(i.flags, []), lines: il.filter((l) => l.invoice_id === i.id).map((l) => ({ ...l, unit_price: fromMicros(l.unit_price_micros) ?? l.unit_price, line_total: fromHalalas(l.line_total_halalas) ?? l.line_total, flags: J(l.flags, []) })) })));
   replace(d.transfers, tr.map((t): Transfer => ({ ...t, urgent: !!t.urgent, lines: tl.filter((l) => l.transfer_id === t.id) })));
+  // Period close: generated history up to the locked date is replaced by the close's snapshot (the same positions, final).
+  d.closes = closes.map((c): PeriodClose => ({ ...c, warnings: J(c.warnings, []) }));
+  const lock = d.closes.filter((c) => c.status === 'closed').map((c) => c.period_to).sort().pop() ?? null;
+  d.locked_through = lock;
+  if (lock) {
+    const end = `${lock}T23:59:59`, closeId = d.closes.find((c) => c.status === 'closed' && c.period_to === lock)!.id;
+    d.movements = d.movements.filter((m) => m.event_at > end);
+    for (const s of snaps) for (const x of J(s.positions, []) as { item_id: string; on_hand: number; in_transit: number }[]) {
+      if (x.on_hand) d.movements.push({ id: `OB-${closeId}-${s.location_id}-${x.item_id}`, type: 'opening_balance', item_id: x.item_id, qty_base: x.on_hand, to_loc: s.location_id, event_at: end, recorded_at: end, ref_type: 'period_close', ref_id: closeId, actor: 'close', idem_key: `close:${closeId}:${s.location_id}:${x.item_id}:oh` });
+      if (x.in_transit) d.movements.push({ id: `OT-${closeId}-${s.location_id}-${x.item_id}`, type: 'opening_in_transit', item_id: x.item_id, qty_base: x.in_transit, to_loc: s.location_id, event_at: end, recorded_at: end, ref_type: 'period_close', ref_id: closeId, actor: 'close', idem_key: `close:${closeId}:${s.location_id}:${x.item_id}:it` });
+    }
+    // The working period starts after the lock; results up to the lock come from the stored final runs.
+    if (d.period_from <= lock) { d.period_from = addDays(lock, 1); if (d.period_to < d.period_from) d.period_to = d.period_from; }
+  }
   d.movements.push(...(mv as Movement[]));
   d.waste.push(...(ws as Waste[]));
   d.batches.push(...(bt as Batch[]));
   replace(d.orders, po.map((o): PurchaseOrder => ({ ...o, total: fromHalalas(o.total_halalas) ?? o.total, lines: pol.filter((l) => l.po_id === o.id).map((l) => ({ ...l, unit_cost: fromMicros(l.unit_cost_micros) ?? l.unit_cost })) })));
   d.sales.push(...sales.map((s) => ({ ...s, gross: fromHalalas(s.gross_halalas) ?? s.gross, discount: fromHalalas(s.discount_halalas) ?? s.discount, vat: fromHalalas(s.vat_halalas) ?? s.vat, net: fromHalalas(s.net_halalas) ?? s.net })) as Sale[]);
+  // Period counts (stocktakes): an approved closing count on day X is also the opening count of day X + 1.
+  for (const c of counts) {
+    const lines = Object.fromEntries(countLines.filter((l) => l.count_id === c.id).map((l) => [l.item_id, Number(l.qty_base)]));
+    const day = String(c.count_date).slice(0, 10);
+    d.counts = d.counts.filter((k) => !(k.location_id === c.location_id && k.kind === c.kind && k.count_date === day));
+    d.counts.push({ id: c.id, location_id: c.location_id, count_date: day, kind: c.kind, status: 'approved', counted_by: c.counted_by, approved_by: c.approved_by, lines });
+    if (c.kind === 'closing') {
+      const next = addDays(day, 1);
+      d.counts = d.counts.filter((k) => !(k.location_id === c.location_id && k.kind === 'opening' && k.count_date === next));
+      d.counts.push({ id: `${c.id}-O`, location_id: c.location_id, count_date: next, kind: 'opening', status: 'approved', counted_by: c.counted_by, approved_by: c.approved_by, lines });
+    }
+  }
   d.plannedEvents.push(...events.map((e) => ({ ...e, lines: J(e.lines, []), menu: J(e.menu, []) })));
   d.portionChecks.push(...(checks as any[]));
   const pset = settings.find((s) => s.key === 'policy');
@@ -125,7 +178,7 @@ export const putMerge = (db: D1Database, sb: string, m: MergeProposal): Stmt =>
 export async function purge(db: D1Database, hours: number, keep: string[] = []) {
   const cutoff = new Date(Date.now() - hours * 3_600_000).toISOString();
   // Pilot/production tenants are never purged: only demo sandboxes older than the retention window.
-  const tables = ['items', 'supplier_items', 'merge_proposals', 'price_history', 'recipes', 'recipe_versions', 'recipe_lines', 'documents', 'invoices', 'invoice_lines', 'review_actions', 'transfers', 'transfer_lines', 'stock_movements', 'stock_counts', 'stock_count_lines', 'pos_imports', 'sales_lines', 'production_batches', 'waste_events', 'cost_runs', 'cost_run_lines', 'purchase_orders', 'purchase_order_lines', 'recommendations', 'alerts', 'settings', 'agent_runs', 'audit_events', 'planned_events', 'portion_checks', 'tasks', 'autopilot_runs', 'hook_events', 'operation_receipts', 'outbox_events'];
+  const tables = ['items', 'supplier_items', 'merge_proposals', 'price_history', 'recipes', 'recipe_versions', 'recipe_lines', 'documents', 'invoices', 'invoice_lines', 'review_actions', 'transfers', 'transfer_lines', 'stock_movements', 'stock_counts', 'stock_count_lines', 'pos_imports', 'sales_lines', 'production_batches', 'waste_events', 'cost_runs', 'cost_run_lines', 'purchase_orders', 'purchase_order_lines', 'recommendations', 'alerts', 'settings', 'agent_runs', 'audit_events', 'planned_events', 'portion_checks', 'tasks', 'autopilot_runs', 'hook_events', 'operation_receipts', 'outbox_events', 'period_closes', 'period_snapshots', 'ai_calls', 'read_cache', 'tenant_state'];
   let deleted = 0;
   // Drain in bounded batches. The previous single LIMIT 50 left an unbounded backlog when a public demo
   // created more than 50 sandboxes per day. The cap keeps one cron invocation bounded if cleanup was disabled.

@@ -18,7 +18,9 @@ export interface RecipeVersion { id: string; recipe_id: string; version: number;
 export interface Recipe { id: string; kind: 'menu' | 'prep' | 'event'; menu_item_id?: string | null; output_item_id?: string | null; name_en: string; versions: RecipeVersion[] }
 
 export type MovementType = 'purchase_receipt' | 'transfer_dispatch' | 'transfer_receipt' | 'transfer_loss' | 'production_consumption'
-  | 'production_output' | 'waste' | 'count_adjustment' | 'return_to_supplier' | 'reversal';
+  | 'production_output' | 'waste' | 'count_adjustment' | 'return_to_supplier' | 'reversal'
+  // Carried forward from a period close: the closing positions become the next period's starting positions.
+  | 'opening_balance' | 'opening_in_transit';
 export interface Movement {
   id: string; type: MovementType; item_id: string; qty_base: number; from_loc?: string | null; to_loc?: string | null; unit_cost?: number | null;
   event_at: string; recorded_at: string; ref_type?: string | null; ref_id?: string | null; actor: string; approved_by?: string | null;
@@ -74,8 +76,11 @@ export interface Policy {
   ai_limits?: { daily_calls?: number; monthly_usd?: number | null };
 }
 
+export interface PeriodClose { id: string; period_from: string; period_to: string; status: 'closed' | 'reopened'; closed_by: string; closed_at: string; note?: string | null; warnings?: string[]; reopened_by?: string | null; reopened_at?: string | null; reopen_reason?: string | null; version?: number }
 export interface Data {
   today: string; period_from: string; period_to: string;
+  /** Period closes (newest first) and the last locked date; data on or before it is final. */
+  closes?: PeriodClose[]; locked_through?: string | null;
   locations: Location[]; users: User[]; suppliers: Supplier[]; items: Item[]; supplierItems: SupplierItem[]; merges: MergeProposal[];
   prices: PricePoint[]; menu: MenuItem[]; recipes: Recipe[]; movements: Movement[]; transfers: Transfer[]; sales: Sale[];
   counts: Count[]; waste: Waste[]; batches: Batch[]; invoices: Invoice[]; orders: PurchaseOrder[]; policy: Policy;
