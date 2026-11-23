@@ -14,9 +14,11 @@ export const DAYS = 28;
 export const LOCATIONS: Location[] = [
   { id: 'WH', kind: 'warehouse', name_en: 'Central warehouse', name_ar: 'المستودع المركزي' },
   { id: 'CK', kind: 'kitchen', name_en: 'Central kitchen', name_ar: 'المطبخ المركزي' },
-  { id: 'B1', kind: 'branch', name_en: 'Branch A · Olaya', name_ar: 'الفرع أ · العليا' },
-  { id: 'B2', kind: 'branch', name_en: 'Branch B · Al Malqa', name_ar: 'الفرع ب · الملقا' },
+  { id: 'B1', kind: 'branch', name_en: 'Branch A · Olaya', name_ar: 'الفرع أ · العليا', brand_id: 'BR-1' },
+  { id: 'B2', kind: 'branch', name_en: 'Branch B · Al Malqa', name_ar: 'الفرع ب · الملقا', brand_id: 'BR-1' },
 ];
+/** One fictional brand in the demo; a group with several brands imports them (brands.csv) and tags each branch. */
+export const BRANDS = [{ id: 'BR-1', name_en: 'Kulfa Grill (fictional)', name_ar: 'كلفة جريل (وهمي)' }];
 export const USERS: User[] = [
   { id: 'U-CEO', name: 'Executive', role: 'ceo', locations: ['*'] },
   { id: 'U-CC', name: 'Cost controller', role: 'cost_controller', locations: ['*'] },
@@ -413,7 +415,7 @@ export function seed(today: string): Data {
     quotes, posEvents, plannedEvents: [],
     // Portion checks weighed at the pass (Branch A's pizza cheese is heavy, as its variance suggests).
     portionChecks: [196, 208, 189, 214, 201, 199, 163, 158, 166].map((g, i) => ({ id: `PC-${i + 1}`, location_id: i < 6 ? 'B1' : 'B2', menu_item_id: 'M-PIZ', item_id: i < 6 ? 'I-MOZ' : 'I-MOZ2', standard_g: 160, measured_g: g, method: 'scale' as const, confidence: 1, at: at(addDays(today, -1 - (i % 5)), '13:30'), by: i < 6 ? 'U-BM1' : 'U-BM2', note: null })),
-    today, period_from: from, period_to: to, locations: LOCATIONS, users: USERS, suppliers: SUPPLIERS, items, supplierItems: SUPPLIER_ITEMS, merges: [],
+    today, period_from: from, period_to: to, locations: LOCATIONS, brands: BRANDS, users: USERS, suppliers: SUPPLIERS, items, supplierItems: SUPPLIER_ITEMS, merges: [],
     prices, menu, recipes, movements, transfers, sales, counts, waste, batches, invoices, orders: [], policy: structuredClone(DEFAULT_POLICY),
   };
 }
@@ -426,7 +428,7 @@ export function base(today: string): Data {
   // counts, recipes, the policy) is a deep copy: a change in one company's copy must never reach another's.
   // Append-only records (movements, prices, sales, waste, batches) are shared read-only.
   const b = cache.get(today)!;
-  return { ...b, locations: structuredClone(b.locations), users: structuredClone(b.users), suppliers: structuredClone(b.suppliers), items: structuredClone(b.items),
+  return { ...b, locations: structuredClone(b.locations), brands: structuredClone(b.brands || []), users: structuredClone(b.users), suppliers: structuredClone(b.suppliers), items: structuredClone(b.items),
     supplierItems: structuredClone(b.supplierItems), merges: [], prices: [...b.prices], menu: structuredClone(b.menu), recipes: structuredClone(b.recipes),
     movements: [...b.movements], transfers: structuredClone(b.transfers), sales: [...b.sales], counts: structuredClone(b.counts), waste: [...b.waste], batches: [...b.batches],
     invoices: structuredClone(b.invoices), orders: [], policy: structuredClone(b.policy), quotes: [...b.quotes], posEvents: [...b.posEvents], plannedEvents: [], portionChecks: [...b.portionChecks] };

@@ -1,12 +1,14 @@
 // Platform routes: sign-in (OIDC / Cloudflare Access), integration hooks, provider switching and tests, pilot data import,
 // the accounting journal, and the production-readiness report shown on the Platform screen.
 import { aiAllowed, limitsFor, usageReport } from './aiusage.ts';
+import { accessFor, applyAccess, recordSignIn } from './access.ts';
+import { overLimit, planOf, usageOf } from './plans.ts';
 import { can, Denied, require } from './auth.ts';
 import { costRun } from './cost.ts';
 import { DEFAULT_GL, EVENT_TYPES, channels, emit, journal, jsonInvoice, parseUbl, signBody, validatePos, verifyBody, type HooksEnv } from './integrations.ts';
 import { buildInvoice, validate, type Extraction } from './invoice.ts';
 import { CATALOG, capabilityReport, configured, probe, type Capability, type EmbedEnv, type VisionEnv } from './llm.ts';
-import { authMode, authProblems, oidcConfig, oidcFinish, oidcStart, roleMap, sessionFor, userFromClaims, type AuthEnv, safeReturn } from './sso.ts';
+import { authMode, authProblems, oidcConfig, oidcFinish, oidcStart, roleMap, sessionFor, userFromClaims, type AuthEnv, safeReturn, emailOf, hasMfa, mfaProblem, ssoId } from './sso.ts';
 import { audit, now, putInvoice, readMaster, sandbox as findSandbox, tenantSandbox, uid, writeMaster } from './store.ts';
 import { IMPORT_KINDS, masterGaps, tenantBase, TEMPLATES, validateImport, type ImportKind, type Master } from './tenant.ts';
 import type { Data, Policy, User } from './types.ts';
@@ -49,8 +51,21 @@ export async function authRoutes(req: Request, env: PlatformEnv, url: URL): Prom
   if (p === '/api/auth/callback') {
     try {
       const { claims, returnTo } = await oidcFinish(env, url.origin, url.searchParams, cookieOf(req, 'kulfa_oidc'));
-      const user = userFromClaims(env, claims);
-      if (!user) return new Response('Your account has no Kulfa role yet. Ask the administrator to add your group to ROLE_MAP.', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      const text = (msg: string, status = 403) => new Response(msg, { status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      // The identity provider authenticates; the administrator's access list can invite, change or remove (S-4).
+      const sb = tenantId(env), email = emailOf(claims), mapped = userFromClaims(env, claims);
+      const acc = await accessFor(env.DB, sb, mapped?.id || ssoId(claims), email);
+      if (acc && !acc.active) return text('Your Kulfa access was removed by the administrator.');
+      const base = mapped || (acc?.role ? { id: ssoId(claims), name: String(claims.name || email || ''), role: acc.role, locations: acc.locations || [] } : null);
+      const user = base ? applyAccess(base, acc) : null;
+      if (!user) return text('Your account has no Kulfa role yet. Ask the administrator to invite you or to add your group to ROLE_MAP.');
+      const mfa = hasMfa(claims), why = mfaProblem(env, user.role, claims);
+      if (why) return text(why);
+      if (!acc?.last_seen) { const full = overLimit(planOf(env), await usageOf(env.DB, sb, { locations: [], users: [] }), 'users'); if (full) return text(full); }
+      // An accepted invitation becomes the person's own row (their company id), keeping the role the administrator chose.
+      if (acc?.user_id.startsWith('INVITE:')) await env.DB.prepare("UPDATE user_access SET user_id = ?, source = 'invited' WHERE sb = ? AND user_id = ?").bind(user.id, sb, acc.user_id).run();
+      await recordSignIn(env.DB, sb, user, email, mfa, new Date().toISOString());
+      Object.assign(user, { email, mfa });
       const h = new Headers({ location: safeReturn(returnTo) });
       h.append('set-cookie', sessionCookie('kulfa_session', await sessionFor(env, user), 3600 * Number(env.SESSION_HOURS || 8)));
       h.append('set-cookie', sessionCookie('kulfa_oidc', '', 0));
@@ -243,6 +258,8 @@ export async function platformRoutes(c: Ctx): Promise<Response | null> {
     const v = validateImport(kind, String(b.csv || ''), master);
     if (!b.commit || v.errors.length) return J({ kind, valid: v.rows.length, errors: v.errors.slice(0, 100), committed: false, preview: v.rows.slice(0, 5) });
     if (!tenant) return J({ kind, valid: v.rows.length, errors: [], committed: false, note: 'Validated against the demo data. Committing is available when DATA_SOURCE=tenant (pilot).' });
+    const lim = planOf(env).locations;
+    if (kind === 'locations' && lim != null && v.rows.length > lim) return J({ kind, valid: v.rows.length, errors: [{ row: 0, error: `The ${planOf(env).en} plan allows ${lim} locations; this file has ${v.rows.length}. Ask your provider to change the plan.` }], committed: false }, 429);
     await db.batch([writeMaster(db, S, kind, v.rows, user.id), audit(db, S, user, 'master_imported', 'import', kind, { rows: v.rows.length })]);
     return J({ kind, valid: v.rows.length, errors: [], committed: true });
   }

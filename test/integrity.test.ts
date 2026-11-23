@@ -41,9 +41,14 @@ test('Estimated cost uses the catalogue list prices; limits come from the compan
   assert.equal(Math.round(estimateUsd({ capability: 'vision', model: 'claude-sonnet-5-5', provider: 'anthropic', input: 1_000_000, output: 100_000 }) * 100) / 100, 3);
   assert.equal(estimateUsd({ capability: 'llm', model: 'anything', provider: 'fake', input: 1e6, output: 1e6 }), 0);
   assert.equal(Math.round(estimateUsd({ capability: 'speech', model: 'gpt-4o-mini-transcribe', provider: 'openai', input: 600, output: 0 }) * 1000) / 1000, 0.03);
-  assert.deepEqual(limitsFor({}), { daily_calls: 150, monthly_usd: null });
-  assert.deepEqual(limitsFor({ AI_TENANT_DAILY_CAP: '500', AI_TENANT_MONTHLY_USD: '40' }), { daily_calls: 500, monthly_usd: 40 });
-  assert.deepEqual(limitsFor({ AI_TENANT_MONTHLY_USD: '40' }, { ai_limits: { daily_calls: 20, monthly_usd: null } }), { daily_calls: 20, monthly_usd: null });
+  const E = { TENANT_PLAN: 'enterprise' };
+  assert.deepEqual(limitsFor(E), { daily_calls: 150, monthly_usd: null });
+  assert.deepEqual(limitsFor({ ...E, AI_TENANT_DAILY_CAP: '500', AI_TENANT_MONTHLY_USD: '40' }), { daily_calls: 500, monthly_usd: 40 });
+  assert.deepEqual(limitsFor({ ...E, AI_TENANT_MONTHLY_USD: '40' }, { ai_limits: { daily_calls: 20, monthly_usd: null } }), { daily_calls: 20, monthly_usd: null });
+  // The plan caps the budget: a pilot company (USD 50) cannot set itself 500, and "no budget" means the plan's.
+  assert.equal(limitsFor({ TENANT_PLAN: 'pilot' }, { ai_limits: { monthly_usd: 500 } }).monthly_usd, 50);
+  assert.equal(limitsFor({ TENANT_PLAN: 'pilot' }, { ai_limits: { monthly_usd: null } }).monthly_usd, 50);
+  assert.equal(limitsFor({ TENANT_PLAN: 'standard' }, { ai_limits: { monthly_usd: 20 } }).monthly_usd, 20);
 });
 
 // --- Company isolation of the generated demo base ------------------------------------------------------------------

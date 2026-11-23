@@ -17,10 +17,18 @@ export async function dashboardsRoutes(c: Ctx): Promise<Response | null> {
   if (p === '/api/overview') {
     require(user, 'view_group');
     const g = groupRun(d);
-    const branches = g.runs.filter((r) => r.kind === 'branch').map((r) => ({ location: r.location_id, name: name(r.location_id), net_sales: r.net_sales, ...r.totals, confidence: r.confidence, gaps: r.gaps.length, top: drivers(d, r, 3) }));
+    const brand = url.searchParams.get('brand');
+    if (brand && !(d.brands || []).some((b) => b.id === brand)) return bad('Unknown brand');
+    const branches = g.runs.filter((r) => r.kind === 'branch' && (!brand || loc(r.location_id)?.brand_id === brand)).map((r) => ({ location: r.location_id, name: name(r.location_id), brand_id: loc(r.location_id)?.brand_id ?? null, net_sales: r.net_sales, ...r.totals, confidence: r.confidence, gaps: r.gaps.length, top: drivers(d, r, 3) }));
+    // Company → brand → branch: each brand's branches added up (shared sites such as the warehouse stay at company level).
+    const brands = (d.brands || []).map((b) => {
+      const rs = g.runs.filter((r) => r.kind === 'branch' && loc(r.location_id)?.brand_id === b.id), net = rs.reduce((a, r) => a + r.net_sales, 0);
+      const act = rs.reduce((a, r) => a + r.totals.actual_value, 0), theo = rs.reduce((a, r) => a + r.totals.theo_value, 0);
+      return { id: b.id, name_en: b.name_en, name_ar: b.name_ar, branches: rs.length, net_sales: Math.round(net * 100) / 100, actual_pct: net ? Math.round(act / net * 1e4) / 100 : null, theo_pct: net ? Math.round(theo / net * 1e4) / 100 : null, variance_value: Math.round((act - theo) * 100) / 100 };
+    });
     const ck = g.runs.find((r) => r.kind === 'kitchen') || null;
     const coverage = recipeCoverage(d);
-    return ok({ finality: finality(d), period: [d.period_from, d.period_to], valuation: (ck || g.runs[0])?.method.label ?? '', group: { net_sales: g.net_sales, actual_pct: g.actual_pct, theo_pct: g.theo_pct, variance_value: g.variance_value, note: g.note }, branches,
+    return ok({ finality: finality(d), brands, brand: brand || null, period: [d.period_from, d.period_to], valuation: (ck || g.runs[0])?.method.label ?? '', group: { net_sales: g.net_sales, actual_pct: g.actual_pct, theo_pct: g.theo_pct, variance_value: g.variance_value, note: g.note }, branches,
       kitchen: ck ? { location: ck.location_id, variance_value: ck.totals.variance_value, top: drivers(d, ck, 3) } : null,
       kpis: { confirmation: confirmationStats(d, d.period_from, d.period_to), overdue_transfers: overdue(d, `${d.today}T12:00:00`, d.policy.transfer_sla_hours).length,
         invoices_in_review: d.invoices.filter((i) => i.status === 'review').length, active_items: d.items.filter((i) => i.status === 'active' && i.kind === 'raw').length,

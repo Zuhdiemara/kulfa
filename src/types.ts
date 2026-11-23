@@ -2,7 +2,8 @@
 export type Role = 'ceo' | 'cost_controller' | 'procurement' | 'warehouse' | 'branch_manager' | 'receiver' | 'driver' | 'kitchen' | 'admin';
 export type T = { en: string; ar: string };
 
-export interface Location { id: string; kind: 'warehouse' | 'kitchen' | 'branch'; name_en: string; name_ar: string }
+export interface Location { id: string; kind: 'warehouse' | 'kitchen' | 'branch'; name_en: string; name_ar: string; /** Brand of a branch (company → brand → branch); null = shared site (warehouse, kitchen). */ brand_id?: string | null }
+export interface Brand { id: string; name_en: string; name_ar: string }
 export interface User { id: string; name: string; role: Role; locations: string[] } // ['*'] = every location
 export interface Supplier {
   id: string; name_en: string; name_ar: string; terms: 'credit' | 'cash'; lead_days: number; vat_registered: boolean; active: boolean; direct?: boolean;
@@ -93,6 +94,8 @@ export interface Policy {
   gl?: Partial<Record<'inventory' | 'cogs_food' | 'waste' | 'variance' | 'transit_loss', string>>;
   /** This company's AI limits (default from the deployment: AI_TENANT_DAILY_CAP, AI_TENANT_MONTHLY_USD). */
   ai_limits?: { daily_calls?: number; monthly_usd?: number | null };
+  /** Restaurant business template applied at onboarding (src/templates.ts) and the module switches it set. */
+  business_type?: string; modules?: Record<string, boolean>;
 }
 
 export interface PeriodClose { id: string; period_from: string; period_to: string; status: 'closed' | 'reopened'; closed_by: string; closed_at: string; note?: string | null; warnings?: string[]; reopened_by?: string | null; reopened_at?: string | null; reopen_reason?: string | null; version?: number }
@@ -103,7 +106,7 @@ export interface Data {
   /** First day of the transaction history held in memory (older data is summarised in the database). */
   history_from?: string;
   receipts?: GoodsReceipt[]; payments?: SupplierPayment[]; returns?: SupplierReturn[];
-  locations: Location[]; users: User[]; suppliers: Supplier[]; items: Item[]; supplierItems: SupplierItem[]; merges: MergeProposal[];
+  locations: Location[]; brands?: Brand[]; users: User[]; suppliers: Supplier[]; items: Item[]; supplierItems: SupplierItem[]; merges: MergeProposal[];
   prices: PricePoint[]; menu: MenuItem[]; recipes: Recipe[]; movements: Movement[]; transfers: Transfer[]; sales: Sale[];
   counts: Count[]; waste: Waste[]; batches: Batch[]; invoices: Invoice[]; orders: PurchaseOrder[]; policy: Policy;
   /** Supplier price quotes (not purchases): used for benchmarking, never for valuation. */

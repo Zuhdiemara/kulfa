@@ -1,5 +1,6 @@
 // Kulfa demo API (Cloudflare Worker + D1). Every route resolves the visitor's sandbox and demo persona, checks the
 // role and location on the server, and writes an audit event with every change.
+import { planCheck } from './saas.ts';
 import { poCandidates } from '../procurement.ts';
 import { aiAllowed } from '../aiusage.ts';
 import { semanticMatch } from '../matching.ts';
@@ -26,6 +27,7 @@ export async function invoicesRoutes(c: Ctx): Promise<Response | null> {
     const b = await body(req);
     const location = b.location || (b.sample && SAMPLES[b.sample]?.location) || user.locations[0];
     require(user, 'invoice_upload', location === '*' ? null : location);
+    const limit = await planCheck(c, 'invoices'); if (limit) return json({ error: limit, code: 'plan_limit' }, 429, headers);
     if (!loc(location)) return bad('Choose a location for this invoice');
     let ex: import('../invoice.ts').Extraction | null = null, hash: string | null = null, docId = uid('DOC'), stmts: D1PreparedStatement[] = [];
     if (b.sample) {
