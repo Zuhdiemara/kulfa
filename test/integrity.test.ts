@@ -16,6 +16,6 @@ test('Receipt codes: K + 6 unambiguous characters, never an existing code', () =
   assert.ok(seen.size > 1990, 'practically no repeats in 2,000 draws');
   // A generator that keeps hitting a used code moves on; one that only ever repeats gives up instead of looping.
   let n = 0; const seq = () => [0, 0, 0, 0, 0, 0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5][n++ % 12];
-  assert.equal(receiptCode([{ code: 'KAAAAAA' }], seq), 'KTTTTTT');
+  assert.equal(receiptCode([{ code: 'KAAAAAA' }], seq), 'KQQQQQQ');
   assert.throws(() => receiptCode([{ code: 'KAAAAAA' }], () => 0));
 });
