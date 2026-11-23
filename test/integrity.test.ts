@@ -19,3 +19,29 @@ test('Receipt codes: K + 6 unambiguous characters, never an existing code', () =
   assert.equal(receiptCode([{ code: 'KAAAAAA' }], seq), 'KQQQQQQ');
   assert.throws(() => receiptCode([{ code: 'KAAAAAA' }], () => 0));
 });
+
+// --- AI usage per company (C-5, AI-4) ---------------------------------------------------------------------------------
+import { complete, vision } from '../src/llm.ts';
+import { estimateUsd, limitsFor } from '../src/aiusage.ts';
+
+test('Every model call is metered: provider tokens when given, an estimate otherwise; failures counted', async () => {
+  const recs: any[] = [];
+  const fake = async () => ({ text: '{"ok":true}', model: 'claude-haiku-5-5', provider: 'anthropic', usage: { input: 1200, output: 80 } });
+  await complete({ FAKE_LLM: fake as any, METER: (r) => recs.push(r) })([{ role: 'user', content: 'x'.repeat(400) }]);
+  assert.equal(recs.length, 1); assert.equal(recs[0].input, 1200); assert.equal(recs[0].estimated, false);
+  await complete({ FAKE_LLM: (async () => ({ text: 'abcd'.repeat(10), model: 'm' })) as any, METER: (r) => recs.push(r) })([{ role: 'user', content: 'x'.repeat(400) }]);
+  assert.equal(recs[1].input, 100); assert.equal(recs[1].output, 10); assert.equal(recs[1].estimated, true);
+  // A vision chain where every provider fails is recorded once as an error.
+  const f = (async () => new Response('{}', { status: 500 })) as any;
+  await vision({ VISION_CHAIN: 'openai', OPENAI_API_KEY: 'k', METER: (r) => recs.push(r) }, 'read', 'image/png', 'AA', f);
+  assert.equal(recs[2].ok, false); assert.equal(recs[2].capability, 'vision');
+});
+
+test('Estimated cost uses the catalogue list prices; limits come from the company policy, then the deployment', () => {
+  assert.equal(Math.round(estimateUsd({ capability: 'vision', model: 'claude-sonnet-5-5', provider: 'anthropic', input: 1_000_000, output: 100_000 }) * 100) / 100, 3);
+  assert.equal(estimateUsd({ capability: 'llm', model: 'anything', provider: 'fake', input: 1e6, output: 1e6 }), 0);
+  assert.equal(Math.round(estimateUsd({ capability: 'speech', model: 'gpt-4o-mini-transcribe', provider: 'openai', input: 600, output: 0 }) * 1000) / 1000, 0.03);
+  assert.deepEqual(limitsFor({}), { daily_calls: 150, monthly_usd: null });
+  assert.deepEqual(limitsFor({ AI_TENANT_DAILY_CAP: '500', AI_TENANT_MONTHLY_USD: '40' }), { daily_calls: 500, monthly_usd: 40 });
+  assert.deepEqual(limitsFor({ AI_TENANT_MONTHLY_USD: '40' }, { ai_limits: { daily_calls: 20, monthly_usd: null } }), { daily_calls: 20, monthly_usd: null });
+});

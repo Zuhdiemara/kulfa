@@ -1,5 +1,6 @@
 // Kulfa demo API (Cloudflare Worker + D1). Every route resolves the visitor's sandbox and demo persona, checks the
 // role and location on the server, and writes an audit event with every change.
+import { aiAllowed } from '../aiusage.ts';
 import { briefMessage } from '../ai/message.ts';
 import { countPlan } from '../ai/countplan.ts';
 import { parseBooking } from '../ai/events.ts';
@@ -18,7 +19,7 @@ import { semanticMatch } from '../matching.ts';
 import { transcribe } from '../llm.ts';
 import { can, Denied, require, sees, visibleLocations } from '../auth.ts';
 import { addDays } from '../dates.ts';
-import { aiBudget, audit, now, uid } from '../store.ts';
+import { audit, now, uid } from '../store.ts';
 import { body } from '../shared.ts';
 import type { Ctx } from './ctx.ts';
 
@@ -27,7 +28,7 @@ export async function aiRoutes(c: Ctx): Promise<Response | null> {
   const { req, env, url, p, M, d, user, db, S, at, ok, bad, loc, name, headers, waitUntil } = c;
   // --- AI features (each has a rules-only path; models only draft, and their output is validated) ------------------------
   if (p.startsWith('/api/ai/')) {
-    const aiOn = async () => !url.searchParams.get('rules_only') && (await aiBudget(db, Number(env.AI_DAILY_CAP || 150)));
+    const aiOn = async () => !url.searchParams.get('rules_only') && (await aiAllowed(db, env, S, d.policy));
     const aiEnv = async () => ({ ...env, AI_OFF: !(await aiOn()) });
     const lang = url.searchParams.get('lang') === 'ar' ? 'ar' : 'en';
     const locParam = (fallbackKinds = ['branch']) => { const l = url.searchParams.get('loc') || visibleLocations(user, d.locations.filter((x) => fallbackKinds.includes(x.kind)).map((x) => x.id))[0]; if (!l || !loc(l)) throw new Denied('Choose a location'); if (!sees(user, l)) throw new Denied('This location is outside your access.'); return l; };

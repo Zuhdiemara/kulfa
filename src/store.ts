@@ -139,13 +139,6 @@ export async function purge(db: D1Database, hours: number, keep: string[] = []) 
   return deleted;
 }
 
-/** A daily cap on model calls across all visitors, so the free tiers are never exceeded (the rules answer instead). */
-export async function aiBudget(db: D1Database, cap: number): Promise<boolean> {
-  const day = new Date().toISOString().slice(0, 10);
-  const r = await db.prepare('INSERT INTO ai_usage (day, calls) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET calls = calls + 1 RETURNING calls').bind(day).first<{ calls: number }>();
-  return (r?.calls ?? 0) <= cap;
-}
-
 // --- Pilot tenant -------------------------------------------------------------------------------------------------------
 /** The tenant's sandbox row (kind 'tenant'): created once, never purged. Its "today" is the real date on every request. */
 export async function tenantSandbox(db: D1Database, id: string, today: string): Promise<Sandbox> {
