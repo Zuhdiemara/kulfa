@@ -34,6 +34,7 @@ export async function procurementRoutes(c: Ctx): Promise<Response | null> {
       supplier_link: links && ['sent', 'confirmed'].includes(o.status) ? await supplierLink(env, url.origin, S, o.id) : null }))),
       suppliers: d.suppliers.filter((s) => s.active).map((s) => ({ id: s.id, name_en: s.name_en, name_ar: s.name_ar, terms: s.terms, direct: !!s.direct, lead_days: s.lead_days })),
       locations: d.locations.filter((l) => sees(user, l.id)).map((l) => ({ id: l.id, name_en: l.name_en, name_ar: l.name_ar, kind: l.kind })),
+      items: d.items.filter((i) => i.status === 'active' && i.kind === 'raw').map((i) => ({ id: i.id, name_en: i.name_en, name_ar: i.name_ar, unit: i.base_unit, supplier: i.default_supplier ?? null })),
       can: { create: can(user, 'po_create'), approve: can(user, 'recommend_approve'), receive: can(user, 'po_receive') } });
   }
   if (p === '/api/purchase-orders' && M === 'POST') {
