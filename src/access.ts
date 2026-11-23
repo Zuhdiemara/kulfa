@@ -7,8 +7,9 @@ export interface AccessRow { user_id: string; email: string | null; name: string
 const row = (r: any): AccessRow => ({ ...r, active: !!r.active, mfa: !!r.mfa, locations: r.locations ? JSON.parse(r.locations) : null });
 
 export async function accessFor(db: D1Database, sb: string, userId: string, email?: string | null): Promise<AccessRow | null> {
-  const r = await db.prepare('SELECT * FROM user_access WHERE sb = ? AND (user_id = ? OR (? IS NOT NULL AND email = ?)) ORDER BY CASE WHEN user_id = ? THEN 0 ELSE 1 END LIMIT 1')
-    .bind(sb, userId, email ?? null, (email || '').toLowerCase(), userId).first<any>();
+  // An empty email never matches (emails are stored lower-case or null). Plain comparisons keep the SQL portable.
+  const r = await db.prepare("SELECT * FROM user_access WHERE sb = ? AND (user_id = ? OR (email = ? AND email <> '')) ORDER BY CASE WHEN user_id = ? THEN 0 ELSE 1 END LIMIT 1")
+    .bind(sb, userId, (email || '').toLowerCase(), userId).first<any>();
   return r ? row(r) : null;
 }
 /** The person after the administrator's decisions; null when access was removed. */
