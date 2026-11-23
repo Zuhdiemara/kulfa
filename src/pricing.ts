@@ -109,7 +109,7 @@ export const COMPONENTS: Component[] = [
     { id: 'd1-tt', name: 'D1 Time Travel (30 days) + encrypted nightly export to R2', cost: () => [0, 2], price: 'Included in Workers Paid; R2 storage at $0.015/GB-month', residency: 'Outside KSA', basis: 'estimate', source: 'https://developers.cloudflare.com/d1/reference/time-travel/', note: 'scripts/backup.sh', config: 'BACKUP_AGE_RECIPIENT' },
     { id: 'pitr', name: 'Managed PostgreSQL point-in-time recovery + regional bucket', cost: () => [5, 30], price: 'Part of the managed database; storage per GB', residency: 'Saudi Arabia', basis: 'estimate', source: '', note: 'With the KSA hosting options.', config: '' },
   ] },
-  { id: 'ci', name: 'Build, test and deploy (CI/CD)', what: 'Every change runs type checks, 83 unit tests, end-to-end, pilot and browser tests.', pick: { pilot: 'gha', production: 'gha', ksa: 'gha' }, options: [
+  { id: 'ci', name: 'Build, test and deploy (CI/CD)', what: 'Every change runs type checks, the unit tests, the HTTP suites on D1 and on PostgreSQL, browser and accessibility tests, a secret scan and a dependency audit.', pick: { pilot: 'gha', production: 'gha', ksa: 'gha' }, options: [
     { id: 'gha', name: 'GitHub Actions', cost: () => [0, 10], price: 'Free minutes for private repositories, then per minute', residency: 'Outside KSA', basis: 'estimate', source: 'https://github.com/pricing', note: 'Only code and test data pass through CI, never client data.', config: '.github/workflows/ci.yml' },
   ] },
 ];

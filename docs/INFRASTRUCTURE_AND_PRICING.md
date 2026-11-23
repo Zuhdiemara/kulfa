@@ -44,15 +44,15 @@ Rules that do not change with the infrastructure: the cost engine computes every
 <!-- pricing:start -->
 ## Assumed volumes
 
-| | Pilot | Production |
-|---|---|---|
-| Locations (branches + kitchen + warehouse) | 4 | 17 |
-| Users | 25 | 120 |
-| Supplier invoices read per month | 1500 | 9000 |
-| AI answers and messages per month | 3000 | 18000 |
-| Voice logging, hours per month | 8 | 40 |
-| Notifications per month | 300 | 2000 |
-| New invoice files, GB per month | 0.75 | 4.5 |
+| | Pilot | Production | Growth (service) | Enterprise (service) |
+|---|---|---|---|---|
+| Locations (branches + kitchen + warehouse) | 4 | 17 | 85 | 454 |
+| Users | 25 | 120 | 600 | 3200 |
+| Supplier invoices read per month | 1500 | 9000 | 45000 | 240000 |
+| AI answers and messages per month | 3000 | 18000 | 90000 | 480000 |
+| Voice logging, hours per month | 8 | 40 | 200 | 1067 |
+| Notifications per month | 300 | 2000 | 10000 | 53333 |
+| New invoice files, GB per month | 0.75 | 4.5 | 22.5 | 120 |
 
 Tokens per call: invoice read 2500 in / 800 out; answer 3000 in / 500 out. Prompt caching (Claude, OpenAI) would lower the input share further; it is not counted.
 
@@ -63,8 +63,14 @@ Tokens per call: invoice read 2500 in / 800 out; answer 3000 in / 500 out. Promp
 | Pilot on Cloudflare | $36–65 | 137–246 | 0 of 12 | — |
 | Production on Cloudflare | $197–224 | 738–839 | 0 of 12 | Foodics API (or the client’s POS) → signed hook |
 | Production hosted in the Kingdom | $412–812 | 1,547–3,047 | 6 of 12 | Model hosted in the Kingdom (OCI Generative AI Riyadh, or an open model on a KSA GPU server); Vision model hosted in the Kingdom; Embedding model hosted in the Kingdom; Foodics API (or the client’s POS) → signed hook |
+| Growth (75 branches) on Cloudflare | $823–850 | 3,086–3,187 | 0 of 12 | Foodics API (or the client’s POS) → signed hook |
+| Growth (75 branches) in the Kingdom | $948–1698 | 3,555–6,368 | 6 of 12 | Model hosted in the Kingdom (OCI Generative AI Riyadh, or an open model on a KSA GPU server); Vision model hosted in the Kingdom; Embedding model hosted in the Kingdom; Foodics API (or the client’s POS) → signed hook |
+| Enterprise (400 branches) on Cloudflare | $4236–4263 | 15,886–15,988 | 0 of 12 | Foodics API (or the client’s POS) → signed hook |
+| Enterprise (400 branches) in the Kingdom | $3112–5662 | 11,669–21,231 | 6 of 12 | Model hosted in the Kingdom (OCI Generative AI Riyadh, or an open model on a KSA GPU server); Vision model hosted in the Kingdom; Embedding model hosted in the Kingdom; Foodics API (or the client’s POS) → signed hook |
 
-One-off costs are not in these totals: the in-Kingdom port (estimated 3–5 engineering weeks), the POS relay, the penetration test, and onboarding.
+Growth and enterprise volumes are planning profiles for running Kulfa as a service across many companies (scaled per branch from the production profile), not a client's numbers. In-Kingdom hosting is sized in tiers by locations and is an estimate until the provider's calculator is run; in-Kingdom AI needs a quote and is not in the totals.
+
+One-off costs are not in these totals: setting up the first in-Kingdom environment (about 1–2 weeks; the container and PostgreSQL path is built and tested), the POS relay, the penetration test, and onboarding.
 
 ## Every component and every option
 
@@ -76,9 +82,9 @@ Runs the API and screens, stores the ledger and master data, keeps invoice files
 
 | Option | Price | Pilot / month | Production / month | Data in | Basis | Switch with | Notes |
 |---|---|---|---|---|---|---|---|
-| Cloudflare Workers Paid + D1 + R2 ★ pilot, production | $5/month base (10M requests, 30M CPU-ms included); D1 storage $0.75/GB-month beyond the included amount; R2 $0.015/GB-month, no egress fees | $5 | $5.26 | Outside KSA | [vendor page](https://developers.cloudflare.com/workers/platform/pricing/) | `wrangler.jsonc → env.pilot / env.production` | What the demo runs on today; lowest operating effort. D1 and R2 have no Saudi region, so it fits only if the client’s PDPL assessment allows processing outside the Kingdom. |
-| Google Cloud Dammam (me-central2): Cloud Run + Cloud SQL PostgreSQL (HA) + Cloud Storage ★ KSA | Bought through CNTXT for KSA billing addresses; Cloud Run ≈ $0.000018/vCPU-s and Cloud SQL priced per region (calculator) | $350–700 | $350–700 | Saudi Arabia | [our estimate](https://docs.cloud.google.com/docs/dammam-region-access) | — | In-Kingdom data. Needs a one-off port: D1 → PostgreSQL adapter, R2 → Cloud Storage, cron → Cloud Scheduler (estimated 3–5 engineering weeks). Gemini is not offered in Dammam, so pair with an in-Kingdom model endpoint. |
-| Oracle Cloud Riyadh or Jeddah: containers + Autonomous/PostgreSQL + Object Storage | Oracle states global pricing in its Saudi regions; use the OCI cost estimator | quote | quote | Saudi Arabia | [quote needed](https://www.oracle.com/sa/cloud/cloud-regions/riyadh/) | — | In-Kingdom data, and OCI Generative AI is available in Riyadh (since Aug 2025), so hosting and AI can stay in one KSA provider. Same one-off port as Google Cloud. |
+| Cloudflare Workers Paid + D1 + R2 ★ pilot, production | $5/month base (10M requests, 30M CPU-ms included), then $0.30 per million requests and $0.02 per million CPU-ms; D1 storage $0.75/GB-month beyond 5 GB; R2 $0.015/GB-month, no egress fees | $5 | $5.26 | Outside KSA | [vendor page](https://developers.cloudflare.com/workers/platform/pricing/) | `wrangler.jsonc → env.pilot / env.production` | What the demo runs on today; lowest operating effort. D1 and R2 have no Saudi region, so it fits only if the client’s PDPL assessment allows processing outside the Kingdom. One D1 database holds up to 10 GB: a very large company moves to the PostgreSQL path. |
+| Google Cloud Dammam (me-central2): Cloud Run + Cloud SQL PostgreSQL (HA) + Cloud Storage ★ KSA | Bought through CNTXT for KSA billing addresses; Cloud Run ≈ $0.000018/vCPU-s and Cloud SQL priced per region (calculator); sized in tiers by locations | $350–700 | $350–700 | Saudi Arabia | [our estimate](https://docs.cloud.google.com/docs/dammam-region-access) | — | In-Kingdom data. The container and PostgreSQL path is built and tested (server/node.ts, the same test suites pass); remaining work is provisioning, secrets and the deployment pipeline (about 1–2 weeks). Gemini is not offered in Dammam, so pair with an in-Kingdom model endpoint. |
+| Oracle Cloud Riyadh or Jeddah: containers + Autonomous/PostgreSQL + Object Storage | Oracle states global pricing in its Saudi regions; sized in the same tiers as Google Cloud until the OCI cost estimator is run | $350–700 | $350–700 | Saudi Arabia | [our estimate](https://www.oracle.com/sa/cloud/cloud-regions/riyadh/) | — | In-Kingdom data, and OCI Generative AI is available in Riyadh (since Aug 2025), so hosting and AI can stay in one KSA provider. Runs the same container (server/node.ts) with OCI Database with PostgreSQL and Object Storage (S3-compatible). |
 | Microsoft Azure Saudi Arabia East | Not generally available when checked; Microsoft targets Q4 2026 | quote | quote | Saudi Arabia | [quote needed](https://news.microsoft.com/source/emea/2026/02/microsoft-confirms-saudi-arabia-datacenter-region-available-for-customers-to-run-cloud-workloads-from-q4-2026/) | — | Attractive if the client is on Microsoft 365 and Entra ID; confirm which services (and Azure OpenAI) are live in the region before choosing it. |
 | AWS Saudi Arabia region | Announced for December 2026; Bedrock (including ALLaM) planned | quote | quote | Saudi Arabia | [quote needed](https://www.spa.gov.sa/en/N2665748) | — | Not launched when checked. Revisit at decision time. |
 
@@ -198,7 +204,7 @@ Point-in-time recovery plus encrypted nightly exports kept off the database.
 
 ### Build, test and deploy (CI/CD)
 
-Every change runs type checks, 83 unit tests, end-to-end, pilot and browser tests.
+Every change runs type checks, the unit tests, the HTTP suites on D1 and on PostgreSQL, browser and accessibility tests, a secret scan and a dependency audit.
 
 | Option | Price | Pilot / month | Production / month | Data in | Basis | Switch with | Notes |
 |---|---|---|---|---|---|---|---|
@@ -216,9 +222,9 @@ Every change runs type checks, 83 unit tests, end-to-end, pilot and browser test
 | AWS, Saudi Arabia | Announced for December 2026 | ECS/Fargate, RDS PostgreSQL, S3 | Bedrock planned, including HUMAIN's ALLaM |
 | stc center3 / Oracle Alloy sovereign cloud | Available by contract | Quote | Quote |
 
-**Port needed for any in-Kingdom option** (one-off, estimated 3–5 engineering weeks): a PostgreSQL implementation of the storage layer (`src/store.ts`; schema in `migrations/`), object storage instead of R2 (`DOCS`), a scheduler instead of the Worker cron, and a container image for the API. The domain modules (cost engine, ledger, transfers, invoices, autopilot, AI chain) have no infrastructure dependency and are reused unchanged. AI providers already switch by configuration: point `COMPAT_BASE_URL` at the in-Kingdom endpoint and set `COMPAT_IN_KINGDOM=true`.
+**In-Kingdom path (built and tested):** the same code runs as a container (`server/node.ts`, `Dockerfile`) with PostgreSQL (`src/db/pg.ts`; the D1 migrations are translated by `src/db/pgmigrate.ts`) and S3-compatible object storage (`src/db/bucket.ts`), with the Worker cron emulated in the container. Every test suite passes on PostgreSQL 17 (`docs/TESTING.md`). What remains per environment is provisioning, secrets, the deployment pipeline and monitoring (about 1–2 weeks). AI providers already switch by configuration: point `COMPAT_BASE_URL` at the in-Kingdom endpoint and set `COMPAT_IN_KINGDOM=true`. Note the Azure and AWS rows above were checked on 2026-11-22/23; re-check before deciding.
 
-**PDPL:** SDAIA's transfer rules allow processing abroad when their conditions are met (including a risk assessment). A draft amendment published for consultation on 6 October 2026 would add a duty to store personal data in the Kingdom; it was not final when checked. Kulfa's data is mostly business data (items, prices, stock), but invoices, user identities and the POS employee codes are personal data. The client's DPO decides; record the decision below.
+**PDPL:** SDAIA's transfer rules allow processing abroad when their conditions are met (including a risk assessment). A draft amendment published for consultation on 6 October 2026 would add a duty to store personal data in the Kingdom; it was not final when checked. Kulfa's data is mostly business data (items, prices, stock), but invoices, user identities and the POS employee codes are personal data. The client's DPO decides; the decisions and the records are in `docs/DATA_PROTECTION.md`.
 
 ## Sources
 

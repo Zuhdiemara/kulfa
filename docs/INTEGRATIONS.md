@@ -8,7 +8,9 @@ Every connection to the client's other systems, with its contract. Each one can 
 | In | Supplier invoices (ZATCA UBL 2.1 XML or JSON) | `POST /api/hooks/invoices` | HMAC signature with `HOOK_SECRET_INVOICES`, idempotent by `external_id` |
 | In | Master data (locations, suppliers, items, supplier wording, menu, recipes, prices, opening counts) | Platform screen → Company data import, or `POST /api/import/master` | Signed-in cost controller or administrator; dry run first |
 | In | Daily POS CSV (fallback) | Settings → POS import, `POST /api/import/pos` | Signed-in user with `policy_edit` |
-| Out | Events (invoice approved, delivery received, alert, autopilot ready, policy changed) | `EVENTS_WEBHOOK_URL` | Signed with `EVENTS_WEBHOOK_SECRET` (same scheme) |
+| Out | Events (invoices, deliveries, orders, period closes, alerts, operations alerts) | `EVENTS_WEBHOOK_URL` | Signed with `EVENTS_WEBHOOK_SECRET` (same scheme) |
+| Out / in | Supplier order link (view, confirm with quantities and a date, or decline) | `/supplier.html#t=…` → `GET/POST /api/supplier/order` | One order per link, HMAC-signed, 14 days, 30 calls a minute |
+| In | Any change from a client app (retries are safe) | `Idempotency-Key` header on POST | The first response is stored 7 days and replayed |
 | Out | WhatsApp notifications | `WHATSAPP_*` | Meta Cloud API token; approved utility template |
 | Out | Accounting journal | `GET /api/export/journal.csv` | Signed-in finance user |
 | Out | Cost lines per location | `GET /api/export/cost.csv?loc=B1` | Signed-in user |
@@ -79,7 +81,7 @@ or structured JSON:
   "data": { "invoice_id": "INV-…", "supplier_id": "S-DAIRY", "location_id": "WH", "total": 441.6, "approved_by": "SSO-…" } }
 ```
 
-Types: `invoice.approved`, `transfer.received`, `alert.created`, `autopilot.ready`, `policy.changed`, `test.ping`. `EVENTS` limits which types are sent. Events go through an outbox: a failed delivery is retried with backoff by the scheduled job and is never dropped (docs/RUNBOOK.md → Outbox recovery).
+Types: `invoice.approved`, `transfer.received`, `alert.created`, `autopilot.ready`, `policy.changed`, `period.closed`, `period.reopened`, `po.sent`, `po.confirmed`, `po.declined`, `po.received`, `ops.alert`, `test.ping`. `EVENTS` limits which types are sent. Events go through an outbox: a failed delivery is retried with backoff by the scheduled job and is never dropped (docs/RUNBOOK.md → Outbox recovery).
 
 ## Accounting journal
 
@@ -91,3 +93,17 @@ Types: `invoice.approved`, `transfer.received`, `alert.created`, `autopilot.read
 - **Another POS:** write a relay that produces the sales payload above. Kulfa needs no change.
 - **Another notification channel:** consume the signed events, or add a channel to `emit()` in `src/integrations.ts`.
 - **A document-AI service (Azure Document Intelligence, Google Document AI):** add a vision adapter that returns the same extraction shape as `parseUbl()`.
+
+## Purchase orders and the supplier link
+
+`POST /api/purchase-orders/{id}/send` returns `supplier_link`, also sent in the `po.sent` event (so the ERP or an email automation can deliver it). The supplier opens the link, sees only that order (items, quantities, prices, delivery location; no internal names), and confirms the quantities it can deliver and a date, or declines. The answer is audited against the supplier and sent as `po.confirmed` / `po.declined`. Goods are then received against the order (`POST /api/purchase-orders/{id}/receive`); only accepted, undamaged quantities enter stock at the order's cost.
+
+An e-invoice or invoice photo for that order is linked on the review screen (or with `po_id`); approval checks it against what was ordered and received (three-way match) and adds only the price, so stock is never counted twice.
+
+## Retries from client apps
+
+Send `Idempotency-Key: <8–80 letters, digits, - _ . :>` with any POST. A repeat with the same key returns the first response (header `idempotent-replay: true`) and changes nothing; a repeat while the first is still running gets 409. The web app does this for every change, and its offline queue reuses the key when it sends later.
+
+## Period lock
+
+Once a period is closed, any record dated inside it is refused, by every path: POS hook lines get a row error naming the closed period; invoice approvals get a blocking check; the database refuses anything else. Send late corrections in the open period, or ask finance to reopen the period.
