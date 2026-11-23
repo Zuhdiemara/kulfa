@@ -5,7 +5,7 @@ import { costRun } from './cost.ts';
 import { DEFAULT_GL, EVENT_TYPES, channels, emit, journal, jsonInvoice, parseUbl, signBody, validatePos, verifyBody, type HooksEnv } from './integrations.ts';
 import { buildInvoice, validate, type Extraction } from './invoice.ts';
 import { CATALOG, capabilityReport, configured, probe, type Capability, type EmbedEnv, type VisionEnv } from './llm.ts';
-import { authMode, authProblems, oidcConfig, oidcFinish, oidcStart, roleMap, sessionFor, userFromClaims, type AuthEnv } from './sso.ts';
+import { authMode, authProblems, oidcConfig, oidcFinish, oidcStart, roleMap, sessionFor, userFromClaims, type AuthEnv, safeReturn } from './sso.ts';
 import { aiBudget, audit, now, putInvoice, readMaster, sandbox as findSandbox, tenantSandbox, uid, writeMaster } from './store.ts';
 import { IMPORT_KINDS, masterGaps, tenantBase, TEMPLATES, validateImport, type ImportKind, type Master } from './tenant.ts';
 import type { Data, Policy, User } from './types.ts';
@@ -50,7 +50,7 @@ export async function authRoutes(req: Request, env: PlatformEnv, url: URL): Prom
       const { claims, returnTo } = await oidcFinish(env, url.origin, url.searchParams, cookieOf(req, 'kulfa_oidc'));
       const user = userFromClaims(env, claims);
       if (!user) return new Response('Your account has no Kulfa role yet. Ask the administrator to add your group to ROLE_MAP.', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } });
-      const h = new Headers({ location: returnTo });
+      const h = new Headers({ location: safeReturn(returnTo) });
       h.append('set-cookie', sessionCookie('kulfa_session', await sessionFor(env, user), 3600 * Number(env.SESSION_HOURS || 8)));
       h.append('set-cookie', sessionCookie('kulfa_oidc', '', 0));
       return new Response(null, { status: 302, headers: h });

@@ -74,23 +74,42 @@ export const putAlert = (db: D1Database, sb: string, a: { kind: string; location
 export const putOutbox = (db: D1Database, sb: string, type: string, payload: Record<string, unknown>): Stmt =>
   db.prepare('INSERT INTO outbox_events (sb, id, type, payload, created_at) VALUES (?,?,?,?,?)').bind(sb, uid('EV'), type, JSON.stringify(payload).slice(0, 20_000), new Date().toISOString());
 
+/** Optimistic-concurrency guard, first statement of a write batch: fails the whole batch (CHECK stale_version) when the
+ * stored version differs from the version this request read. A record that exists only in the generated demo base reads as 0. */
+export const guard = (db: D1Database, table: 'invoices' | 'transfers' | 'purchase_orders' | 'supplier_returns', sb: string, id: string, expected: number | undefined): Stmt =>
+  db.prepare(`INSERT INTO write_guards (ok) SELECT 0 WHERE COALESCE((SELECT version FROM ${table} WHERE sb = ? AND id = ?), 0) <> ?`).bind(sb, id, Number(expected || 0));
+/** True when a D1 error is a failed guard (another session changed the record first). */
+export const isStale = (e: unknown) => /stale_version/.test(String((e as any)?.message || e));
+/** True when a D1 error is the closed-period trigger. */
+export const isClosedPeriod = (e: unknown) => /period_closed/.test(String((e as any)?.message || e));
+/** True when a D1 error is a uniqueness violation. */
+export const isUnique = (e: unknown) => /UNIQUE constraint failed/.test(String((e as any)?.message || e));
+
 export function putInvoice(db: D1Database, sb: string, inv: Invoice): Stmt[] {
-  return [
+  const g = guard(db, 'invoices', sb, inv.id, inv.version), v = Number(inv.version || 0) + 1;
+  const out = [
+    g,
     db.prepare('INSERT OR REPLACE INTO invoices (sb, id, document_id, supplier_id, supplier_raw, invoice_no, invoice_date, location_id, subtotal, vat, total, status, confidence, flags, extraction, doc_hash, adapter, created_by, created_at, approved_by, approved_at, subtotal_halalas, vat_halalas, total_halalas, version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(sb, inv.id, inv.document_id ?? null, inv.supplier_id, inv.supplier_raw, inv.invoice_no, inv.invoice_date, inv.location_id, inv.subtotal, inv.vat, inv.total, inv.status, inv.confidence, JSON.stringify(inv.flags), (inv as any).extraction ? JSON.stringify((inv as any).extraction).slice(0, 20000) : null, inv.doc_hash ?? null, inv.adapter ?? null, inv.created_by, inv.created_at, inv.approved_by ?? null, inv.approved_at ?? null, halalas(inv.subtotal), halalas(inv.vat), halalas(inv.total), Number(inv.version || 0) + 1),
+      .bind(sb, inv.id, inv.document_id ?? null, inv.supplier_id, inv.supplier_raw, inv.invoice_no, inv.invoice_date, inv.location_id, inv.subtotal, inv.vat, inv.total, inv.status, inv.confidence, JSON.stringify(inv.flags), (inv as any).extraction ? JSON.stringify((inv as any).extraction).slice(0, 20000) : null, inv.doc_hash ?? null, inv.adapter ?? null, inv.created_by, inv.created_at, inv.approved_by ?? null, inv.approved_at ?? null, halalas(inv.subtotal), halalas(inv.vat), halalas(inv.total), v),
     db.prepare('DELETE FROM invoice_lines WHERE sb = ? AND invoice_id = ?').bind(sb, inv.id),
     ...inv.lines.map((l) => db.prepare('INSERT INTO invoice_lines (sb, invoice_id, line_no, source_desc, qty, unit, unit_price, line_total, item_id, factor, confidence, match_score, flags, unit_price_micros, line_total_halalas) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(sb, inv.id, l.line_no, l.source_desc, l.qty, l.unit, l.unit_price, l.line_total, l.item_id, l.factor, l.confidence, l.match_score, JSON.stringify(l.flags), micros(l.unit_price), halalas(l.line_total))),
   ];
+  inv.version = v; // a second write of the same record in this request expects the new version
+  return out;
 }
 export function putTransfer(db: D1Database, sb: string, t: Transfer): Stmt[] {
-  return [
+  const g = guard(db, 'transfers', sb, t.id, t.version), v = Number(t.version || 0) + 1;
+  const out = [
+    g,
     db.prepare('INSERT OR REPLACE INTO transfers (sb, id, code, from_loc, to_loc, status, requested_by, approved_by, allocated_by, dispatched_by, received_by, created_at, dispatched_at, received_at, sla_due, urgent, version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(sb, t.id, t.code, t.from_loc, t.to_loc, t.status, t.requested_by ?? null, t.approved_by ?? null, t.allocated_by ?? null, t.dispatched_by ?? null, t.received_by ?? null, t.created_at, t.dispatched_at ?? null, t.received_at ?? null, t.sla_due ?? null, t.urgent ? 1 : 0, Number(t.version || 0) + 1),
+      .bind(sb, t.id, t.code, t.from_loc, t.to_loc, t.status, t.requested_by ?? null, t.approved_by ?? null, t.allocated_by ?? null, t.dispatched_by ?? null, t.received_by ?? null, t.created_at, t.dispatched_at ?? null, t.received_at ?? null, t.sla_due ?? null, t.urgent ? 1 : 0, v),
     db.prepare('DELETE FROM transfer_lines WHERE sb = ? AND transfer_id = ?').bind(sb, t.id),
     ...t.lines.map((l) => db.prepare('INSERT INTO transfer_lines (sb, transfer_id, item_id, qty_requested, qty_allocated, qty_dispatched, qty_received, qty_damaged, note) VALUES (?,?,?,?,?,?,?,?,?)')
       .bind(sb, t.id, l.item_id, l.qty_requested, l.qty_allocated, l.qty_dispatched, l.qty_received, l.qty_damaged, l.note ?? null)),
   ];
+  t.version = v;
+  return out;
 }
 export const putItem = (db: D1Database, sb: string, i: Item): Stmt =>
   db.prepare('INSERT OR REPLACE INTO items (sb, id, name_en, name_ar, category, base_unit, kind, status, merged_into, pack_size, moq, shelf_days, default_supplier, effective_to) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')

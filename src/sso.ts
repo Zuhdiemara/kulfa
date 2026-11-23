@@ -107,6 +107,8 @@ export async function oidcConfig(env: AuthEnv) {
   return discovery.get(iss);
 }
 const rand = (n = 32) => b64u(crypto.getRandomValues(new Uint8Array(n)));
+/** Only same-origin paths: '/x' is allowed, '//host', '/\\host' and absolute URLs are not (open-redirect guard). */
+export const safeReturn = (r: string | null | undefined) => (typeof r === 'string' && /^\/(?![\/\\])[^\s]*$/.test(r) ? r : '/');
 /** Starts sign-in: returns the provider URL to redirect to and a signed, short-lived state cookie value. */
 export async function oidcStart(env: AuthEnv, origin: string, returnTo = '/') {
   const cfg = await oidcConfig(env), verifier = rand(48), state = rand(), nonce = rand();
@@ -114,7 +116,7 @@ export async function oidcStart(env: AuthEnv, origin: string, returnTo = '/') {
   const redirect = env.OIDC_REDIRECT_URI || `${origin}/api/auth/callback`;
   const url = new URL(cfg.authorization_endpoint);
   for (const [k, v] of Object.entries({ response_type: 'code', client_id: env.OIDC_CLIENT_ID!, redirect_uri: redirect, scope: env.OIDC_SCOPES || 'openid profile email', state, nonce, code_challenge: challenge, code_challenge_method: 'S256' })) url.searchParams.set(k, v);
-  const cookie = await sign(env.SESSION_SECRET!, { state, nonce, verifier, returnTo: returnTo.startsWith('/') ? returnTo : '/', exp: Math.floor(Date.now() / 1000) + 600 });
+  const cookie = await sign(env.SESSION_SECRET!, { state, nonce, verifier, returnTo: safeReturn(returnTo), exp: Math.floor(Date.now() / 1000) + 600 });
   return { url: url.toString(), cookie };
 }
 /** Finishes sign-in: checks state, exchanges the code, verifies the id_token, maps the user. */
