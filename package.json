@@ -6,7 +6,7 @@
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc -p .",
     "check": "npm run typecheck && npm run typecheck:client && npm test",
-    "typecheck:client": "tsc --noEmit --allowJs --checkJs --module ESNext --target ES2022 --moduleResolution Bundler --lib ES2022,DOM,DOM.Iterable --skipLibCheck public/js/*.js",
+    "typecheck:client": "tsc --noEmit --allowJs --checkJs --module ESNext --target ES2022 --moduleResolution Bundler --lib ES2022,DOM,DOM.Iterable --skipLibCheck public/js/*.js public/js/views/*.js",
     "test:browser": "playwright test",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",

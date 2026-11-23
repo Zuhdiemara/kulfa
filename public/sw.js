@@ -1,8 +1,9 @@
 // Offline shell for Kulfa. Network first: after a deploy everyone gets the new code on the next load, and the cached
 // copy is used only when the network is unavailable (so HTML and scripts never mix versions while online).
 // API calls are never cached: stock and money must always come from the server.
-const CACHE = 'kulfa-shell-v2';
-const SHELL = ['/', '/css/app.css', '/js/app.js', '/js/i18n.js', '/js/icons.js', '/manifest.webmanifest', '/icons/kulfa.svg'];
+const CACHE = 'kulfa-shell-v3';
+const SHELL = ['/', '/css/app.css', '/css/themes.css', '/js/app.js', '/js/core.js', '/js/theme.js', '/js/theme-init.js', '/js/i18n.js', '/js/icons.js',
+  '/js/views/close.js', '/js/views/orders.js', '/js/views/suppliers.js', '/js/views/people.js', '/js/views/service.js', '/js/views/insights.js', '/manifest.webmanifest', '/icons/kulfa.svg'];
 
 self.addEventListener('install', (event) => event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (event) => event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('kulfa-shell-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

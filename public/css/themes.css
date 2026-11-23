@@ -1,0 +1,98 @@
+/* Kulfa looks (assessment D-1, UX-2). Aurora (app.css) is the default; this file adds Midnight (the navy / teal /
+   violet palette), Light (warm ivory) and Field (high contrast, larger targets), plus the parts the new screens use.
+   Every theme meets WCAG 2.2 AA contrast for text on its surfaces. */
+
+/* --- Midnight: Midnight Navy #101C2C, Deep Slate #17283D, Intelligent Teal #16B8A6, AI Violet #7567E8 --------------------- */
+:root[data-theme="midnight"] {
+  color-scheme: dark;
+  --bg: #101C2C; --ink: #F8FAF8; --ink2: #CBD5E1; --muted: #93A3B8; --card-solid: #17283D;
+  --sub: rgba(248, 250, 248, .04); --line: rgba(248, 250, 248, .11); --line2: rgba(248, 250, 248, .06);
+  --accent: #16B8A6; --accent2: #7567E8; --accent-bg: rgba(22, 184, 166, .14); --amber: #F4B454;
+  --blue: #A8A0FF; --blue-bg: rgba(117, 103, 232, .18);
+  --good: #27AE82; --good-bg: rgba(39, 174, 130, .16); --bad: #E56F68; --bad-bg: rgba(229, 111, 104, .16); --warn: #F4B454; --warn-bg: rgba(244, 180, 84, .15);
+  --lime: #16B8A6; --lime-ink: #04201C; --coral-ink: #fff; --saffron-ink: #2A1A00; --teal-ink: #fff;
+  --grad: linear-gradient(135deg, #16B8A6, #7567E8); --logo: linear-gradient(135deg, #16B8A6, #7567E8);
+}
+:root[data-theme="midnight"] .aurora::before { background: radial-gradient(closest-side at 25% 15%, rgba(22, 184, 166, .16), transparent), radial-gradient(closest-side at 85% 85%, rgba(117, 103, 232, .18), transparent); }
+:root[data-theme="midnight"] .card:not(.grid > .kpi), :root[data-theme="midnight"] .drawer-card, :root[data-theme="midnight"] .cmdk-box { background: linear-gradient(160deg, #1B2E45, #142236); }
+:root[data-theme="midnight"] h1 { background: linear-gradient(90deg, #F8FAF8 40%, #9FE8DE 75%, #C4BDFF); -webkit-background-clip: text; background-clip: text; }
+:root[data-theme="midnight"] button, :root[data-theme="midnight"] .q, :root[data-theme="midnight"] .steps span.on { color: #fff; box-shadow: 0 6px 20px -10px rgba(117, 103, 232, .8); }
+:root[data-theme="midnight"] .grid > .kpi:nth-child(4n+2) { background: linear-gradient(150deg, #F7C878, #F4B454); }
+:root[data-theme="midnight"] .grid > .kpi:nth-child(4n+3) { background: linear-gradient(150deg, #ED857F, #E56F68); }
+:root[data-theme="midnight"] .grid > .kpi:nth-child(4n+4) { background: linear-gradient(150deg, #8C80F0, #7567E8); }
+:root[data-theme="midnight"] .banner { color: #CFF5EF; background: linear-gradient(90deg, rgba(22, 184, 166, .16), rgba(117, 103, 232, .14)); }
+
+/* --- Light and Field share the light surfaces ----------------------------------------------------------------------------- */
+:root[data-theme="light"], :root[data-theme="field"] {
+  color-scheme: light;
+  --bg: #F8FAF8; --ink: #101C2C; --ink2: #2E3D50; --muted: #566375; --card-solid: #FFFFFF;
+  --sub: rgba(16, 28, 44, .035); --line: rgba(16, 28, 44, .14); --line2: rgba(16, 28, 44, .08);
+  --accent: #0B7C70; --accent2: #5B4FD0; --accent-bg: rgba(11, 124, 112, .1); --amber: #8A5A00;
+  --blue: #3F35B5; --blue-bg: rgba(91, 79, 208, .1);
+  --good: #146B4F; --good-bg: rgba(20, 107, 79, .1); --bad: #B3261E; --bad-bg: rgba(179, 38, 30, .09); --warn: #8A5A00; --warn-bg: rgba(244, 180, 84, .2);
+  --lime: #C8F25A; --lime-ink: #1C2400; --coral-ink: #fff; --saffron-ink: #2A1700; --teal-ink: #042A24;
+  --grad: linear-gradient(135deg, #0E8F82, #0B7C70); --logo: linear-gradient(135deg, #0E8F82, #5B4FD0);
+}
+:root[data-theme="light"] .aurora, :root[data-theme="field"] .aurora { display: none; }
+:root[data-theme="light"] .card:not(.grid > .kpi), :root[data-theme="field"] .card:not(.grid > .kpi), :root[data-theme="light"] .drawer-card, :root[data-theme="field"] .drawer-card,
+:root[data-theme="light"] .cmdk-box, :root[data-theme="field"] .cmdk-box { background: #FFFFFF; box-shadow: 0 1px 2px rgba(16, 28, 44, .06), 0 10px 30px -20px rgba(16, 28, 44, .35); }
+:root[data-theme="light"] .card .card, :root[data-theme="field"] .card .card { background: var(--sub); box-shadow: none; }
+:root[data-theme="light"] .card:hover, :root[data-theme="field"] .card:hover { border-color: rgba(16, 28, 44, .22); }
+:root[data-theme="light"] h1, :root[data-theme="field"] h1 { background: none; color: var(--ink); -webkit-text-fill-color: currentColor; }
+:root[data-theme="light"] button, :root[data-theme="field"] button, :root[data-theme="light"] .q, :root[data-theme="field"] .q, :root[data-theme="light"] .steps span.on, :root[data-theme="field"] .steps span.on { color: #fff; box-shadow: none; }
+:root[data-theme="light"] button.ghost, :root[data-theme="field"] button.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+:root[data-theme="light"] button.ghost:hover, :root[data-theme="field"] button.ghost:hover { background: rgba(16, 28, 44, .05); border-color: rgba(16, 28, 44, .3); }
+:root[data-theme="light"] :is(input, select, textarea), :root[data-theme="field"] :is(input, select, textarea) { background: #fff; color: var(--ink); }
+:root[data-theme="light"] :is(input, select, textarea):hover, :root[data-theme="field"] :is(input, select, textarea):hover { border-color: rgba(16, 28, 44, .35); }
+:root[data-theme="light"] :is(.side, .pill, kbd, .note, .steps span, .bar .track), :root[data-theme="field"] :is(.side, .pill, kbd, .note, .steps span, .bar .track) { background: rgba(16, 28, 44, .05); }
+:root[data-theme="light"] :is(.side a:hover, .list li:hover), :root[data-theme="field"] :is(.side a:hover, .list li:hover) { background: rgba(16, 28, 44, .06); border-color: rgba(16, 28, 44, .16); }
+:root[data-theme="light"] .side a.on, :root[data-theme="field"] .side a.on { background: var(--accent-bg); color: var(--accent); }
+:root[data-theme="light"] .cmdk li.sel, :root[data-theme="field"] .cmdk li.sel { color: var(--accent); background: var(--accent-bg); }
+:root[data-theme="light"] .banner, :root[data-theme="field"] .banner { color: #3D2A00; background: linear-gradient(90deg, rgba(244, 180, 84, .28), rgba(22, 184, 166, .16)); }
+:root[data-theme="light"] .ref, :root[data-theme="field"] .ref { color: #075E55; background: rgba(11, 124, 112, .1); }
+:root[data-theme="light"] .bar .tick, :root[data-theme="field"] .bar .tick { background: var(--ink); box-shadow: none; }
+:root[data-theme="light"] .skel i, :root[data-theme="field"] .skel i { background: linear-gradient(100deg, rgba(16, 28, 44, .04) 30%, rgba(16, 28, 44, .09) 50%, rgba(16, 28, 44, .04) 70%); background-size: 300% 100%; }
+:root[data-theme="light"] .grid > .kpi:nth-child(4n+3) .pill, :root[data-theme="field"] .grid > .kpi:nth-child(4n+3) .pill { background: rgba(255, 255, 255, .25); }
+:root[data-theme="light"] .grid > .kpi .pill, :root[data-theme="field"] .grid > .kpi .pill { background: rgba(0, 0, 0, .12); }
+
+/* --- Field: daylight, gloves, one hand. Black on white, bigger text and targets, no motion, no decoration -------------------- */
+:root[data-theme="field"] { --bg: #FFFFFF; --ink: #000000; --ink2: #1A1A1A; --muted: #3B3B3B; --line: rgba(0, 0, 0, .35); --line2: rgba(0, 0, 0, .2); --accent: #00574F; --grad: linear-gradient(135deg, #00574F, #00574F); }
+:root[data-theme="field"] body { font-size: 17px; }
+:root[data-theme="field"] :is(button, input, select, .side a) { min-height: 48px; font-size: 16px; }
+:root[data-theme="field"] input[type=checkbox] { width: 24px; height: 24px; min-height: 24px; }
+:root[data-theme="field"] .card:not(.grid > .kpi) { border: 2px solid var(--line); box-shadow: none; }
+:root[data-theme="field"] .grid > .kpi { background: #fff !important; color: #000 !important; border: 2px solid #000; box-shadow: none !important; }
+:root[data-theme="field"] .grid > .kpi::after { display: none; }
+:root[data-theme="field"] *, :root[data-theme="field"] *::before, :root[data-theme="field"] *::after { animation: none !important; transition: none !important; }
+:root[data-theme="field"] :focus-visible { outline: 3px solid #000; outline-offset: 2px; }
+
+/* --- Parts used by the new screens (all themes) -------------------------------------------------------------------------------- */
+.tbl-tools { margin-bottom: 10px; }
+.tbl-tools input[type=search] { flex: 1; min-width: 180px; }
+.tbl-tools details.cols { position: relative; }
+.tbl-tools details.cols > summary { cursor: pointer; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r-s); font-size: 13px; list-style: none; }
+.tbl-tools details.cols[open] > label, .tbl-tools details.cols > label { display: block; font-size: 13px; padding: 2px 4px; }
+.tbl-tools details.cols[open] { background: var(--card-solid); border-radius: var(--r-s); padding-bottom: 6px; z-index: 3; }
+th button.sort { padding: 2px 4px; border: 0; background: none; font: inherit; font-weight: 600; color: inherit; min-height: 0; }
+figure.bars { margin: 12px 0; display: grid; gap: 8px; }
+figure.bars figcaption { font-weight: 600; font-size: 14px; }
+.bar .fill.neg { background: linear-gradient(90deg, var(--bad), #FF8A6B); }
+#queue { align-self: center; }
+.check.blue { background: var(--blue-bg); color: var(--ink); }
+.check.good { background: var(--good-bg); color: var(--ink); }
+.card.on { outline: 2px solid var(--accent); }
+fieldset { border: 1px solid var(--line); border-radius: var(--r-s); padding: 8px 12px; margin: 10px 0; display: grid; gap: 4px; }
+@media (max-width: 720px) { .tbl-tools { flex-wrap: wrap; } .po-line { flex-wrap: wrap; } }
+@media (prefers-reduced-motion: reduce) { .bar .fill { transition: none; } }
+
+/* Header, toast and overlays outside the dark default */
+:root[data-theme="midnight"] .top { background: rgba(16, 28, 44, .82); }
+:root[data-theme="midnight"] .toast { background: rgba(23, 40, 61, .96); }
+:root[data-theme="light"] .top, :root[data-theme="field"] .top { background: rgba(255, 255, 255, .92); border-bottom: 1px solid var(--line); }
+:root[data-theme="light"] .toast, :root[data-theme="field"] .toast { background: #fff; color: var(--ink); box-shadow: 0 10px 30px -12px rgba(16, 28, 44, .4); }
+:root[data-theme="light"] :is(.drawer, .cmdk), :root[data-theme="field"] :is(.drawer, .cmdk) { background: rgba(16, 28, 44, .35); }
+:root[data-theme="light"] .brand .mark, :root[data-theme="field"] .brand .mark { color: #fff; box-shadow: none; }
+:root[data-theme="field"] th button.sort, :root[data-theme="light"] th button.sort { min-height: 0; border: 0; background: none; padding: 2px 0; color: inherit; font-size: inherit; }
+:root[data-theme="light"] .side a.on, :root[data-theme="field"] .side a.on { background: rgba(11, 124, 112, .08); color: #064E47; }
+:root[data-theme="light"] .side .sep, :root[data-theme="field"] .side .sep { color: var(--muted); opacity: 1; }
+:root[data-theme="field"] .side a.on { background: #E6F2F0; color: #000; outline: 2px solid #00574F; }
