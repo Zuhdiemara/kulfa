@@ -10,3 +10,6 @@ test-results/
 eval/invoices/cases/*
 !eval/invoices/cases/README.md
 eval/invoices/results/
+
+# Load and restore-drill results stay local
+eval/results/

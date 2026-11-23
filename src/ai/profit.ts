@@ -1,7 +1,7 @@
 // Profit studio: analytics that turn the cost engine's numbers into ranked, quantified actions to grow sales, cut cost
 // and waste, while guarding quality. Every estimate states its method and a confidence; nothing is promised. All figures
 // are monthly (the 28-day period scaled to 30 days) and come from records, recipes and approved prices.
-import { breakEven, cachedRuns, canonical, costRun, unitCosts, versionOn } from '../cost.ts';
+import { breakEven, cachedRuns, canonical, costRun, unitCosts, versionOn, salesAt } from '../cost.ts';
 import { addDays, daysBetween, weekday } from '../dates.ts';
 import { dailyUsage } from '../forecast.ts';
 import { positions } from '../ledger.ts';
@@ -24,7 +24,7 @@ const MAINS = new Set(['burgers', 'pizza', 'pasta', 'shawarma']);
 export function dishEconomics(d: Data, loc: string) {
   const costs = dishCosts(d);
   const qty: Record<string, number> = {};
-  for (const s of d.sales) if (s.location_id === loc && s.flag === 'normal' && s.sale_date >= d.period_from && s.sale_date <= d.period_to) qty[s.menu_item_id] = (qty[s.menu_item_id] || 0) + s.qty;
+  for (const s of salesAt(d, loc)) if (s.flag === 'normal' && s.sale_date >= d.period_from && s.sale_date <= d.period_to) qty[s.menu_item_id] = (qty[s.menu_item_id] || 0) + s.qty;
   return d.menu.map((m) => {
     const r = d.recipes.find((x) => x.menu_item_id === m.id && x.kind !== 'prep'), v = r ? versionOn(r, d.today) : null;
     if (!v) return null;
@@ -37,7 +37,7 @@ export function dishEconomics(d: Data, loc: string) {
 export function branchPnl(d: Data, loc: string) {
   const run = costRun(d, loc), dishes = dishEconomics(d, loc), k = month(d);
   const byDay: number[] = Array(7).fill(0), days: number[] = Array(7).fill(0), seen = new Set<string>();
-  for (const s of d.sales) if (s.location_id === loc && s.sale_date >= d.period_from && s.sale_date <= d.period_to && s.flag === 'normal') { byDay[weekday(s.sale_date)] += s.net; if (!seen.has(s.sale_date)) { seen.add(s.sale_date); days[weekday(s.sale_date)]++; } }
+  for (const s of salesAt(d, loc)) if (s.sale_date >= d.period_from && s.sale_date <= d.period_to && s.flag === 'normal') { byDay[weekday(s.sale_date)] += s.net; if (!seen.has(s.sale_date)) { seen.add(s.sale_date); days[weekday(s.sale_date)]++; } }
   const avgDay = run.net_sales / Math.max(1, seen.size);
   const weekdays = byDay.map((v, i) => ({ day: WD[i], avg_sales: r0(v / Math.max(1, days[i])), vs_average_pct: r1(((v / Math.max(1, days[i])) / avgDay - 1) * 100) }));
   const gp = run.net_sales - run.totals.actual_value;

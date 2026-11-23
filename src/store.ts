@@ -21,7 +21,7 @@ export async function newSandbox(db: D1Database, today: string): Promise<Sandbox
 }
 
 /** History kept in memory for forecasts and trends (days before today). Older data stays in the database and in the closes. */
-export const HISTORY_DAYS = 120;
+export const HISTORY_DAYS = 70; // 10 weeks: the period, the weekday forecasts (4 weeks + a hold-out) and the backtest
 const OPEN_TRANSFER = "('submitted','approved','allocated','dispatched','partially_received')";
 const OPEN_PO = "('draft','approved','sent','confirmed','partially_received')";
 
@@ -31,9 +31,10 @@ const OPEN_PO = "('draft','approved','sent','confirmed','partially_received')";
  * close's snapshot as the starting positions. Open work (invoices in review, open transfers and orders) always loads.
  * A monthly close therefore keeps the working set to about one period plus the history window, however old the company is.
  */
-export async function load(db: D1Database, sb: Sandbox, from?: Data, opts: { historyDays?: number } = {}): Promise<Data & { alerts: any[] }> {
+export async function load(db: D1Database, sb: Sandbox, from?: Data, opts: { historyDays?: number; light?: boolean } = {}): Promise<Data & { alerts: any[] }> {
   const d = from ?? base(sb.today);
-  const win = [addDays(sb.today, -(opts.historyDays ?? HISTORY_DAYS)), d.period_from].sort()[0];
+  // light: master data, open work and the lock only (integration hooks validate against these; no sales history).
+  const win = opts.light ? sb.today : [addDays(sb.today, -(opts.historyDays ?? HISTORY_DAYS)), d.period_from].sort()[0];
   const LOCK = "(SELECT MAX(period_to) FROM period_closes WHERE sb = ? AND status = 'closed')";
   const q = (sql: string, ...extra: unknown[]) => db.prepare(sql).bind(sb.id, ...extra);
   const invWhere = "sb = ? AND (status = 'review' OR COALESCE(invoice_date, substr(created_at, 1, 10)) >= ?)";
@@ -49,7 +50,7 @@ export async function load(db: D1Database, sb: Sandbox, from?: Data, opts: { his
     q(`SELECT * FROM invoices WHERE ${invWhere}`, win),
     q(`SELECT * FROM invoice_lines WHERE sb = ? AND invoice_id IN (SELECT id FROM invoices WHERE ${invWhere}) ORDER BY invoice_id, line_no`, sb.id, win),
     q(`SELECT * FROM transfers WHERE ${trWhere}`, win), q(`SELECT * FROM transfer_lines WHERE sb = ? AND transfer_id IN (SELECT id FROM transfers WHERE ${trWhere})`, sb.id, win),
-    q(`SELECT * FROM stock_movements WHERE sb = ? AND (${LOCK} IS NULL OR substr(event_at, 1, 10) > ${LOCK})`, sb.id, sb.id),
+    q(`SELECT * FROM stock_movements WHERE sb = ? AND (${LOCK} IS NULL OR substr(event_at, 1, 10) > ${LOCK})${opts.light ? ' AND 1 = 0' : ''}`, sb.id, sb.id),
     q('SELECT * FROM waste_events WHERE sb = ? AND at >= ?', win), q('SELECT * FROM production_batches WHERE sb = ? AND batch_date >= ?', win),
     q(`SELECT * FROM purchase_orders WHERE ${poWhere}`, win), q(`SELECT * FROM purchase_order_lines WHERE sb = ? AND po_id IN (SELECT id FROM purchase_orders WHERE ${poWhere})`, sb.id, win),
     q('SELECT * FROM sales_lines WHERE sb = ? AND sale_date >= ?', win), q('SELECT * FROM settings WHERE sb = ?'),

@@ -1,13 +1,13 @@
 // Kulfa demo API (Cloudflare Worker + D1). Every route resolves the visitor's sandbox and demo persona, checks the
 // role and location on the server, and writes an audit event with every change.
 import { permissions } from './auth.ts';
-import { versionOn } from './cost.ts';
+import { versionOn, recipeFor } from './cost.ts';
 import { type VisionEnv } from './llm.ts';
 import { now } from './store.ts';
 import type { Data } from './types.ts';
 import { appEnv, type PlatformEnv } from './platform.ts';
 
-export interface Env extends VisionEnv, PlatformEnv { DB: D1Database; ASSETS: Fetcher; AI_DAILY_CAP?: string; DEMO_RETENTION_HOURS?: string; TODAY?: string }
+export interface Env extends VisionEnv, PlatformEnv { DB: D1Database; ASSETS: Fetcher; AI_DAILY_CAP?: string; DEMO_RETENTION_HOURS?: string; TODAY?: string; HISTORY_DAYS?: string }
 export const VERSION = '1.0';
 export const json = (b: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 export const cookie = (req: Request, k: string) => (req.headers.get('cookie') || '').split(/;\s*/).find((c) => c.startsWith(`${k}=`))?.slice(k.length + 1) || null;
@@ -49,7 +49,7 @@ export function recipeCoverage(d: Data) {
   for (const s of d.sales) {
     if (s.sale_date < d.period_from || s.sale_date > d.period_to || s.flag !== 'normal') continue;
     total += s.net;
-    const r = d.recipes.find((x) => x.menu_item_id === s.menu_item_id && x.kind !== 'prep');
+    const r = recipeFor(d, s.menu_item_id);
     if (r && versionOn(r, s.sale_date)) covered += s.net; else missing.set(s.menu_item_id, (missing.get(s.menu_item_id) || 0) + s.net);
   }
   return { pct: total ? r2(covered / total * 100) : null, missing: [...missing.entries()].map(([id, net]) => ({ menu_item_id: id, name_en: d.menu.find((m) => m.id === id)?.name_en, net: r2(net) })) };

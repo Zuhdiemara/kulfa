@@ -2,7 +2,7 @@
 // same-weekday average); the better one on the last week is used. Recommendations are drafts: nothing is ordered,
 // sent or paid until an authorised person approves, and approval only creates an approved purchase order record.
 import { addDays, daysBetween, weekday } from './dates.ts';
-import { canonical, unitCosts, versionOn } from './cost.ts';
+import { canonical, recipeFor, salesAt, unitCosts, versionOn } from './cost.ts';
 import { positions } from './ledger.ts';
 import type { Data } from './types.ts';
 import { seasonalForecast } from './ai/seasonal.ts';
@@ -12,9 +12,9 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 export function dailyUsage(d: Data, loc: string): Record<string, number[]> {
   const days = daysBetween(d.period_from, d.period_to) + 1, out: Record<string, number[]> = {};
   const add = (item: string, di: number, q: number) => { const c = canonical(d, item); (out[c] ||= Array(days).fill(0))[di] += q; };
-  for (const s of d.sales) {
-    if (s.location_id !== loc || s.sale_date < d.period_from || s.sale_date > d.period_to) continue;
-    const r = d.recipes.find((x) => x.menu_item_id === s.menu_item_id && x.kind !== 'prep'), v = r ? versionOn(r, s.sale_date) : null;
+  for (const s of salesAt(d, loc)) {
+    if (s.sale_date < d.period_from || s.sale_date > d.period_to) continue;
+    const r = recipeFor(d, s.menu_item_id), v = r ? versionOn(r, s.sale_date) : null;
     if (v) for (const l of v.lines) add(l.item_id, daysBetween(d.period_from, s.sale_date), l.qty_base * Math.abs(s.qty) / v.output_qty);
   }
   for (const b of d.batches) {

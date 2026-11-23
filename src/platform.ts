@@ -83,7 +83,7 @@ export async function authRoutes(req: Request, env: PlatformEnv, url: URL): Prom
 const SYSTEM = (source: string): User => ({ id: `SYS-${source.toUpperCase()}`, name: `${source} integration`, role: 'admin', locations: ['*'] });
 /** Machine-to-machine: POST /api/hooks/pos/sales and /api/hooks/invoices. Signed with HMAC; tenant data in pilot,
  *  or the demo sandbox named in x-kulfa-sandbox in the demo. */
-export async function hookRoutes(req: Request, env: PlatformEnv, url: URL, load: (sb: { id: string; today: string }, from?: Data) => Promise<Data>): Promise<Response | null> {
+export async function hookRoutes(req: Request, env: PlatformEnv, url: URL, load: (sb: { id: string; today: string }, from?: Data, opts?: { light?: boolean }) => Promise<Data>): Promise<Response | null> {
   const p = url.pathname;
   if (!p.startsWith('/api/hooks/')) return null;
   if (req.method !== 'POST') return J({ error: 'POST only' }, 405);
@@ -94,15 +94,16 @@ export async function hookRoutes(req: Request, env: PlatformEnv, url: URL, load:
   const why = await verifyBody(kind === 'pos' ? env.HOOK_SECRET_POS : env.HOOK_SECRET_INVOICES, raw, req.headers.get('x-kulfa-signature'));
   if (why) return J({ error: why }, 401);
   let payload: any; try { payload = JSON.parse(raw); } catch { return J({ error: 'Body must be JSON' }, 400); }
-  const target = await resolveSandbox(env, req, load);
+  // POS deliveries only need the master data and the lock; e-invoices load fully (duplicate checks need the history).
+  const target = await resolveSandbox(env, req, load, kind === 'pos');
   if (!target) return J({ error: 'No target: in the demo, send x-kulfa-sandbox with a live sandbox id' }, 404);
   const r = kind === 'pos' ? await processPos(env.DB, target.id, target.d, payload?.lines, 'pos') : await processInvoice(env, target.id, target.d, payload, 'invoices');
   return J(r, r.errors?.length && !r.accepted ? 422 : 200);
 }
-async function resolveSandbox(env: PlatformEnv, req: Request, load: (sb: { id: string; today: string }, from?: Data) => Promise<Data>) {
-  if (dataSource(env) === 'tenant') { const sb = await tenantSandbox(env.DB, tenantId(env), todayKsa(env)); return { id: sb.id, d: await load(sb, tenantBase(await readMaster(env.DB, sb.id), sb.today)) }; }
+async function resolveSandbox(env: PlatformEnv, req: Request, load: (sb: { id: string; today: string }, from?: Data, opts?: { light?: boolean }) => Promise<Data>, light = false) {
+  if (dataSource(env) === 'tenant') { const sb = await tenantSandbox(env.DB, tenantId(env), todayKsa(env)); return { id: sb.id, d: await load(sb, tenantBase(await readMaster(env.DB, sb.id), sb.today), { light }) }; }
   const sb = await findSandbox(env.DB, req.headers.get('x-kulfa-sandbox'));
-  return sb ? { id: sb.id, d: await load(sb) } : null;
+  return sb ? { id: sb.id, d: await load(sb, undefined, { light }) } : null;
 }
 export async function processPos(db: D1Database, S: string, d: Data, lines: unknown, source: string) {
   const v = validatePos(lines, { locations: new Set(d.locations.filter((l) => l.kind === 'branch').map((l) => l.id)), menu: new Set(d.menu.map((m) => m.id)), lockedThrough: d.locked_through });

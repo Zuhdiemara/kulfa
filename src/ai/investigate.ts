@@ -2,7 +2,7 @@
 // each item, the other branch, recorded waste, events without recipes, deliveries, duplicate codes, kitchen yield,
 // portion checks, price moves and POS adjustments. Every hypothesis carries its evidence and the check that would
 // confirm or rule it out. Nothing here is a finding until a person checks it.
-import { canonical, costRun, drivers, versionOn } from '../cost.ts';
+import { canonical, costRun, drivers, versionOn, salesAt } from '../cost.ts';
 import type { Data } from '../types.ts';
 import { portionSummary } from './portion.ts';
 import { duplicateProposals } from '../matching.ts';
@@ -17,7 +17,7 @@ export function investigate(d: Data, loc: string) {
   const portions = portionSummary(d, loc);
   const dishesFor = (item: string) => {
     const qty: Record<string, number> = {};
-    for (const s of d.sales) if (s.location_id === loc && s.sale_date >= run.period_from && s.sale_date <= run.period_to) qty[s.menu_item_id] = (qty[s.menu_item_id] || 0) + s.qty;
+    for (const s of salesAt(d, loc)) if (s.sale_date >= run.period_from && s.sale_date <= run.period_to) qty[s.menu_item_id] = (qty[s.menu_item_id] || 0) + s.qty;
     const use = d.recipes.filter((r) => r.kind !== 'prep').map((r) => { const v = versionOn(r, run.period_to); const q = v?.lines.filter((l) => canonical(d, l.item_id) === item).reduce((a, l) => a + l.qty_base, 0) || 0; return { name: d.menu.find((m) => m.id === r.menu_item_id)?.name_en || r.name_en, use: q * (qty[r.menu_item_id!] || 0) }; }).filter((x) => x.use > 0);
     const tot = use.reduce((a, x) => a + x.use, 0);
     return use.sort((a, b) => b.use - a.use).slice(0, 3).map((x) => `${x.name} ${r0((x.use / tot) * 100)}%`);

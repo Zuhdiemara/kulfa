@@ -20,7 +20,7 @@ jobs:
           npx wait-on -t 60000 http://127.0.0.1:8812/api/health http://127.0.0.1:8813/api/health
           node eval/e2e.mjs http://127.0.0.1:8812
           node eval/pilot.mjs http://127.0.0.1:8813 ci-secret
-          for s in integrity close procurement admin insights; do node eval/$s.mjs http://127.0.0.1:8812; done
+          for s in integrity close procurement admin insights security; do node eval/$s.mjs http://127.0.0.1:8812; done
           node eval/invoice-eval.mjs --mode fake && node eval/invoice-eval.mjs --mode noisy
       - run: npm run test:browser
       - name: Secret scan
@@ -47,6 +47,7 @@ jobs:
         run: |
           node server/node.ts &
           npx wait-on -t 60000 http://127.0.0.1:8820/api/ready
-          for s in e2e integrity close procurement admin insights; do node eval/$s.mjs http://127.0.0.1:8820; done
+          for s in e2e integrity close procurement admin insights security; do node eval/$s.mjs http://127.0.0.1:8820; done
+          node eval/load.mjs http://127.0.0.1:8820 --users 10 --seconds 15
       - name: Container image builds
         run: docker build -t kulfa:ci .
