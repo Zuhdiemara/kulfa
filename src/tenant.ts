@@ -6,12 +6,13 @@ import { addDays, at } from './dates.ts';
 import { DEFAULT_POLICY } from './seed.ts';
 import type { Count, Data, Item, Location, MenuItem, Movement, PricePoint, Recipe, Supplier, SupplierItem } from './types.ts';
 
-export const IMPORT_KINDS = ['locations', 'suppliers', 'items', 'supplier_items', 'menu', 'recipes', 'prices', 'opening_counts'] as const;
+export const IMPORT_KINDS = ['brands', 'locations', 'suppliers', 'items', 'supplier_items', 'menu', 'recipes', 'prices', 'opening_counts'] as const;
 export type ImportKind = (typeof IMPORT_KINDS)[number];
 export type Master = Partial<Record<ImportKind, any[]>>;
 
 export const TEMPLATES: Record<string, string> = {
-  'locations.csv': 'location_id,kind,name_en,name_ar\nWH,warehouse,Central warehouse,المستودع المركزي\nCK,kitchen,Central kitchen,المطبخ المركزي\nB1,branch,Branch 1,الفرع 1',
+  'brands.csv': 'brand_id,name_en,name_ar\nBR-1,Example brand,علامة مثال',
+  'locations.csv': 'location_id,kind,name_en,name_ar,brand_id\nWH,warehouse,Central warehouse,المستودع المركزي\nCK,kitchen,Central kitchen,المطبخ المركزي\nB1,branch,Branch 1,الفرع 1',
   'suppliers.csv': 'supplier_id,name_en,name_ar,terms,lead_days,vat_registered\nS-DRY,Example dry goods,مواد غذائية مثال,credit,3,true',
   'items.csv': 'item_id,name_en,name_ar,category,base_unit,pack_size,moq,shelf_days,default_supplier\nI-NEW,Example item,صنف مثال,dry,kg,10,10,180,S-DRY',
   'supplier_items.csv': 'supplier_id,source_desc,unit,factor,item_id\nS-DRY,EXAMPLE 10KG BAG,bag,10,I-NEW',
@@ -38,6 +39,7 @@ export function parseCsv(text: string): { header: string[]; rows: Record<string,
 }
 
 const REQUIRED: Record<ImportKind, string[]> = {
+  brands: ['brand_id', 'name_en'],
   locations: ['location_id', 'kind', 'name_en'], suppliers: ['supplier_id', 'name_en'], items: ['item_id', 'name_en', 'category', 'base_unit'],
   supplier_items: ['supplier_id', 'source_desc', 'unit', 'factor', 'item_id'], menu: ['menu_item_id', 'name_en', 'price'],
   recipes: ['menu_item_id', 'version', 'effective_from', 'item_id', 'qty_base'], prices: ['supplier_id', 'item_id', 'price_base', 'effective'],
@@ -60,11 +62,12 @@ export function validateImport(kind: ImportKind, csv: string, m: Master) {
   rows.forEach((r, i) => {
     const n = i + 2, e = (msg: string) => errors.push({ row: n, error: msg });
     for (const c of REQUIRED[kind]) if (r[c] === '') return e(`${c} is empty`);
-    const key = kind === 'locations' ? r.location_id : kind === 'suppliers' ? r.supplier_id : kind === 'items' ? r.item_id : kind === 'menu' ? r.menu_item_id
+    const key = kind === 'brands' ? r.brand_id : kind === 'locations' ? r.location_id : kind === 'suppliers' ? r.supplier_id : kind === 'items' ? r.item_id : kind === 'menu' ? r.menu_item_id
       : kind === 'supplier_items' ? `${r.supplier_id}|${r.source_desc}` : kind === 'recipes' ? `${r.menu_item_id}|${r.version}|${r.item_id}` : kind === 'prices' ? `${r.supplier_id}|${r.item_id}|${r.effective}` : `${r.count_date}|${r.location_id}|${r.item_id}`;
     if (seen.has(key)) return e(`Duplicate row (${key})`); seen.add(key);
     switch (kind) {
-      case 'locations': if (!['warehouse', 'kitchen', 'branch'].includes(r.kind)) return e('kind must be warehouse, kitchen or branch'); if (!/^[A-Z0-9-]{1,12}$/.test(r.location_id)) return e('location_id: 1–12 capitals, digits or dashes'); break;
+      case 'brands': if (!/^[A-Z0-9-]{1,16}$/.test(r.brand_id)) return e('brand_id: 1–16 capitals, digits or dashes'); break;
+      case 'locations': if (!['warehouse', 'kitchen', 'branch'].includes(r.kind)) return e('kind must be warehouse, kitchen or branch'); if (r.brand_id && (m.brands || []).length && !ids(m, 'brands', 'brand_id').has(r.brand_id)) return e(`Unknown brand ${r.brand_id}: import brands.csv first`); if (!/^[A-Z0-9-]{1,12}$/.test(r.location_id)) return e('location_id: 1–12 capitals, digits or dashes'); break;
       case 'suppliers': if (r.terms && !['credit', 'cash'].includes(r.terms)) return e('terms must be credit or cash'); if (r.lead_days && !pos(r.lead_days)) return e('lead_days must be a number'); break;
       case 'items': if (!['kg', 'L', 'pcs'].includes(r.base_unit)) return e('base_unit must be kg, L or pcs'); if (r.default_supplier && !sup.has(r.default_supplier)) return e(`Unknown supplier ${r.default_supplier} (import suppliers first)`);
         for (const c of ['pack_size', 'moq', 'shelf_days']) if (r[c] && !pos(r[c])) return e(`${c} must be a number`); break;
@@ -82,7 +85,8 @@ export function validateImport(kind: ImportKind, csv: string, m: Master) {
 
 /** Builds the app's dataset from imported master data for a given day. Transactions come from the overlay as in the demo. */
 export function tenantBase(m: Master, today: string): Data {
-  const locations: Location[] = (m.locations || []).map((r) => ({ id: r.location_id, kind: r.kind, name_en: r.name_en, name_ar: r.name_ar || r.name_en }));
+  const locations: Location[] = (m.locations || []).map((r) => ({ id: r.location_id, kind: r.kind, name_en: r.name_en, name_ar: r.name_ar || r.name_en, brand_id: r.brand_id || null }));
+  const brands = (m.brands || []).map((r) => ({ id: r.brand_id, name_en: r.name_en, name_ar: r.name_ar || r.name_en }));
   const suppliers: Supplier[] = (m.suppliers || []).map((r) => ({ id: r.supplier_id, name_en: r.name_en, name_ar: r.name_ar || r.name_en, terms: r.terms === 'cash' ? 'cash' : 'credit', lead_days: Number(r.lead_days || 1), vat_registered: r.vat_registered !== 'false', active: true }));
   const items: Item[] = (m.items || []).map((r) => ({ id: r.item_id, name_en: r.name_en, name_ar: r.name_ar || r.name_en, category: r.category, base_unit: r.base_unit, kind: 'raw', status: 'active', merged_into: null,
     pack_size: Number(r.pack_size || 1), moq: Number(r.moq || 0), shelf_days: r.shelf_days ? Number(r.shelf_days) : null, default_supplier: r.default_supplier || null, food: r.category !== 'packaging' }));
@@ -112,14 +116,15 @@ export function tenantBase(m: Master, today: string): Data {
   const branches = locations.filter((l) => l.kind === 'branch').map((l) => l.id);
   const policy = structuredClone(DEFAULT_POLICY);
   policy.targets = Object.fromEntries(branches.map((b) => [b, 30])); policy.fixed_costs = Object.fromEntries(branches.map((b) => [b, null])); policy.other_variable_pct = Object.fromEntries(branches.map((b) => [b, null]));
-  return { today, period_from: addDays(today, -28), period_to: addDays(today, -1), locations, users: [], suppliers, items, supplierItems, merges: [], prices, menu, recipes, movements, transfers: [], sales: [],
+  return { today, period_from: addDays(today, -28), period_to: addDays(today, -1), locations, brands, users: [], suppliers, items, supplierItems, merges: [], prices, menu, recipes, movements, transfers: [], sales: [],
     counts, waste: [], batches: [], invoices: [], orders: [], policy, quotes: [], posEvents: [], plannedEvents: [], portionChecks: [] };
 }
 
 /** What is still missing before the pilot data is usable (shown on the Platform screen). */
 export function masterGaps(m: Master): string[] {
   const g: string[] = [];
-  for (const k of IMPORT_KINDS) if (!(m[k] || []).length) g.push(`${k}.csv not imported`);
+  // Brands are optional (a single-brand company has none).
+  for (const k of IMPORT_KINDS) if (k !== 'brands' && !(m[k] || []).length) g.push(`${k}.csv not imported`);
   const locs = m.locations || [];
   if (locs.length && !locs.some((l: any) => l.kind === 'branch')) g.push('No branch in locations.csv');
   const menu = new Set((m.menu || []).map((r: any) => r.menu_item_id)), withRecipe = new Set((m.recipes || []).map((r: any) => r.menu_item_id));

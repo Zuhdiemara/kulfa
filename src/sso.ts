@@ -14,6 +14,8 @@ export interface AuthEnv {
   CF_ACCESS_TEAM_DOMAIN?: string; CF_ACCESS_AUD?: string;
   /** JSON: { "<group or email>": { "role": "branch_manager", "locations": ["B1"] } } — first match wins, in the order of the user's groups. */
   ROLE_MAP?: string;
+  /** Roles that need multi-factor sign-in (comma list); empty string turns the rule off. */
+  REQUIRE_MFA_ROLES?: string;
   FETCH?: typeof fetch;
 }
 export type AuthMode = 'demo' | 'oidc' | 'cf-access';
@@ -85,14 +87,30 @@ export function roleMap(env: AuthEnv): Record<string, { role: Role; locations?: 
   return m;
 }
 /** Maps identity-provider claims to a user. Groups are matched first, then the email. Null = no role: access denied. */
+/** The stable Kulfa id of a company account (from the token's subject). */
+export const ssoId = (claims: any) => `SSO-${String(claims.sub || claims.email || claims.preferred_username || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24).toUpperCase()}`;
+export const emailOf = (claims: any) => String(claims.email || claims.preferred_username || '').toLowerCase() || null;
 export function userFromClaims(env: AuthEnv, claims: any): User | null {
   const map = roleMap(env), claim = env.OIDC_ROLE_CLAIM || 'groups';
   const groups: string[] = [...(Array.isArray(claims[claim]) ? claims[claim] : claims[claim] ? [claims[claim]] : []), ...(Array.isArray(claims.roles) ? claims.roles : [])];
   const email = String(claims.email || claims.preferred_username || '').toLowerCase();
   const hit = [...groups, email].map((g) => map[g]).find(Boolean);
   if (!hit) return null;
-  const sub = String(claims.sub || email);
-  return { id: `SSO-${sub.replace(/[^A-Za-z0-9]/g, '').slice(0, 24).toUpperCase()}`, name: String(claims.name || email || sub), role: hit.role, locations: hit.locations?.length ? hit.locations : ['*'] };
+  return { id: ssoId(claims), name: String(claims.name || email || claims.sub || ''), role: hit.role, locations: hit.locations?.length ? hit.locations : ['*'] };
+}
+
+// --- Multi-factor sign-in for privileged roles (S-4) -------------------------------------------------------------------
+/** Roles that must sign in with a second factor (REQUIRE_MFA_ROLES; default: everyone who approves money or changes settings). */
+export const mfaRoles = (env: { REQUIRE_MFA_ROLES?: string }) => (env.REQUIRE_MFA_ROLES ?? 'ceo,cost_controller,procurement,admin').split(',').map((x) => x.trim()).filter(Boolean);
+/** True when the identity provider says a second factor was used (OIDC amr / acr; Entra, Okta, Google and Keycloak all set one). */
+export function hasMfa(claims: any): boolean {
+  const amr: string[] = Array.isArray(claims?.amr) ? claims.amr.map(String) : [];
+  if (amr.some((m) => ['mfa', 'otp', 'hwk', 'swk', 'fido', 'sms', 'tel', 'face', 'fpt', 'iris', 'pop', 'wia+mfa'].includes(m.toLowerCase()))) return true;
+  return /mfa|multi|aal2|aal3|loa-?[34]/i.test(String(claims?.acr || ''));
+}
+/** Null when the sign-in may continue; otherwise the reason it is refused. */
+export function mfaProblem(env: { REQUIRE_MFA_ROLES?: string }, role: string, claims: any): string | null {
+  return mfaRoles(env).includes(role) && !hasMfa(claims) ? `The ${role.replace('_', ' ')} role needs multi-factor sign-in. Turn on MFA for your account (or ask IT for a conditional-access rule), then sign in again.` : null;
 }
 
 // --- OIDC authorization code + PKCE ---------------------------------------------------------------------------------------
@@ -143,5 +161,5 @@ export async function accessClaims(env: AuthEnv, req: Request) {
 }
 
 /** A signed session for a mapped user (8 hours by default). */
-export const sessionFor = (env: AuthEnv, u: User) => sign(env.SESSION_SECRET!, { u, exp: Math.floor(Date.now() / 1000) + 3600 * Number(env.SESSION_HOURS || 8) });
-export const sessionUser = async (env: AuthEnv, token: string | null) => (await unsign<{ u: User }>(env.SESSION_SECRET!, token))?.u ?? null;
+export const sessionFor = (env: AuthEnv, u: User & { email?: string; mfa?: boolean }) => sign(env.SESSION_SECRET!, { u, exp: Math.floor(Date.now() / 1000) + 3600 * Number(env.SESSION_HOURS || 8) });
+export const sessionUser = async (env: AuthEnv, token: string | null) => (await unsign<{ u: User & { email?: string; mfa?: boolean } }>(env.SESSION_SECRET!, token))?.u ?? null;

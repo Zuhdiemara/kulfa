@@ -1,5 +1,6 @@
 // Kulfa demo API (Cloudflare Worker + D1). Every route resolves the visitor's sandbox and demo persona, checks the
 // role and location on the server, and writes an audit event with every change.
+import { accessFor, applyAccess } from '../access.ts';
 import { permissions, visibleLocations } from '../auth.ts';
 import { groqKeys } from '../llm.ts';
 import { audit, sandbox } from '../store.ts';
@@ -16,6 +17,7 @@ export async function sessionRoutes(c: Ctx): Promise<Response | null> {
   if (p === '/api/session' && M === 'POST') {
     const want = (await body(req)).user, u = d.users.find((x) => x.id === want);
     if (!u) return bad('Unknown user');
+    if (!applyAccess(u, await accessFor(db, S, u.id))) return bad('This person’s access was removed by the administrator.', 403);
     await db.batch([audit(db, S, u, 'sign_in', 'user', u.id)]);
     return withCookies(json({ ok: true }), [...(headers['set-cookie'] ? [headers['set-cookie']] : []), setCookie('kulfa_user', u.id)]);
   }

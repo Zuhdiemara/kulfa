@@ -3,6 +3,7 @@
 // free tiers. When a limit is reached the rules answer instead; nothing else stops working.
 import type { Capability, LlmEnv, MeterRecord } from './llm.ts';
 import type { Policy } from './types.ts';
+import { planAiBudget, planOf } from './plans.ts';
 
 /** List prices per 1M tokens [input, output] in USD, the same figures as src/pricing.ts (checked 2026-11-22). */
 const PRICES: [RegExp, number, number][] = [
@@ -35,14 +36,20 @@ export function withMeter<E extends LlmEnv>(env: E, db: D1Database, sb: string, 
 }
 
 export interface Limits { daily_calls: number; monthly_usd: number | null }
-export const limitsFor = (env: { AI_DAILY_CAP?: string; AI_TENANT_DAILY_CAP?: string; AI_TENANT_MONTHLY_USD?: string }, policy?: Pick<Policy, 'ai_limits'>): Limits => ({
+type LimitEnv = { AI_DAILY_CAP?: string; AI_TENANT_DAILY_CAP?: string; AI_TENANT_MONTHLY_USD?: string; TENANT_PLAN?: string; APP_ENV?: string };
+/** The company's limits: its own setting (or the deployment default), never above its plan's AI budget. */
+export const limitsFor = (env: LimitEnv, policy?: Pick<Policy, 'ai_limits'>): Limits => {
+  const own = ownLimits(env, policy);
+  return { ...own, monthly_usd: planAiBudget(planOf(env), { ai_limits: { monthly_usd: own.monthly_usd } }) };
+};
+const ownLimits = (env: LimitEnv, policy?: Pick<Policy, 'ai_limits'>): Limits => ({
   daily_calls: policy?.ai_limits?.daily_calls ?? Number(env.AI_TENANT_DAILY_CAP || env.AI_DAILY_CAP || 150),
   // An explicit null in the company policy means "no monthly budget" and wins over the deployment default.
   monthly_usd: policy?.ai_limits && 'monthly_usd' in policy.ai_limits ? policy.ai_limits.monthly_usd ?? null : (env.AI_TENANT_MONTHLY_USD ? Number(env.AI_TENANT_MONTHLY_USD) : null),
 });
 
 /** May this company make another model call now? Checks its daily calls and monthly spend, then the deployment backstop. */
-export async function aiAllowed(db: D1Database, env: { AI_DAILY_CAP?: string; AI_TENANT_DAILY_CAP?: string; AI_TENANT_MONTHLY_USD?: string }, sb: string, policy?: Pick<Policy, 'ai_limits'>): Promise<boolean> {
+export async function aiAllowed(db: D1Database, env: LimitEnv, sb: string, policy?: Pick<Policy, 'ai_limits'>): Promise<boolean> {
   const lim = limitsFor(env, policy), day = new Date().toISOString().slice(0, 10), month = day.slice(0, 7);
   const r = await db.prepare(`SELECT COALESCE(SUM(CASE WHEN day = ? THEN calls END), 0) AS today, COALESCE(SUM(usd_micros), 0) AS usd FROM ai_calls WHERE sb = ? AND day >= ?`)
     .bind(day, sb, `${month}-01`).first<{ today: number; usd: number }>();

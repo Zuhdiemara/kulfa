@@ -28,15 +28,18 @@ import { aiRoutes } from './routes/ai.ts';
 import { settingsRoutes } from './routes/settings.ts';
 import { closeRoutes } from './routes/close.ts';
 import { procurementRoutes } from './routes/procurement.ts';
+import { usersRoutes } from './routes/users.ts';
+import { saasRoutes } from './routes/saas.ts';
 import { supplierRoutes } from './supplierlink.ts';
 import { idempotent, purgeReceipts } from './idempotency.ts';
 import { withMeter } from './aiusage.ts';
+import { accessFor, applyAccess } from './access.ts';
 import { cacheLookup, cacheStore, purgeCache } from './readcache.ts';
 
 
 export { uploadMime };
 
-const ROUTES: Route[] = [closeRoutes, procurementRoutes, sessionRoutes, dashboardsRoutes, invoicesRoutes, masterRoutes, transfersRoutes, operationsRoutes, countsRoutes, recipesRoutes, purchasingRoutes, assistantRoutes, autopilotRoutes, aiRoutes, settingsRoutes];
+const ROUTES: Route[] = [closeRoutes, procurementRoutes, usersRoutes, saasRoutes, sessionRoutes, dashboardsRoutes, invoicesRoutes, masterRoutes, transfersRoutes, operationsRoutes, countsRoutes, recipesRoutes, purchasingRoutes, assistantRoutes, autopilotRoutes, aiRoutes, settingsRoutes];
 
 export default {
   async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
@@ -112,6 +115,14 @@ async function api(req: Request, env: Env, url: URL, waitUntil: (p: Promise<unkn
     if (!u) return json({ error: 'Sign in to continue.', login: authMode(env) === 'oidc' ? `/api/auth/login?return=${encodeURIComponent('/')}` : null }, 401);
     if (!d.users.some((x) => x.id === u.id)) d.users.push(u);
     user = u;
+  }
+  // The administrator's access list applies on every request: removal is immediate, role and location changes too (S-4).
+  {
+    const applied = applyAccess(user, await accessFor(env.DB, sb.id, user.id, (user as any).email));
+    // In the demo, choosing another persona stays possible (the chosen persona's own access is checked there).
+    const switching = authMode(env) === 'demo' && p === '/api/session' && M === 'POST';
+    if (!applied && !switching) return json({ error: 'Your Kulfa access was removed by the administrator.' }, 403);
+    if (applied && applied !== user) { const i = d.users.findIndex((x) => x.id === user.id); if (i >= 0) d.users[i] = applied; user = applied; }
   }
   // Provider order chosen on the Platform screen applies to every AI call in this request.
   env = withMeter(withOverrides(env, d.policy.providers), env.DB, sb.id, waitUntil);
