@@ -5,9 +5,14 @@
 // Volumes are assumptions until the client confirms them (docs/INFRASTRUCTURE_AND_PRICING.md → Decision record).
 
 export interface Workload { label: string; locations: number; users: number; invoices: number; assistant_calls: number; speech_hours: number; notifications: number; new_docs_gb: number }
-export const WORKLOADS: Record<'pilot' | 'production', Workload> = {
+export type WorkloadId = 'pilot' | 'production' | 'growth' | 'enterprise';
+export const WORKLOADS: Record<WorkloadId, Workload> = {
   pilot: { label: 'Pilot: 2 branches, central kitchen, warehouse, 25 users', locations: 4, users: 25, invoices: 1500, assistant_calls: 3000, speech_hours: 8, notifications: 300, new_docs_gb: 0.75 },
   production: { label: 'Production: 15 branches, central kitchen, warehouse, 120 users', locations: 17, users: 120, invoices: 9000, assistant_calls: 18000, speech_hours: 40, notifications: 2000, new_docs_gb: 4.5 },
+  // Scaled from the production profile per branch (600 invoices, 1,200 answers, 2.7 voice hours, 133 notifications, 8 users),
+  // with a warehouse and a kitchen for every 15 branches. Planning volumes for a multi-company service, not a client's numbers.
+  growth: { label: 'Growth: 75 branches across companies, 600 users', locations: 85, users: 600, invoices: 45000, assistant_calls: 90000, speech_hours: 200, notifications: 10000, new_docs_gb: 22.5 },
+  enterprise: { label: 'Enterprise: 400 branches across companies, 3,200 users', locations: 454, users: 3200, invoices: 240000, assistant_calls: 480000, speech_hours: 1067, notifications: 53333, new_docs_gb: 120 },
 };
 /** Tokens per call (prompt + image for invoice reads; prompt + engine facts for answers). Output is short and structured. */
 export const TOKENS = { invoice_in: 2500, invoice_out: 800, answer_in: 3000, answer_out: 500 };
@@ -22,13 +27,21 @@ const tok = (w: Workload, cap: 'invoice' | 'answer', inPer1M: number, outPer1M: 
   return round((n * i / 1e6) * inPer1M + (n * o / 1e6) * outPer1M);
 };
 const round = (n: number) => Math.round(n * 100) / 100;
+export const SAR_PER_USD = 3.75;
+/** Cloudflare Workers Paid at a workload: ~400 requests per user a day at ~20 ms CPU, D1 at ~50 MB per location, R2 holding 6 months of documents. */
+const cloudflare = (w: Workload) => {
+  const req = w.users * 400 * 30, cpu = req * 20, d1gb = w.locations * 0.05, r2gb = w.new_docs_gb * 6;
+  return round(5 + Math.max(0, req - 10e6) / 1e6 * 0.3 + Math.max(0, cpu - 30e6) / 1e6 * 0.02 + Math.max(0, d1gb - 5) * 0.75 + Math.max(0, r2gb - 10) * 0.015);
+};
+/** In-Kingdom containers + managed PostgreSQL (HA) + object storage, sized in tiers by locations (planning estimate; confirm in the provider's calculator). */
+const ksaTier = (w: Workload): [number, number] => (w.locations <= 25 ? [350, 700] : w.locations <= 120 ? [800, 1500] : [2500, 5000]);
 const CLAUDE = 'https://claude.com/pricing', GROQ = 'https://groq.com/pricing', OPENAI = 'https://openai.com/api/pricing', CF = 'https://developers.cloudflare.com/workers/platform/pricing/';
 
 export const COMPONENTS: Component[] = [
   { id: 'hosting', name: 'Application hosting, database and files', what: 'Runs the API and screens, stores the ledger and master data, keeps invoice files.', pick: { pilot: 'cloudflare', production: 'cloudflare', ksa: 'gcp-dammam' }, options: [
-    { id: 'cloudflare', name: 'Cloudflare Workers Paid + D1 + R2', cost: (w) => round(5 + Math.max(0, w.new_docs_gb * 6 - 10) * 0.015), price: '$5/month base (10M requests, 30M CPU-ms included); D1 storage $0.75/GB-month beyond the included amount; R2 $0.015/GB-month, no egress fees', residency: 'Outside KSA', basis: 'official', source: CF, note: 'What the demo runs on today; lowest operating effort. D1 and R2 have no Saudi region, so it fits only if the client’s PDPL assessment allows processing outside the Kingdom.', config: 'wrangler.jsonc → env.pilot / env.production' },
-    { id: 'gcp-dammam', name: 'Google Cloud Dammam (me-central2): Cloud Run + Cloud SQL PostgreSQL (HA) + Cloud Storage', cost: () => [350, 700], price: 'Bought through CNTXT for KSA billing addresses; Cloud Run ≈ $0.000018/vCPU-s and Cloud SQL priced per region (calculator)', residency: 'Saudi Arabia', basis: 'estimate', source: 'https://docs.cloud.google.com/docs/dammam-region-access', note: 'In-Kingdom data. Needs a one-off port: D1 → PostgreSQL adapter, R2 → Cloud Storage, cron → Cloud Scheduler (estimated 3–5 engineering weeks). Gemini is not offered in Dammam, so pair with an in-Kingdom model endpoint.' },
-    { id: 'oci-ksa', name: 'Oracle Cloud Riyadh or Jeddah: containers + Autonomous/PostgreSQL + Object Storage', cost: () => null, price: 'Oracle states global pricing in its Saudi regions; use the OCI cost estimator', residency: 'Saudi Arabia', basis: 'quote', source: 'https://www.oracle.com/sa/cloud/cloud-regions/riyadh/', note: 'In-Kingdom data, and OCI Generative AI is available in Riyadh (since Aug 2025), so hosting and AI can stay in one KSA provider. Same one-off port as Google Cloud.' },
+    { id: 'cloudflare', name: 'Cloudflare Workers Paid + D1 + R2', cost: cloudflare, price: '$5/month base (10M requests, 30M CPU-ms included), then $0.30 per million requests and $0.02 per million CPU-ms; D1 storage $0.75/GB-month beyond 5 GB; R2 $0.015/GB-month, no egress fees', residency: 'Outside KSA', basis: 'official', source: CF, note: 'What the demo runs on today; lowest operating effort. D1 and R2 have no Saudi region, so it fits only if the client’s PDPL assessment allows processing outside the Kingdom. One D1 database holds up to 10 GB: a very large company moves to the PostgreSQL path.', config: 'wrangler.jsonc → env.pilot / env.production' },
+    { id: 'gcp-dammam', name: 'Google Cloud Dammam (me-central2): Cloud Run + Cloud SQL PostgreSQL (HA) + Cloud Storage', cost: ksaTier, price: 'Bought through CNTXT for KSA billing addresses; Cloud Run ≈ $0.000018/vCPU-s and Cloud SQL priced per region (calculator); sized in tiers by locations', residency: 'Saudi Arabia', basis: 'estimate', source: 'https://docs.cloud.google.com/docs/dammam-region-access', note: 'In-Kingdom data. The container and PostgreSQL path is built and tested (server/node.ts, the same test suites pass); remaining work is provisioning, secrets and the deployment pipeline (about 1–2 weeks). Gemini is not offered in Dammam, so pair with an in-Kingdom model endpoint.' },
+    { id: 'oci-ksa', name: 'Oracle Cloud Riyadh or Jeddah: containers + Autonomous/PostgreSQL + Object Storage', cost: ksaTier, price: 'Oracle states global pricing in its Saudi regions; sized in the same tiers as Google Cloud until the OCI cost estimator is run', residency: 'Saudi Arabia', basis: 'estimate', source: 'https://www.oracle.com/sa/cloud/cloud-regions/riyadh/', note: 'In-Kingdom data, and OCI Generative AI is available in Riyadh (since Aug 2025), so hosting and AI can stay in one KSA provider. Runs the same container (server/node.ts) with OCI Database with PostgreSQL and Object Storage (S3-compatible).' },
     { id: 'azure-ksa', name: 'Microsoft Azure Saudi Arabia East', cost: () => null, price: 'Not generally available when checked; Microsoft targets Q4 2026', residency: 'Saudi Arabia', basis: 'quote', source: 'https://news.microsoft.com/source/emea/2026/02/microsoft-confirms-saudi-arabia-datacenter-region-available-for-customers-to-run-cloud-workloads-from-q4-2026/', note: 'Attractive if the client is on Microsoft 365 and Entra ID; confirm which services (and Azure OpenAI) are live in the region before choosing it.' },
     { id: 'aws-ksa', name: 'AWS Saudi Arabia region', cost: () => null, price: 'Announced for December 2026; Bedrock (including ALLaM) planned', residency: 'Saudi Arabia', basis: 'quote', source: 'https://www.spa.gov.sa/en/N2665748', note: 'Not launched when checked. Revisit at decision time.' },
   ] },
@@ -110,6 +123,6 @@ export function estimate(choice: Record<string, string>, w: Workload) {
     lines.push({ component: c.name, option: o.name, cost, basis: o.basis });
     if (cost == null) quotes.push(o.name); else if (Array.isArray(cost)) { low += cost[0]; high += cost[1]; } else { low += cost; high += cost; }
   }
-  return { low: round(low), high: round(high), lines, quotes };
+  return { low: round(low), high: round(high), sar: { low: round(low * SAR_PER_USD), high: round(high * SAR_PER_USD) }, lines, quotes };
 }
 export const picks = (s: Scenario) => Object.fromEntries(COMPONENTS.map((c) => [c.id, c.pick[s]]));

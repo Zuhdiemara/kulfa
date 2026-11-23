@@ -55,7 +55,7 @@ export async function dashboardsRoutes(c: Ctx): Promise<Response | null> {
       alerts: d.alerts.filter((a) => a.kind === 'price_change').slice(0, 3), note: 'Actual food cost needs a count: it is shown for the period between the last two approved counts. Yesterday shows expected (theoretical) cost from sales.', note_ar: 'تكلفة الطعام الفعلية تحتاج جردًا: تُعرض للفترة بين آخر جردين معتمدين. ويعرض «أمس» التكلفة المتوقعة (النظرية) من المبيعات.' });
   }
   if (p === '/api/cost') {
-    const l = url.searchParams.get('loc') || 'B1';
+    const l = url.searchParams.get('loc') || d.locations.find((x) => x.kind === 'branch' && sees(user, x.id))?.id || d.locations.find((x) => sees(user, x.id))?.id || '';
     if (!loc(l)) return bad('Unknown location');
     if (!sees(user, l)) return bad('This location is outside your access.', 403);
     // A closed period is served from its stored final run; anything else is computed now and marked provisional (F-1, F-2).

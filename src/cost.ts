@@ -26,6 +26,22 @@ export function canonical(d: Pick<Data, 'items'>, id: string): string {
 export const versionOn = (r: Recipe, day: string): RecipeVersion | null =>
   r.versions.filter((v) => v.effective_from <= day && (!v.effective_to || v.effective_to >= day)).sort((a, b) => b.version - a.version)[0] || null;
 
+// --- Indexes (performance): sales by location and the selling recipe by dish, built once per list -------------------
+// Lists only grow during a request (pushes), so an index is rebuilt when the list's length changes.
+const salesIdx = new WeakMap<object, { n: number; by: Map<string, Data['sales']> }>();
+export function salesAt(d: Pick<Data, 'sales'>, loc: string): Data['sales'] {
+  let x = salesIdx.get(d.sales);
+  if (!x || x.n !== d.sales.length) { const by = new Map<string, Data['sales']>(); for (const s of d.sales) { let a = by.get(s.location_id); if (!a) by.set(s.location_id, (a = [])); a.push(s); } x = { n: d.sales.length, by }; salesIdx.set(d.sales, x); }
+  return x.by.get(loc) || [];
+}
+const recipeIdx = new WeakMap<object, { n: number; by: Map<string, Recipe> }>();
+/** The selling (non-prep) recipe of a dish. */
+export function recipeFor(d: Pick<Data, 'recipes'>, menuId: string): Recipe | undefined {
+  let x = recipeIdx.get(d.recipes);
+  if (!x || x.n !== d.recipes.length) { const by = new Map<string, Recipe>(); for (const r of d.recipes) if (r.kind !== 'prep' && r.menu_item_id && !by.has(r.menu_item_id)) by.set(r.menu_item_id, r); x = { n: d.recipes.length, by }; recipeIdx.set(d.recipes, x); }
+  return x.by.get(menuId);
+}
+
 export type Valuation = Data['policy']['valuation'];
 export const VALUATION_LABEL: Record<Valuation, string> = {
   weighted_average: 'Weighted average cost over the period (opening stock at the last known price plus every approved purchase), group-wide',
@@ -116,14 +132,14 @@ function costRunRaw(d: Data, loc: string, from = d.period_from, to = d.period_to
   const uncovered = new Map<string, { menu_item_id: string; name_en: string; qty: number; net: number; dates: string[] }>();
   let net = 0, nSales = 0, nBatches = 0;
   if (L.kind === 'branch') {
-    for (const s of d.sales) {
-      if (s.location_id !== loc || s.sale_date < from || s.sale_date > to) continue;
+    for (const s of salesAt(d, loc)) {
+      if (s.sale_date < from || s.sale_date > to) continue;
       nSales++;
       if (s.flag === 'normal' || s.flag === 'refund') net += s.net;
       if (s.flag === 'normal') sales.normal_qty += s.qty; else if (s.flag === 'staff_meal') sales.staff_qty += s.qty; else if (s.flag === 'comp') sales.comp_qty += s.qty; else sales.refund_qty += Math.abs(s.qty);
       if (s.flag === 'staff_meal' && p.staff_meals === 'excluded') continue;
       if (s.flag === 'refund' && p.refunds === 'consumption_reversed') continue;
-      const r = d.recipes.find((x) => x.menu_item_id === s.menu_item_id && x.kind !== 'prep'), v = r ? versionOn(r, s.sale_date) : null;
+      const r = recipeFor(d, s.menu_item_id), v = r ? versionOn(r, s.sale_date) : null;
       if (!v) {
         const m = d.menu.find((x) => x.id === s.menu_item_id);
         const u = uncovered.get(s.menu_item_id) || { menu_item_id: s.menu_item_id, name_en: m?.name_en || s.menu_item_id, qty: 0, net: 0, dates: [] };

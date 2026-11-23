@@ -42,7 +42,7 @@ export async function settingsRoutes(c: Ctx): Promise<Response | null> {
     return ok({ events: rows.map((r) => ({ ...r, detail: r.detail ? JSON.parse(r.detail) : null })), agent_runs: runs.map((r) => ({ ...r, tools: JSON.parse(r.tools) })) });
   }
   if (p === '/api/export/cost.csv') {
-    const l = url.searchParams.get('loc') || 'B1';
+    const l = url.searchParams.get('loc') || d.locations.find((x) => x.kind === 'branch' && sees(user, x.id))?.id || d.locations.find((x) => sees(user, x.id))?.id || '';
     if (!sees(user, l) || !loc(l)) return bad('This location is outside your access.', 403);
     const r = costRun(d, l);
     const head = ['item_id', 'item', 'unit', 'opening', 'receipts', 'transfers_in', 'production_out', 'transfers_out', 'returns', 'closing', 'actual_qty', 'theo_qty', 'waste_qty', 'unit_cost', 'actual_value', 'theo_value', 'variance_value', 'unexplained_value'];
