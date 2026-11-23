@@ -27,6 +27,7 @@ import { autopilotRoutes } from './routes/autopilot.ts';
 import { aiRoutes } from './routes/ai.ts';
 import { settingsRoutes } from './routes/settings.ts';
 import { idempotent, purgeReceipts } from './idempotency.ts';
+import { withMeter } from './aiusage.ts';
 
 
 export { uploadMime };
@@ -104,7 +105,7 @@ async function api(req: Request, env: Env, url: URL, waitUntil: (p: Promise<unkn
     user = u;
   }
   // Provider order chosen on the Platform screen applies to every AI call in this request.
-  env = withOverrides(env, d.policy.providers);
+  env = withMeter(withOverrides(env, d.policy.providers), env.DB, sb.id, waitUntil);
   const db = env.DB, S = sb.id, at = now();
   const ok = (b: unknown) => json(b, 200, headers);
   const bad = (msg: string, status = 400) => json({ error: msg }, status, headers);

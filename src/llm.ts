@@ -23,11 +23,25 @@ export interface LlmEnv {
   COMPAT_EMBED_MODEL?: string; COMPAT_IN_KINGDOM?: string; COMPAT_JSON_MODE?: string;
   /** Tests only: a fetch stand-in, so adapters can be tested without network. */
   FETCH?: typeof fetch;
+  /** Usage metering: called once per capability call with provider, model, tokens and latency (set per request by the app). */
+  METER?: (r: MeterRecord) => void;
   /** Tests only: a stand-in model, so the AI paths can be tested without a key or network. */
   FAKE_LLM?: (messages: Msg[], json: boolean) => Promise<Completion | null>;
 }
 export type Msg = { role: 'system' | 'user' | 'assistant'; content: string };
-export interface Completion { text: string; model: string; provider?: string }
+export interface Completion { text: string; model: string; provider?: string; usage?: { input: number; output: number } }
+export interface MeterRecord { capability: Capability; provider: string; model: string; ok: boolean; ms: number; input: number; output: number; estimated: boolean }
+const usageOf = (j: any) => (j?.usage && Number.isFinite(j.usage.prompt_tokens) ? { input: Number(j.usage.prompt_tokens), output: Number(j.usage.completion_tokens || 0) } : undefined);
+/** Reports one call to the meter. Without provider token counts, tokens are estimated (about 4 characters a token; an image ≈ 1,600). */
+function meter(env: LlmEnv, capability: Capability, r: Completion | null, promptChars: number, t0: number, image = false, provider?: string) {
+  if (!env.METER) return;
+  const est = !r?.usage;
+  try {
+    env.METER({ capability, provider: r?.provider || provider || 'none', model: r?.model || '', ok: !!r, ms: Date.now() - t0,
+      input: r?.usage?.input ?? Math.ceil(promptChars / 4) + (image ? 1600 : 0), output: r?.usage?.output ?? Math.ceil((r?.text.length || 0) / 4), estimated: est });
+  } catch { /* metering never breaks a call */ }
+}
+const chars = (m: Msg[]) => m.reduce((a, x) => a + x.content.length, 0);
 export type Capability = 'llm' | 'vision' | 'speech' | 'embed';
 type Image = { mime: string; b64: string };
 type Chat = (messages: Msg[], json: boolean, image?: Image) => Promise<Completion | null>;
@@ -95,11 +109,12 @@ const userWithImage = (messages: Msg[], image?: Image) => !image ? messages : me
   ? { role: 'user', content: [{ type: 'text', text: m.content }, { type: 'image_url', image_url: { url: `data:${image.mime};base64,${image.b64}` } }] } : m);
 
 /** One call to an OpenAI-style chat endpoint. Logs the status (never the key or content) and returns null on failure. */
-async function oaChat(env: LlmEnv, tag: string, url: string, headers: Record<string, string>, body: Record<string, unknown>, messages: Msg[], json: boolean, image?: Image, jsonMode = true): Promise<string | null> {
+async function oaChat(env: LlmEnv, tag: string, url: string, headers: Record<string, string>, body: Record<string, unknown>, messages: Msg[], json: boolean, image?: Image, jsonMode = true): Promise<{ text: string; usage?: Completion['usage'] } | null> {
   const res = await F(env)(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify({ ...body, messages: userWithImage(messages, image), ...(json && jsonMode ? { response_format: { type: 'json_object' } } : {}) }) }).catch(() => null);
   if (!res?.ok) { console.error(JSON.stringify({ at: 'llm', provider: tag, status: res?.status ?? 'network' })); return null; }
-  return text(await res.json().catch(() => null)) || null;
+  const j = await res.json().catch(() => null), t = text(j);
+  return t ? { text: t, usage: usageOf(j) } : null;
 }
 
 /** fast: short rewrites (reply wording) try the smaller model first; understanding keeps the large one first. */
@@ -114,8 +129,8 @@ const groq = (env: LlmEnv & { GROQ_VISION_MODEL?: string }, fast = false): Chat 
         body: JSON.stringify({ model, messages: userWithImage(messages, image), temperature: image ? 0 : 0.1, max_tokens: image ? 1500 : 600, ...(image ? {} : { reasoning_effort: 'low' }), ...(json ? { response_format: { type: 'json_object' } } : {}) }),
       }).catch(() => null);
       if (!res?.ok) { console.error(JSON.stringify({ at: 'llm', provider: 'groq', key: i + 1, model, status: res?.status ?? 'network' })); if (res?.status === 401 || res?.status === 429) break; continue; }
-      const t = text(await res.json());
-      if (t) return { text: t, model, provider: 'groq' };
+      const j = await res.json(), t = text(j);
+      if (t) return { text: t, model, provider: 'groq', usage: usageOf(j) };
     }
   }
   return null;
@@ -126,32 +141,32 @@ const workersAi = (env: LlmEnv & { AI_VISION_MODEL?: string }): Chat | null => !
   try {
     const out: any = await env.AI!.run(model as any, { messages: userWithImage(messages, image), max_tokens: image ? 1500 : 600, temperature: image ? 0 : 0.1 } as any);
     const t = typeof out?.response === 'string' ? out.response : out?.response ? JSON.stringify(out.response) : '';
-    return t.trim() ? { text: t, model, provider: 'workers-ai' } : null;
+    return t.trim() ? { text: t, model, provider: 'workers-ai', usage: usageOf(out) } : null;
   } catch (e) { console.error(JSON.stringify({ at: 'llm', provider: 'workers-ai', error: String(e) })); return null; }
 };
 
 const openai = (env: LlmEnv): Chat | null => !env.OPENAI_API_KEY ? null : async (messages, json, image) => {
   const model = modelFor(env, 'openai', image ? 'vision' : 'llm')!;
   const t = await oaChat(env, 'openai', `${(env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '')}/chat/completions`, { authorization: `Bearer ${env.OPENAI_API_KEY}` }, { model, max_completion_tokens: image ? 2000 : 1200 }, messages, json, image);
-  return t ? { text: t, model, provider: 'openai' } : null;
+  return t ? { text: t.text, model, provider: 'openai', usage: t.usage } : null;
 };
 
 const azure = (env: LlmEnv): Chat | null => !configured(env, 'azure-openai') ? null : async (messages, json, image) => {
   const url = `${env.AZURE_OPENAI_ENDPOINT!.replace(/\/$/, '')}/openai/deployments/${encodeURIComponent(env.AZURE_OPENAI_DEPLOYMENT!)}/chat/completions?api-version=${env.AZURE_OPENAI_API_VERSION || '2024-10-21'}`;
   const t = await oaChat(env, 'azure-openai', url, { 'api-key': env.AZURE_OPENAI_API_KEY! }, { max_completion_tokens: image ? 2000 : 1200 }, messages, json, image);
-  return t ? { text: t, model: `azure:${env.AZURE_OPENAI_DEPLOYMENT}`, provider: 'azure-openai' } : null;
+  return t ? { text: t.text, model: `azure:${env.AZURE_OPENAI_DEPLOYMENT}`, provider: 'azure-openai', usage: t.usage } : null;
 };
 
 const gemini = (env: LlmEnv): Chat | null => !env.GEMINI_API_KEY ? null : async (messages, json, image) => {
   const model = modelFor(env, 'gemini', image ? 'vision' : 'llm')!;
   const t = await oaChat(env, 'gemini', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', { authorization: `Bearer ${env.GEMINI_API_KEY}` }, { model }, messages, json, image);
-  return t ? { text: t, model, provider: 'gemini' } : null;
+  return t ? { text: t.text, model, provider: 'gemini', usage: t.usage } : null;
 };
 
 const compat = (env: LlmEnv): Chat | null => !configured(env, 'compat') ? null : async (messages, json, image) => {
   const model = modelFor(env, 'compat', image ? 'vision' : 'llm')!;
   const t = await oaChat(env, 'compat', `${env.COMPAT_BASE_URL!.replace(/\/$/, '')}/chat/completions`, env.COMPAT_API_KEY ? { authorization: `Bearer ${env.COMPAT_API_KEY}` } : {}, { model, max_tokens: image ? 1500 : 800, temperature: 0.1 }, messages, json, image, env.COMPAT_JSON_MODE !== 'false');
-  return t ? { text: t, model, provider: 'compat' } : null;
+  return t ? { text: t.text, model, provider: 'compat', usage: t.usage } : null;
 };
 
 /** Claude through the official SDK. Refusals return null so the chain moves on; models that support it get server-side fallbacks. */
@@ -173,7 +188,7 @@ const anthropic = (env: LlmEnv): Chat | null => !env.ANTHROPIC_API_KEY ? null : 
     } as any);
     if (r.stop_reason === 'refusal') { console.error(JSON.stringify({ at: 'llm', provider: 'anthropic', stop: 'refusal', category: r.stop_details?.category ?? null })); return null; }
     const t = (r.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('').trim();
-    return t ? { text: t, model: r.model || model, provider: 'anthropic' } : null;
+    return t ? { text: t, model: r.model || model, provider: 'anthropic', usage: r.usage ? { input: Number(r.usage.input_tokens || 0), output: Number(r.usage.output_tokens || 0) } : undefined } : null;
   } catch (e: any) { console.error(JSON.stringify({ at: 'llm', provider: 'anthropic', status: e?.status ?? 'error' })); return null; }
 };
 
@@ -183,10 +198,12 @@ function adapters(env: LlmEnv, fast = false): Record<string, Chat | null> {
 
 /** Text completion through the configured chain. */
 export function complete(env: LlmEnv, opts: { fast?: boolean } = {}) {
-  if (env.FAKE_LLM) return (messages: Msg[], json = false) => env.FAKE_LLM!(messages, json);
+  if (env.FAKE_LLM) return async (messages: Msg[], json = false) => { const t0 = Date.now(), r = await env.FAKE_LLM!(messages, json); meter(env, 'llm', r, chars(messages), t0, false, 'fake'); return r; };
   const all = adapters(env, !!opts.fast), live = chain(env, 'llm').map((n) => all[n]).filter(Boolean) as Chat[];
   return async (messages: Msg[], json = false): Promise<Completion | null> => {
-    for (const p of live) { const r = await p(messages, json).catch(() => null); if (r) return r; }
+    const t0 = Date.now();
+    for (const p of live) { const r = await p(messages, json).catch(() => null); if (r) { meter(env, 'llm', r, chars(messages), t0); return r; } }
+    if (live.length) meter(env, 'llm', null, chars(messages), t0);
     return null;
   };
 }
@@ -200,20 +217,22 @@ export function firstJson(text: string): any {
 /** Vision extraction through VISION_CHAIN. Returns the raw JSON text and the model that produced it. */
 export interface VisionEnv extends LlmEnv { VISION_CHAIN?: string; GROQ_VISION_MODEL?: string; AI_VISION_MODEL?: string }
 export async function vision(env: VisionEnv, prompt: string, mime: string, b64: string, f?: typeof fetch): Promise<Completion | null> {
-  const e = f ? { ...env, FETCH: f } : env, all = adapters(e);
+  const e = f ? { ...env, FETCH: f } : env, all = adapters(e), t0 = Date.now();
   for (const id of chain(e, 'vision')) {
     const r = await all[id]?.([{ role: 'user', content: prompt }], true, { mime, b64 }).catch(() => null);
-    if (r) return r;
+    if (r) { meter(e, 'vision', r, prompt.length, t0, true); return r; }
   }
+  if (chain(e, 'vision').length) meter(e, 'vision', null, prompt.length, t0, true);
   return null;
 }
 
 /** Speech to text through SPEECH_CHAIN. Null when no provider is available. */
 export async function transcribe(env: LlmEnv, audio: Blob, f?: typeof fetch): Promise<Completion | null> {
-  const e = f ? { ...env, FETCH: f } : env;
+  const e = f ? { ...env, FETCH: f } : env, t0 = Date.now();
   for (const id of chain(e, 'speech')) {
     const r = await stt(e, id, audio).catch(() => null);
-    if (r) return r;
+    // Speech is billed by audio length: the meter's input field carries the audio seconds (≈ 16 kB a second of webm/opus).
+    if (r) { e.METER?.({ capability: 'speech', provider: r.provider || id, model: r.model, ok: true, ms: Date.now() - t0, input: Math.ceil(audio.size / 16_000), output: 0, estimated: true }); return r; }
   }
   return null;
 }
@@ -247,9 +266,10 @@ export const voiceAvailable = (env: LlmEnv) => chain(env, 'speech').some((id) =>
 export interface EmbedEnv extends LlmEnv { FAKE_EMBED?: (texts: string[]) => Promise<number[][] | null> }
 export async function embed(env: EmbedEnv, texts: string[]): Promise<number[][] | null> {
   if (env.FAKE_EMBED) return env.FAKE_EMBED(texts);
+  const t0 = Date.now(), n = texts.reduce((a, x) => a + x.length, 0);
   for (const id of chain(env, 'embed')) {
     const r = await embedWith(env, id, texts).catch(() => null);
-    if (r) return r;
+    if (r) { env.METER?.({ capability: 'embed', provider: id, model: modelFor(env, id, 'embed') || id, ok: true, ms: Date.now() - t0, input: Math.ceil(n / 4), output: 0, estimated: true }); return r; }
   }
   return null;
 }

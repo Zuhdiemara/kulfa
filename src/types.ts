@@ -70,6 +70,8 @@ export interface Policy {
   providers?: Partial<Record<'llm' | 'vision' | 'speech' | 'embed', string>>;
   /** General-ledger codes for the accounting journal export. */
   gl?: Partial<Record<'inventory' | 'cogs_food' | 'waste' | 'variance' | 'transit_loss', string>>;
+  /** This company's AI limits (default from the deployment: AI_TENANT_DAILY_CAP, AI_TENANT_MONTHLY_USD). */
+  ai_limits?: { daily_calls?: number; monthly_usd?: number | null };
 }
 
 export interface Data {

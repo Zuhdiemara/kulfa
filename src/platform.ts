@@ -1,19 +1,20 @@
 // Platform routes: sign-in (OIDC / Cloudflare Access), integration hooks, provider switching and tests, pilot data import,
 // the accounting journal, and the production-readiness report shown on the Platform screen.
+import { aiAllowed, limitsFor, usageReport } from './aiusage.ts';
 import { can, Denied, require } from './auth.ts';
 import { costRun } from './cost.ts';
 import { DEFAULT_GL, EVENT_TYPES, channels, emit, journal, jsonInvoice, parseUbl, signBody, validatePos, verifyBody, type HooksEnv } from './integrations.ts';
 import { buildInvoice, validate, type Extraction } from './invoice.ts';
 import { CATALOG, capabilityReport, configured, probe, type Capability, type EmbedEnv, type VisionEnv } from './llm.ts';
 import { authMode, authProblems, oidcConfig, oidcFinish, oidcStart, roleMap, sessionFor, userFromClaims, type AuthEnv, safeReturn } from './sso.ts';
-import { aiBudget, audit, now, putInvoice, readMaster, sandbox as findSandbox, tenantSandbox, uid, writeMaster } from './store.ts';
+import { audit, now, putInvoice, readMaster, sandbox as findSandbox, tenantSandbox, uid, writeMaster } from './store.ts';
 import { IMPORT_KINDS, masterGaps, tenantBase, TEMPLATES, validateImport, type ImportKind, type Master } from './tenant.ts';
 import type { Data, Policy, User } from './types.ts';
 import { COMPONENTS, estimate, picks, TOKENS, WORKLOADS } from './pricing.ts';
 import { halalas } from './money.ts';
 
 export interface PlatformEnv extends AuthEnv, HooksEnv, VisionEnv, EmbedEnv {
-  DB: D1Database; DOCS?: R2Bucket; APP_ENV?: string; DATA_SOURCE?: string; TENANT_ID?: string; AI_DAILY_CAP?: string; TODAY?: string; RELEASE?: string;
+  DB: D1Database; DOCS?: R2Bucket; APP_ENV?: string; DATA_SOURCE?: string; TENANT_ID?: string; AI_DAILY_CAP?: string; AI_TENANT_DAILY_CAP?: string; AI_TENANT_MONTHLY_USD?: string; AI_GLOBAL_DAILY_CAP?: string; TODAY?: string; RELEASE?: string;
   MALWARE_SCAN_URL?: string; MALWARE_SCAN_SECRET?: string;
   RATE_LIMIT_USER_PER_MIN?: string; RATE_LIMIT_TENANT_PER_MIN?: string;
 }
@@ -150,6 +151,11 @@ const SAMPLE_UBL = (d: Data) => `<?xml version="1.0" encoding="UTF-8"?>
     <cac:Item><cbc:Name>CHEDDAR SLICES 1KG</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID="SAR">38.40</cbc:PriceAmount></cac:Price></cac:InvoiceLine>
 </Invoice>`;
 
+const aiLimitText = (env: PlatformEnv, d: Data, used: number) => {
+  const l = limitsFor(env, d.policy);
+  return `${used} calls today across the deployment; this company: ${l.daily_calls} calls a day, ` + (l.monthly_usd == null ? 'no monthly budget' : `USD ${l.monthly_usd} a month`);
+};
+
 export async function platformRoutes(c: Ctx): Promise<Response | null> {
   const { req, env, url, db, S, d, user } = c, p = url.pathname, M = req.method;
   const admin = () => { if (!can(user, 'policy_edit')) throw new Denied('Only the cost controller or an administrator can change platform settings.'); };
@@ -177,8 +183,21 @@ export async function platformRoutes(c: Ctx): Promise<Response | null> {
   const testM = p.match(/^\/api\/platform\/test\/(llm|vision|speech|embed)$/);
   if (testM && M === 'POST') {
     admin();
-    if (!(await aiBudget(db, Number(env.AI_DAILY_CAP || 150)))) return J({ ok: false, detail: 'The daily AI cap is reached; the rules keep working.' });
+    if (!(await aiAllowed(db, env, S, d.policy))) return J({ ok: false, detail: 'The daily AI cap is reached; the rules keep working.' });
     return J(await probe(env, testM[1] as Capability));
+  }
+  if (p === '/api/platform/ai-usage' && M === 'GET') {
+    if (!can(user, 'view_group') && !can(user, 'policy_edit')) throw new Denied('Platform settings are for the executive, cost controller and administrator.');
+    return J(await usageReport(db, env, S, d.policy));
+  }
+  if (p === '/api/platform/ai-limits' && M === 'POST') {
+    admin();
+    const b = await c.body(), dc = Number(b.daily_calls), mu = b.monthly_usd === null || b.monthly_usd === '' ? null : Number(b.monthly_usd);
+    if (!Number.isInteger(dc) || dc < 0 || dc > 100_000) return J({ error: 'Daily calls must be a whole number from 0 to 100,000' }, 400);
+    if (mu !== null && (!Number.isFinite(mu) || mu < 0 || mu > 1_000_000)) return J({ error: 'Monthly budget must be from 0 to 1,000,000 USD, or empty for no budget' }, 400);
+    const next: Policy = structuredClone(d.policy); next.ai_limits = { daily_calls: dc, monthly_usd: mu };
+    await db.batch([db.prepare('INSERT OR REPLACE INTO settings (sb, key, value) VALUES (?,?,?)').bind(S, 'policy', JSON.stringify(next)), audit(db, S, user, 'ai_limits_changed', 'settings', 'ai_limits', next.ai_limits)]);
+    return J({ ok: true, limits: limitsFor(env, next) });
   }
   if (p === '/api/platform/event-test' && M === 'POST') {
     admin();
@@ -260,7 +279,7 @@ async function report(c: Ctx) {
     { id: 'notify', area: 'Integrations', title: 'WhatsApp notifications', status: ch.whatsapp ? 'done' : 'todo', detail: ch.whatsapp ? 'WhatsApp Business template configured' : 'Not configured (in-app inbox only)', how: 'Set WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_TEMPLATE (approved utility template), WHATSAPP_RECIPIENTS.' },
     { id: 'gl', area: 'Integrations', title: 'Accounting journal mapped to GL codes', status: (P as any).gl && Object.keys((P as any).gl).length ? 'done' : 'todo', detail: (P as any).gl ? 'GL codes set' : `Placeholders (${Object.values(DEFAULT_GL).slice(0, 2).join(', ')}…)`, how: 'Finance maps the GL codes; export /api/export/journal.csv into the accounting system.' },
     { id: 'ai', area: 'AI', title: 'AI provider chosen and tested', status: llm.active ? (inKingdom ? 'done' : 'partial') : 'partial', detail: llm.active ? `${active?.label} (${active?.model}) · data processed in: ${active?.residency}` : 'Rules only: every feature still works without a model', how: 'Choose the providers per capability below; for in-Kingdom processing use an OpenAI-compatible endpoint hosted in KSA (COMPAT_*).' },
-    { id: 'aicap', area: 'AI', title: 'Daily AI spend cap', status: env.AI_DAILY_CAP ? 'done' : 'partial', detail: `${usage?.calls ?? 0} of ${env.AI_DAILY_CAP || 150} calls used today`, how: 'Set AI_DAILY_CAP to the budget; above it, the rules answer.' },
+    { id: 'aicap', area: 'AI', title: 'AI limits per company', status: (d.policy.ai_limits?.monthly_usd != null || env.AI_TENANT_MONTHLY_USD) ? 'done' : 'partial', detail: aiLimitText(env, d, usage?.calls ?? 0), how: 'Set the monthly budget on Platform → AI usage (or AI_TENANT_MONTHLY_USD). Above a limit, the rules answer.' },
     { id: 'policy', area: 'Client decisions', title: 'Accounting policies confirmed', status: P.vat_confirmed && branches.every((b) => P.fixed_costs[b.id] != null) ? 'done' : 'partial', detail: [P.vat_confirmed ? 'VAT rule confirmed' : 'VAT rule not confirmed', `${branches.filter((b) => P.fixed_costs[b.id] != null).length}/${branches.length} branches with fixed costs`].join(' · '), how: 'Settings & policy: VAT, valuation, staff meals, refunds, targets, fixed costs.' },
     { id: 'monitoring', area: 'Operations', title: 'Error monitoring', status: env.SENTRY_DSN ? 'done' : 'todo', detail: env.SENTRY_DSN ? 'Errors reported to Sentry' : 'Logs only (structured JSON in the platform logs)', how: 'Set SENTRY_DSN; uptime check on /api/ready.' },
     { id: 'outbox', area: 'Operations', title: 'Outbound delivery queue', status: (outbox?.pending || 0) === 0 ? 'done' : 'partial', detail: `${outbox?.pending || 0} pending event(s)${outbox?.oldest ? ` · oldest ${outbox.oldest}` : ''}`, how: 'The five-minute schedule retries failures. Alert when the oldest event exceeds 15 minutes.' },

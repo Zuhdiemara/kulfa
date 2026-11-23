@@ -1,11 +1,12 @@
 // Kulfa demo API (Cloudflare Worker + D1). Every route resolves the visitor's sandbox and demo persona, checks the
 // role and location on the server, and writes an audit event with every change.
+import { aiAllowed } from '../aiusage.ts';
 import { semanticMatch } from '../matching.ts';
 import { can, require, sees, separate } from '../auth.ts';
 import { blocking, buildInvoice, manualExtraction, normaliseExtraction, postingFor, sampleExtraction, SAMPLES, validate, VISION_PROMPT } from '../invoice.ts';
 import { firstJson, vision } from '../llm.ts';
 import { sampleSvg } from '../samples.ts';
-import { aiBudget, audit, putAlert, putInvoice, putMovement, putOutbox, putPrice, putSupplierItem, uid } from '../store.ts';
+import { audit, putAlert, putInvoice, putMovement, putOutbox, putPrice, putSupplierItem, uid } from '../store.ts';
 import type { Invoice } from '../types.ts';
 import { drainOutbox } from '../integrations.ts';
 import { json, r2, sha256, uploadMime, scanUpload, body } from '../shared.ts';
@@ -43,7 +44,7 @@ export async function invoicesRoutes(c: Ctx): Promise<Response | null> {
       // Documents go to R2 when a bucket is bound (production), otherwise into D1 (demo / small pilot).
       if (env.DOCS) await env.DOCS.put(`${S}/${docId}`, bytes, { httpMetadata: { contentType: mime }, customMetadata: { sha256: hash!, by: user.id } });
       stmts.push(db.prepare('INSERT INTO documents (sb, id, hash, name, mime, size, data, sample, uploaded_by, uploaded_at) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(S, docId, hash, String(b.name || 'upload').slice(0, 100), mime, bytes.length, env.DOCS ? `r2:${S}/${docId}` : data, null, user.id, at));
-      if (mime !== 'application/pdf' && (await aiBudget(db, Number(env.AI_DAILY_CAP || 150)))) {
+      if (mime !== 'application/pdf' && (await aiAllowed(db, env, S, d.policy))) {
         const out = await vision(env, VISION_PROMPT, mime, data).catch(() => null);
         const j = out ? firstJson(out.text) : null;
         if (j) ex = normaliseExtraction(j, out!.model);
@@ -55,7 +56,7 @@ export async function invoicesRoutes(c: Ctx): Promise<Response | null> {
     (inv as any).extraction = ex;
     // Idea 5: lines the word rules could not map confidently get an embedding suggestion (still to be confirmed).
     const weak = inv.lines.filter((l) => l.source_desc && (!l.item_id || (l.match_score ?? 1) < 0.6));
-    if (weak.length && (await aiBudget(db, Number(env.AI_DAILY_CAP || 150)))) for (const l of weak.slice(0, 6)) {
+    if (weak.length && (await aiAllowed(db, env, S, d.policy))) for (const l of weak.slice(0, 6)) {
       const sm = await semanticMatch(env, d, l.source_desc!).catch(() => null);
       if (sm && sm.best.score >= 0.75 && sm.margin >= 0.03 && sm.best.score > (l.match_score ?? 0)) { l.item_id = sm.best.item_id; l.match_score = sm.best.score; l.factor ||= null; l.flags = [...new Set([...l.flags, 'suggested_mapping', 'semantic'])]; }
     }

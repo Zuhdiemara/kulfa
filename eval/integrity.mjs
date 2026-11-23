@@ -45,4 +45,16 @@ await step('I-4. A stale version from another session is refused with 409 and ch
   ok(t.status === 'submitted', `still submitted (${t.status})`);
   await call(`/api/transfers/${tr.id}/approve`, { version: t.version });
 });
+await step('I-5. AI usage per company: the report shows the limits; a zero daily limit makes the AI test answer with rules', async () => {
+  await as('U-CC');
+  const before = await call('/api/platform/ai-usage');
+  ok(before.limits && typeof before.limits.daily_calls === 'number', 'limits shown');
+  await call('/api/platform/ai-limits', { daily_calls: 0, monthly_usd: 25 });
+  const after = await call('/api/platform/ai-usage');
+  ok(after.limits.daily_calls === 0 && after.limits.monthly_usd === 25, JSON.stringify(after.limits));
+  const t = await call('/api/platform/test/llm', {});
+  ok(t.ok === false && /cap|limit/i.test(t.detail), t.detail);
+  await call('/api/platform/ai-limits', { daily_calls: -1 }, 400);
+  await as('U-DRV'); await call('/api/platform/ai-limits', { daily_calls: 5 }, 403);
+});
 done();
