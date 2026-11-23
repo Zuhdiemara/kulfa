@@ -4,7 +4,11 @@ export type T = { en: string; ar: string };
 
 export interface Location { id: string; kind: 'warehouse' | 'kitchen' | 'branch'; name_en: string; name_ar: string }
 export interface User { id: string; name: string; role: Role; locations: string[] } // ['*'] = every location
-export interface Supplier { id: string; name_en: string; name_ar: string; terms: 'credit' | 'cash'; lead_days: number; vat_registered: boolean; active: boolean; direct?: boolean }
+export interface Supplier {
+  id: string; name_en: string; name_ar: string; terms: 'credit' | 'cash'; lead_days: number; vat_registered: boolean; active: boolean; direct?: boolean;
+  payment_days?: number | null; credit_limit?: number | null; contact_name?: string | null; phone?: string | null; email?: string | null;
+  vat_number?: string | null; cr_number?: string | null; notes?: string | null; updated_by?: string | null; updated_at?: string | null;
+}
 export interface Item {
   id: string; name_en: string; name_ar: string; category: string; base_unit: 'kg' | 'L' | 'pcs'; kind: 'raw' | 'prep';
   status: 'active' | 'merged' | 'discontinued'; merged_into?: string | null; pack_size: number; moq: number; shelf_days?: number | null;
@@ -45,10 +49,25 @@ export interface Invoice {
   id: string; document_id?: string | null; supplier_id: string | null; supplier_raw: string | null; invoice_no: string | null; invoice_date: string | null;
   location_id: string; subtotal: number | null; vat: number | null; total: number | null; status: 'review' | 'approved' | 'rejected';
   confidence: number; flags: string[]; adapter?: string | null; created_by: string; created_at: string; approved_by?: string | null; approved_at?: string | null;
-  lines: InvoiceLine[]; doc_hash?: string | null; version?: number;
+  lines: InvoiceLine[]; doc_hash?: string | null; version?: number; po_id?: string | null;
 }
 
-export interface PurchaseOrder { id: string; supplier_id: string; location_id: string; status: 'draft' | 'approved' | 'rejected' | 'cancelled'; total: number; created_by: string; created_at: string; approved_by?: string | null; approved_at?: string | null; lines: { item_id: string; qty_base: number; unit_cost: number }[] }
+export type PoStatus = 'draft' | 'approved' | 'sent' | 'confirmed' | 'declined' | 'partially_received' | 'received' | 'closed' | 'rejected' | 'cancelled';
+export interface PoLine { item_id: string; qty_base: number; unit_cost: number; qty_confirmed?: number | null; qty_received?: number }
+export interface PurchaseOrder {
+  id: string; supplier_id: string; location_id: string; status: PoStatus; total: number; created_by: string; created_at: string;
+  approved_by?: string | null; approved_at?: string | null; expected_date?: string | null; sent_at?: string | null; sent_by?: string | null;
+  confirmed_at?: string | null; supplier_note?: string | null; closed_at?: string | null; closed_by?: string | null; close_reason?: string | null;
+  version?: number; lines: PoLine[];
+}
+export interface GoodsReceipt { id: string; po_id: string; location_id: string; received_by: string; received_at: string; note?: string | null; lines: { item_id: string; qty_received: number; qty_damaged: number }[] }
+export interface SupplierPayment { id: string; supplier_id: string; amount: number; paid_on: string; method: string; reference?: string | null; recorded_by: string; recorded_at: string }
+export interface SupplierReturn {
+  id: string; supplier_id: string; location_id: string; status: 'draft' | 'approved' | 'credited' | 'cancelled'; reason: string; invoice_id?: string | null;
+  total: number; created_by: string; created_at: string; approved_by?: string | null; approved_at?: string | null;
+  credit_note_no?: string | null; credit?: number | null; credited_by?: string | null; credited_at?: string | null; version?: number;
+  lines: { item_id: string; qty_base: number; unit_cost: number }[];
+}
 
 export interface Policy {
   valuation: 'weighted_average' | 'latest_price';
@@ -81,6 +100,9 @@ export interface Data {
   today: string; period_from: string; period_to: string;
   /** Period closes (newest first) and the last locked date; data on or before it is final. */
   closes?: PeriodClose[]; locked_through?: string | null;
+  /** First day of the transaction history held in memory (older data is summarised in the database). */
+  history_from?: string;
+  receipts?: GoodsReceipt[]; payments?: SupplierPayment[]; returns?: SupplierReturn[];
   locations: Location[]; users: User[]; suppliers: Supplier[]; items: Item[]; supplierItems: SupplierItem[]; merges: MergeProposal[];
   prices: PricePoint[]; menu: MenuItem[]; recipes: Recipe[]; movements: Movement[]; transfers: Transfer[]; sales: Sale[];
   counts: Count[]; waste: Waste[]; batches: Batch[]; invoices: Invoice[]; orders: PurchaseOrder[]; policy: Policy;

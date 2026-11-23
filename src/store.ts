@@ -3,7 +3,7 @@
 import { base, DEFAULT_POLICY } from './seed.ts';
 import { fromHalalas, fromMicros, halalas, micros } from './money.ts';
 import { addDays } from './dates.ts';
-import type { Batch, Data, Invoice, PeriodClose, Item, MergeProposal, Movement, PricePoint, PurchaseOrder, Recipe, Sale, SupplierItem, Transfer, Waste } from './types.ts';
+import type { Batch, Data, GoodsReceipt, Invoice, PeriodClose, Supplier, SupplierPayment, SupplierReturn, Item, MergeProposal, Movement, PricePoint, PurchaseOrder, Recipe, Sale, SupplierItem, Transfer, Waste } from './types.ts';
 
 export const now = () => new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 19); // KSA local time
 export const uid = (p: string) => `${p}-${crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase()}`;
@@ -39,7 +39,8 @@ export async function load(db: D1Database, sb: Sandbox, from?: Data, opts: { his
   const invWhere = "sb = ? AND (status = 'review' OR COALESCE(invoice_date, substr(created_at, 1, 10)) >= ?)";
   const trWhere = `sb = ? AND (status IN ${OPEN_TRANSFER} OR substr(created_at, 1, 10) >= ?)`;
   const poWhere = `sb = ? AND (status IN ${OPEN_PO} OR substr(created_at, 1, 10) >= ?)`;
-  const [items, sis, merges, prices, rv, rec, rl, inv, il, tr, tl, mv, ws, bt, po, pol, sales, settings, alerts, events, checks, closes, snaps, counts, countLines] = (await db.batch([
+  const retWhere = "sb = ? AND (status IN ('draft', 'approved') OR substr(created_at, 1, 10) >= ?)";
+  const [items, sis, merges, prices, rv, rec, rl, inv, il, tr, tl, mv, ws, bt, po, pol, sales, settings, alerts, events, checks, closes, snaps, counts, countLines, sups, grn, grnl, rets, retl, pays] = (await db.batch([
     q('SELECT * FROM items WHERE sb = ?'), q('SELECT * FROM supplier_items WHERE sb = ?'), q('SELECT * FROM merge_proposals WHERE sb = ?'),
     // Prices inside the window, plus the latest price before it for each item and supplier (valuation and price alerts need it).
     q(`SELECT * FROM price_history WHERE sb = ? AND (effective >= ? OR id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY item_id, supplier_id ORDER BY effective DESC, id DESC) AS rn
@@ -57,8 +58,18 @@ export async function load(db: D1Database, sb: Sandbox, from?: Data, opts: { his
     q(`SELECT * FROM period_snapshots WHERE sb = ? AND close_id = (SELECT id FROM period_closes WHERE sb = ? AND status = 'closed' ORDER BY period_to DESC LIMIT 1)`, sb.id),
     q("SELECT * FROM stock_counts WHERE sb = ? AND kind IN ('opening', 'closing') AND status = 'approved' AND substr(count_date, 1, 10) >= ?", addDays(win, -1)),
     q("SELECT l.* FROM stock_count_lines l JOIN stock_counts c ON c.sb = l.sb AND c.id = l.count_id WHERE l.sb = ? AND c.kind IN ('opening', 'closing') AND c.status = 'approved' AND substr(c.count_date, 1, 10) >= ?", addDays(win, -1)),
+    q('SELECT * FROM suppliers WHERE sb = ?'),
+    q(`SELECT * FROM goods_receipts WHERE sb = ? AND po_id IN (SELECT id FROM purchase_orders WHERE ${poWhere})`, sb.id, win),
+    q(`SELECT l.* FROM goods_receipt_lines l JOIN goods_receipts g ON g.sb = l.sb AND g.id = l.grn_id WHERE l.sb = ? AND g.po_id IN (SELECT id FROM purchase_orders WHERE ${poWhere})`, sb.id, win),
+    q(`SELECT * FROM supplier_returns WHERE ${retWhere}`, win), q(`SELECT * FROM supplier_return_lines WHERE sb = ? AND return_id IN (SELECT id FROM supplier_returns WHERE ${retWhere})`, sb.id, win),
+    q('SELECT * FROM supplier_payments WHERE sb = ? AND paid_on >= ? ORDER BY paid_on DESC', win),
   ])).map((r) => r.results as any[]);
   const replace = <T extends { id: string }>(list: T[], rows: T[]) => { for (const r of rows) { const i = list.findIndex((x) => x.id === r.id); if (i >= 0) list[i] = r; else list.push(r); } };
+  d.history_from = win;
+  replace(d.suppliers, sups.map((r) => ({ ...r, vat_registered: !!r.vat_registered, active: !!r.active, direct: !!r.direct, credit_limit: fromHalalas(r.credit_limit_halalas) })) as any);
+  d.receipts = grn.map((g) => ({ ...g, lines: grnl.filter((l) => l.grn_id === g.id) }));
+  d.returns = rets.map((r) => ({ ...r, total: fromHalalas(r.total_halalas) ?? 0, credit: fromHalalas(r.credit_halalas), lines: retl.filter((l) => l.return_id === r.id) }));
+  d.payments = pays.map((x) => ({ ...x, amount: fromHalalas(x.amount_halalas) ?? 0 }));
   replace(d.items, items.map((r): Item => ({ ...r, food: !!r.food || r.category !== 'packaging', merged_into: r.merged_into || null })) as Item[]);
   for (const r of d.items) if (r.food === undefined) r.food = r.category !== 'packaging';
   replace(d.supplierItems, sis as SupplierItem[]);
@@ -142,8 +153,8 @@ export function putInvoice(db: D1Database, sb: string, inv: Invoice): Stmt[] {
   const g = guard(db, 'invoices', sb, inv.id, inv.version), v = Number(inv.version || 0) + 1;
   const out = [
     g,
-    db.prepare('INSERT OR REPLACE INTO invoices (sb, id, document_id, supplier_id, supplier_raw, invoice_no, invoice_date, location_id, subtotal, vat, total, status, confidence, flags, extraction, doc_hash, adapter, created_by, created_at, approved_by, approved_at, subtotal_halalas, vat_halalas, total_halalas, version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(sb, inv.id, inv.document_id ?? null, inv.supplier_id, inv.supplier_raw, inv.invoice_no, inv.invoice_date, inv.location_id, inv.subtotal, inv.vat, inv.total, inv.status, inv.confidence, JSON.stringify(inv.flags), (inv as any).extraction ? JSON.stringify((inv as any).extraction).slice(0, 20000) : null, inv.doc_hash ?? null, inv.adapter ?? null, inv.created_by, inv.created_at, inv.approved_by ?? null, inv.approved_at ?? null, halalas(inv.subtotal), halalas(inv.vat), halalas(inv.total), v),
+    db.prepare('INSERT OR REPLACE INTO invoices (sb, id, document_id, supplier_id, supplier_raw, invoice_no, invoice_date, location_id, subtotal, vat, total, status, confidence, flags, extraction, doc_hash, adapter, created_by, created_at, approved_by, approved_at, subtotal_halalas, vat_halalas, total_halalas, version, po_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(sb, inv.id, inv.document_id ?? null, inv.supplier_id, inv.supplier_raw, inv.invoice_no, inv.invoice_date, inv.location_id, inv.subtotal, inv.vat, inv.total, inv.status, inv.confidence, JSON.stringify(inv.flags), (inv as any).extraction ? JSON.stringify((inv as any).extraction).slice(0, 20000) : null, inv.doc_hash ?? null, inv.adapter ?? null, inv.created_by, inv.created_at, inv.approved_by ?? null, inv.approved_at ?? null, halalas(inv.subtotal), halalas(inv.vat), halalas(inv.total), v, inv.po_id ?? null),
     db.prepare('DELETE FROM invoice_lines WHERE sb = ? AND invoice_id = ?').bind(sb, inv.id),
     ...inv.lines.map((l) => db.prepare('INSERT INTO invoice_lines (sb, invoice_id, line_no, source_desc, qty, unit, unit_price, line_total, item_id, factor, confidence, match_score, flags, unit_price_micros, line_total_halalas) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(sb, inv.id, l.line_no, l.source_desc, l.qty, l.unit, l.unit_price, l.line_total, l.item_id, l.factor, l.confidence, l.match_score, JSON.stringify(l.flags), micros(l.unit_price), halalas(l.line_total))),
@@ -164,6 +175,39 @@ export function putTransfer(db: D1Database, sb: string, t: Transfer): Stmt[] {
   t.version = v;
   return out;
 }
+export function putPo(db: D1Database, sb: string, po: PurchaseOrder): Stmt[] {
+  const g = guard(db, 'purchase_orders', sb, po.id, po.version), v = Number(po.version || 0) + 1;
+  const out = [g,
+    db.prepare(`INSERT OR REPLACE INTO purchase_orders (sb, id, supplier_id, location_id, status, total, created_by, created_at, approved_by, approved_at, total_halalas, expected_date, sent_at, sent_by, confirmed_at, supplier_note, closed_at, closed_by, close_reason, version)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(sb, po.id, po.supplier_id, po.location_id, po.status, po.total, po.created_by, po.created_at, po.approved_by ?? null, po.approved_at ?? null, halalas(po.total),
+      po.expected_date ?? null, po.sent_at ?? null, po.sent_by ?? null, po.confirmed_at ?? null, po.supplier_note ?? null, po.closed_at ?? null, po.closed_by ?? null, po.close_reason ?? null, v),
+    db.prepare('DELETE FROM purchase_order_lines WHERE sb = ? AND po_id = ?').bind(sb, po.id),
+    ...po.lines.map((l) => db.prepare('INSERT INTO purchase_order_lines (sb, po_id, item_id, qty_base, unit_cost, unit_cost_micros, qty_confirmed, qty_received) VALUES (?,?,?,?,?,?,?,?)')
+      .bind(sb, po.id, l.item_id, l.qty_base, l.unit_cost, micros(l.unit_cost), l.qty_confirmed ?? null, l.qty_received ?? 0))];
+  po.version = v;
+  return out;
+}
+export const putReceipt = (db: D1Database, sb: string, g: GoodsReceipt): Stmt[] => [
+  db.prepare('INSERT INTO goods_receipts (sb, id, po_id, location_id, received_by, received_at, note) VALUES (?,?,?,?,?,?,?)').bind(sb, g.id, g.po_id, g.location_id, g.received_by, g.received_at, g.note ?? null),
+  ...g.lines.map((l) => db.prepare('INSERT INTO goods_receipt_lines (sb, grn_id, item_id, qty_received, qty_damaged) VALUES (?,?,?,?,?)').bind(sb, g.id, l.item_id, l.qty_received, l.qty_damaged)),
+];
+export function putReturn(db: D1Database, sb: string, r: SupplierReturn): Stmt[] {
+  const g = guard(db, 'supplier_returns', sb, r.id, r.version), v = Number(r.version || 0) + 1;
+  const out = [g,
+    db.prepare(`INSERT OR REPLACE INTO supplier_returns (sb, id, supplier_id, location_id, status, reason, invoice_id, total_halalas, created_by, created_at, approved_by, approved_at, credit_note_no, credit_halalas, credited_by, credited_at, version)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(sb, r.id, r.supplier_id, r.location_id, r.status, r.reason, r.invoice_id ?? null, halalas(r.total), r.created_by, r.created_at, r.approved_by ?? null, r.approved_at ?? null,
+      r.credit_note_no ?? null, r.credit == null ? null : halalas(r.credit), r.credited_by ?? null, r.credited_at ?? null, v),
+    db.prepare('DELETE FROM supplier_return_lines WHERE sb = ? AND return_id = ?').bind(sb, r.id),
+    ...r.lines.map((l) => db.prepare('INSERT INTO supplier_return_lines (sb, return_id, item_id, qty_base, unit_cost) VALUES (?,?,?,?,?)').bind(sb, r.id, l.item_id, l.qty_base, l.unit_cost))];
+  r.version = v;
+  return out;
+}
+export const putSupplier = (db: D1Database, sb: string, s: Supplier): Stmt =>
+  db.prepare(`INSERT OR REPLACE INTO suppliers (sb, id, name_en, name_ar, terms, lead_days, vat_registered, active, payment_days, credit_limit_halalas, contact_name, phone, email, vat_number, cr_number, direct, notes, updated_by, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(sb, s.id, s.name_en, s.name_ar, s.terms, s.lead_days, s.vat_registered ? 1 : 0, s.active ? 1 : 0, s.payment_days ?? null,
+    s.credit_limit == null ? null : halalas(s.credit_limit), s.contact_name ?? null, s.phone ?? null, s.email ?? null, s.vat_number ?? null, s.cr_number ?? null, s.direct ? 1 : 0, s.notes ?? null, s.updated_by ?? null, s.updated_at ?? null);
+export const putPayment = (db: D1Database, sb: string, x: SupplierPayment): Stmt =>
+  db.prepare('INSERT INTO supplier_payments (sb, id, supplier_id, amount_halalas, paid_on, method, reference, recorded_by, recorded_at) VALUES (?,?,?,?,?,?,?,?,?)').bind(sb, x.id, x.supplier_id, halalas(x.amount), x.paid_on, x.method, x.reference ?? null, x.recorded_by, x.recorded_at);
 export const putItem = (db: D1Database, sb: string, i: Item): Stmt =>
   db.prepare('INSERT OR REPLACE INTO items (sb, id, name_en, name_ar, category, base_unit, kind, status, merged_into, pack_size, moq, shelf_days, default_supplier, effective_to) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .bind(sb, i.id, i.name_en, i.name_ar, i.category, i.base_unit, i.kind, i.status, i.merged_into ?? null, i.pack_size, i.moq, i.shelf_days ?? null, i.default_supplier ?? null, i.effective_to ?? null);

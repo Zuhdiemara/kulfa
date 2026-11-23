@@ -422,10 +422,12 @@ const cache = new Map<string, Data>();
 /** The base dataset for a day, built once per isolate (it is pure, so every sandbox of that day shares it). */
 export function base(today: string): Data {
   if (!cache.has(today)) { if (cache.size > 3) cache.clear(); cache.set(today, seed(today)); }
-  // A shallow copy: lists are new arrays (overlays push into them), shared records are never mutated by the engine.
-  // Only recipes (versions are appended) and the policy are copied deeply.
+  // Every list is a new array, and every record a route may change in place (items, suppliers, invoices, transfers,
+  // counts, recipes, the policy) is a deep copy: a change in one company's copy must never reach another's.
+  // Append-only records (movements, prices, sales, waste, batches) are shared read-only.
   const b = cache.get(today)!;
-  return { ...b, items: [...b.items], supplierItems: [...b.supplierItems], merges: [], prices: [...b.prices], recipes: structuredClone(b.recipes),
-    movements: [...b.movements], transfers: [...b.transfers], sales: [...b.sales], counts: [...b.counts], waste: [...b.waste], batches: [...b.batches],
-    invoices: [...b.invoices], orders: [], policy: structuredClone(b.policy), plannedEvents: [], portionChecks: [...b.portionChecks] };
+  return { ...b, locations: structuredClone(b.locations), users: structuredClone(b.users), suppliers: structuredClone(b.suppliers), items: structuredClone(b.items),
+    supplierItems: structuredClone(b.supplierItems), merges: [], prices: [...b.prices], menu: structuredClone(b.menu), recipes: structuredClone(b.recipes),
+    movements: [...b.movements], transfers: structuredClone(b.transfers), sales: [...b.sales], counts: structuredClone(b.counts), waste: [...b.waste], batches: [...b.batches],
+    invoices: structuredClone(b.invoices), orders: [], policy: structuredClone(b.policy), quotes: [...b.quotes], posEvents: [...b.posEvents], plannedEvents: [], portionChecks: [...b.portionChecks] };
 }

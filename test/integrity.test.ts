@@ -45,3 +45,19 @@ test('Estimated cost uses the catalogue list prices; limits come from the compan
   assert.deepEqual(limitsFor({ AI_TENANT_DAILY_CAP: '500', AI_TENANT_MONTHLY_USD: '40' }), { daily_calls: 500, monthly_usd: 40 });
   assert.deepEqual(limitsFor({ AI_TENANT_MONTHLY_USD: '40' }, { ai_limits: { daily_calls: 20, monthly_usd: null } }), { daily_calls: 20, monthly_usd: null });
 });
+
+// --- Company isolation of the generated demo base ------------------------------------------------------------------
+import { base } from '../src/seed.ts';
+test('Two companies built from the same base never share a record a route can change', () => {
+  const a = base('2026-11-23'), b = base('2026-11-23');
+  a.suppliers[0].credit_limit = 1; a.items[0].status = 'merged'; a.policy.price_alert_pct = 99;
+  const inv = a.invoices.find((i) => i.status === 'review'); if (inv) { inv.status = 'approved'; inv.version = 7; }
+  a.transfers[0].status = 'cancelled'; a.counts[0].lines = {}; a.locations[0].name_en = 'X';
+  assert.equal(b.suppliers[0].credit_limit, undefined);
+  assert.notEqual(b.items[0].status, 'merged');
+  assert.notEqual(b.policy.price_alert_pct, 99);
+  if (inv) assert.equal(b.invoices.find((i) => i.id === inv.id)!.status, 'review');
+  assert.notEqual(b.transfers[0].status, 'cancelled');
+  assert.notDeepEqual(b.counts[0].lines, {});
+  assert.notEqual(b.locations[0].name_en, 'X');
+});

@@ -27,6 +27,8 @@ import { autopilotRoutes } from './routes/autopilot.ts';
 import { aiRoutes } from './routes/ai.ts';
 import { settingsRoutes } from './routes/settings.ts';
 import { closeRoutes } from './routes/close.ts';
+import { procurementRoutes } from './routes/procurement.ts';
+import { supplierRoutes } from './supplierlink.ts';
 import { idempotent, purgeReceipts } from './idempotency.ts';
 import { withMeter } from './aiusage.ts';
 import { cacheLookup, cacheStore, purgeCache } from './readcache.ts';
@@ -34,7 +36,7 @@ import { cacheLookup, cacheStore, purgeCache } from './readcache.ts';
 
 export { uploadMime };
 
-const ROUTES: Route[] = [closeRoutes, sessionRoutes, dashboardsRoutes, invoicesRoutes, masterRoutes, transfersRoutes, operationsRoutes, countsRoutes, recipesRoutes, purchasingRoutes, assistantRoutes, autopilotRoutes, aiRoutes, settingsRoutes];
+const ROUTES: Route[] = [closeRoutes, procurementRoutes, sessionRoutes, dashboardsRoutes, invoicesRoutes, masterRoutes, transfersRoutes, operationsRoutes, countsRoutes, recipesRoutes, purchasingRoutes, assistantRoutes, autopilotRoutes, aiRoutes, settingsRoutes];
 
 export default {
   async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
@@ -77,6 +79,7 @@ async function api(req: Request, env: Env, url: URL, waitUntil: (p: Promise<unkn
     return json({ ok: !!db && schema && !problems.length, db: !!db, schema, config: problems.length ? 'incomplete' : 'ok' }, db && schema && !problems.length ? 200 : 503);
   }
   const authR = await authRoutes(req, env, url); if (authR) return authR;
+  const supR = await supplierRoutes(req, env, url, waitUntil); if (supR) return supR;
   const hookR = await hookRoutes(req, env, url, (sb, from) => load(env.DB, sb, from)); if (hookR) return hookR;
   // Outside the demo, demo sign-in is refused: a pilot must use the client's identity provider.
   if (appEnv(env) !== 'demo' && authMode(env) === 'demo') return json({ error: 'Sign-in is not configured for this environment (AUTH_MODE).' }, 503);

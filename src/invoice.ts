@@ -1,6 +1,7 @@
 // Invoice intelligence: extraction (behind an adapter), matching, validation, review and posting.
 // Rules: the original document is kept as uploaded; an unreadable field stays empty (never guessed); every invoice is
 // approved by a person who did not upload it; text on a document is data, never an instruction.
+import { threeWay } from './procurement.ts';
 import { daysBetween } from './dates.ts';
 import { canonical, versionOn } from './cost.ts';
 import { matchLine, similarity } from './matching.ts';
@@ -150,6 +151,7 @@ export function validate(d: Data, inv: Invoice): Check[] {
     const near3 = others.find((x) => x.supplier_id === inv.supplier_id && x.total != null && Math.abs(x.total - inv.total!) < 0.5 && x.invoice_date && Math.abs(daysBetween(x.invoice_date, inv.invoice_date!)) <= 3);
     if (near3) out.push({ code: 'possible_duplicate', severity: 'warn', en: `Same supplier and amount within 3 days as ${near3.id} (${near3.invoice_no}). Check it isn't the same delivery.`, ar: `نفس المورد والمبلغ خلال 3 أيام مثل ${near3.id}.` });
   }
+  for (const m of threeWay(d, inv)) out.push(m as Check);
   return out;
 }
 export const blocking = (c: Check[]) => c.filter((x) => x.severity === 'block');
@@ -182,7 +184,8 @@ export function postingFor(d: Data, inv: Invoice, actor: string, at: string) {
     if (l.flags.includes('excluded') || !l.item_id || !l.factor || l.qty == null || l.unit_price == null) continue;
     const qty = r2(l.qty * l.factor), cost = Math.round((l.unit_price / l.factor) * 1000) / 1000;
     const last = d.prices.filter((x) => canonical(d, x.item_id) === canonical(d, l.item_id!) && x.supplier_id === inv.supplier_id).sort((a, b) => a.effective.localeCompare(b.effective)).pop();
-    movements.push({ id: `MV-${inv.id}-${l.line_no}`, type: 'purchase_receipt', item_id: l.item_id, qty_base: qty, to_loc: inv.location_id, unit_cost: cost, event_at: `${inv.invoice_date || d.today}T09:00:00`, recorded_at: at, ref_type: 'invoice', ref_id: inv.id, actor, approved_by: actor, idem_key: `invoice:${inv.id}:${l.line_no}` });
+    // Matched to a purchase order: the goods entered stock at the receipt; the invoice adds only the price (three-way match).
+    if (!inv.po_id) movements.push({ id: `MV-${inv.id}-${l.line_no}`, type: 'purchase_receipt', item_id: l.item_id, qty_base: qty, to_loc: inv.location_id, unit_cost: cost, event_at: `${inv.invoice_date || d.today}T09:00:00`, recorded_at: at, ref_type: 'invoice', ref_id: inv.id, actor, approved_by: actor, idem_key: `invoice:${inv.id}:${l.line_no}` });
     prices.push({ id: `PH-${inv.id}-${l.line_no}`, item_id: l.item_id, supplier_id: inv.supplier_id!, price_base: cost, qty_base: qty, effective: inv.invoice_date || d.today, invoice_id: inv.id });
     if (last && Math.abs(cost / last.price_base - 1) * 100 >= d.policy.price_alert_pct) {
       const imp = priceImpact(d, l.item_id, cost - last.price_base);
