@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Purchase order · Kulfa</title>
+<link rel="icon" href="/icons/kulfa.svg" type="image/svg+xml">
+<style>
+:root { --bg: #F7F8F6; --card: #FFFFFF; --ink: #14202E; --muted: #5B6675; --line: #DDE2E7; --brand: #0E8F82; --brand-ink: #FFFFFF; --warn: #9A5B00; --bad: #B3261E; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0D141C; --card: #15202B; --ink: #E8EDF2; --muted: #9AA6B2; --line: #2A3744; --brand: #2EC4B2; --brand-ink: #062320; --warn: #F4B454; --bad: #F08A82; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", "IBM Plex Sans Arabic", sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+h1 { font-size: 1.35rem; margin: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+.muted { color: var(--muted); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: start; padding: 10px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: .85rem; color: var(--muted); font-weight: 600; }
+td.num, th.num { text-align: end; font-variant-numeric: tabular-nums; }
+input, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; min-height: 44px; }
+input[type=number] { max-width: 110px; text-align: end; }
+label { display: block; font-size: .9rem; margin: 12px 0 4px; }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+button { font: inherit; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+button.primary { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); font-weight: 600; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: .85rem; }
+.msg { padding: 12px; border-radius: 10px; border: 1px solid var(--line); }
+.msg.bad { color: var(--bad); border-color: var(--bad); }
+.msg.ok { color: var(--brand); border-color: var(--brand); }
+@media (max-width: 560px) { th.hide, td.hide { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1 id="title">Purchase order</h1><button id="lang" type="button">العربية</button></header>
+  <div id="app" aria-live="polite"><p class="muted" id="loading">Loading…</p></div>
+</main>
+<script src="/js/supplier.js" type="module"></script>
+</body>
+</html>

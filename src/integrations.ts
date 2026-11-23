@@ -90,7 +90,7 @@ export function jsonInvoice(j: any): Extraction | null {
 }
 
 // --- Outbound events -------------------------------------------------------------------------------------------------------------
-export const EVENT_TYPES = ['invoice.approved', 'transfer.received', 'alert.created', 'autopilot.ready', 'policy.changed', 'period.closed', 'period.reopened', 'test.ping'] as const;
+export const EVENT_TYPES = ['invoice.approved', 'transfer.received', 'alert.created', 'autopilot.ready', 'policy.changed', 'period.closed', 'period.reopened', 'po.sent', 'po.confirmed', 'po.declined', 'po.received', 'test.ping'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 const wanted = (env: HooksEnv, type: string) => !env.EVENTS || env.EVENTS.split(',').map((x) => x.trim()).includes(type);
 /** Sends an event to every configured channel. Never throws; returns what happened per channel (for the test button and logs). */

@@ -1,5 +1,6 @@
 // Kulfa demo API (Cloudflare Worker + D1). Every route resolves the visitor's sandbox and demo persona, checks the
 // role and location on the server, and writes an audit event with every change.
+import { poCandidates } from '../procurement.ts';
 import { aiAllowed } from '../aiusage.ts';
 import { semanticMatch } from '../matching.ts';
 import { can, require, sees, separate } from '../auth.ts';
@@ -75,7 +76,7 @@ export async function invoicesRoutes(c: Ctx): Promise<Response | null> {
       const doc = inv.document_id ? await db.prepare('SELECT id, name, mime, size, sample, uploaded_by, uploaded_at, hash FROM documents WHERE sb = ? AND id = ?').bind(S, inv.document_id).first() : null;
       const items = d.items.filter((i) => i.status === 'active' && i.kind === 'raw').map((i) => ({ id: i.id, name_en: i.name_en, name_ar: i.name_ar, unit: i.base_unit }));
       const actions = (await db.prepare('SELECT * FROM review_actions WHERE sb = ? AND invoice_id = ? ORDER BY at').bind(S, inv.id).all()).results;
-      return ok({ invoice: inv, checks: inv.status === 'review' ? validate(d, inv) : [], document: doc, items, suppliers: d.suppliers, actions, extraction: (inv as any).extraction || null });
+      return ok({ invoice: inv, checks: inv.status === 'review' ? validate(d, inv) : [], document: doc, items, suppliers: d.suppliers, actions, extraction: (inv as any).extraction || null, po_candidates: inv.status === 'review' ? poCandidates(d, inv) : [] });
     }
     if (inv.status !== 'review') return bad(`This invoice is ${inv.status}; it can't be changed.`, 409);
     const b = await body(req);
@@ -85,13 +86,14 @@ export async function invoicesRoutes(c: Ctx): Promise<Response | null> {
       const before = structuredClone(inv), acts: D1PreparedStatement[] = [];
       const log = (field: string, a: unknown, z: unknown) => acts.push(db.prepare('INSERT INTO review_actions (sb, id, invoice_id, actor, action, field, before, after, at) VALUES (?,?,?,?,?,?,?,?,?)').bind(S, uid('RA'), inv.id, user.id, 'edit', field, JSON.stringify(a ?? null), JSON.stringify(z ?? null), at));
       if (b.field) {
-        const allowed = ['supplier_id', 'invoice_no', 'invoice_date', 'subtotal', 'vat', 'total', 'location_id'];
+        const allowed = ['supplier_id', 'invoice_no', 'invoice_date', 'subtotal', 'vat', 'total', 'location_id', 'po_id'];
         if (!allowed.includes(b.field)) return bad('That field cannot be edited');
         let v = b.value === '' ? null : b.value;
         if (['subtotal', 'vat', 'total'].includes(b.field) && v != null) { v = Number(v); if (!isFinite(v)) return bad('Enter a number'); }
         if (b.field === 'invoice_date' && v != null && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return bad('Use the format YYYY-MM-DD');
         if (b.field === 'supplier_id' && v != null && !d.suppliers.some((s) => s.id === v)) return bad('Unknown supplier');
         if (b.field === 'location_id' && (!loc(v) || !sees(user, v))) return bad('Choose one of your locations');
+        if (b.field === 'po_id' && v != null && !d.orders.some((o) => o.id === v && o.supplier_id === inv.supplier_id)) return bad('Choose an order from this supplier');
         log(b.field, (inv as any)[b.field], v); (inv as any)[b.field] = v;
       }
       if (b.line_no) {
