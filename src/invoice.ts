@@ -1,6 +1,7 @@
 // Invoice intelligence: extraction (behind an adapter), matching, validation, review and posting.
 // Rules: the original document is kept as uploaded; an unreadable field stays empty (never guessed); every invoice is
 // approved by a person who did not upload it; text on a document is data, never an instruction.
+import { firstJson, vision, type VisionEnv } from './llm.ts';
 import { threeWay } from './procurement.ts';
 import { daysBetween } from './dates.ts';
 import { canonical, versionOn } from './cost.ts';
@@ -193,4 +194,39 @@ export function postingFor(d: Data, inv: Invoice, actor: string, at: string) {
     }
   }
   return { movements, prices, alerts };
+}
+
+// --- Confidence routing (assessment AI-1) -------------------------------------------------------------------------------
+/** How usable an extraction is, 0–1: field confidence, required fields present, and whether its own arithmetic adds up. */
+export function extractionQuality(ex: Extraction | null): number {
+  if (!ex) return 0;
+  const head = [ex.supplier_name, ex.invoice_no, ex.invoice_date, ex.total];
+  const present = head.filter((x) => x.value != null).length / head.length;
+  const confs = [...head, ex.subtotal, ex.vat, ...ex.lines.flatMap((l) => [l.qty, l.unit_price, l.line_total])].map((x) => (x.value == null ? 0 : x.confidence));
+  const conf = confs.length ? confs.reduce((a, x) => a + x, 0) / confs.length : 0;
+  const near = (a: number | null, b: number | null) => a != null && b != null && Math.abs(a - b) <= Math.max(0.05, Math.abs(b) * 0.01);
+  const lineSum = ex.lines.reduce((a, l) => a + (l.line_total.value ?? 0), 0);
+  const checks = [near(r2(lineSum), ex.subtotal.value), near(ex.subtotal.value != null && ex.vat.value != null ? r2(ex.subtotal.value + ex.vat.value) : null, ex.total.value),
+    ...ex.lines.map((l) => near(l.qty.value != null && l.unit_price.value != null ? r2(l.qty.value * l.unit_price.value) : null, l.line_total.value))];
+  const arith = checks.length ? checks.filter(Boolean).length / checks.length : 0;
+  return Math.round((0.4 * conf + 0.3 * present + 0.3 * arith) * 1000) / 1000;
+}
+export interface ReadAttempt { provider: string | null; model: string | null; quality: number; ms: number }
+/**
+ * Reads an invoice image with the normal vision chain; when the result is weak (quality below VISION_ESCALATE_BELOW,
+ * default 0.75) and VISION_STRONG_CHAIN is set, it reads again with the stronger models and keeps the better result.
+ * Cheap models handle the easy invoices; only hard ones pay for the strong model.
+ */
+export async function readInvoice(env: VisionEnv & { VISION_STRONG_CHAIN?: string; VISION_ESCALATE_BELOW?: string }, mime: string, b64: string): Promise<{ ex: Extraction | null; attempts: ReadAttempt[] }> {
+  const attempts: ReadAttempt[] = [];
+  const once = async (e: VisionEnv) => {
+    const t0 = Date.now(), out = await vision(e, VISION_PROMPT, mime, b64).catch(() => null), j = out ? firstJson(out.text) : null;
+    const ex = j ? normaliseExtraction(j, out!.model) : null;
+    attempts.push({ provider: out?.provider ?? null, model: out?.model ?? null, quality: extractionQuality(ex), ms: Date.now() - t0 });
+    return ex;
+  };
+  const first = await once(env), threshold = Number(env.VISION_ESCALATE_BELOW || 0.75);
+  if (extractionQuality(first) >= threshold || !env.VISION_STRONG_CHAIN) return { ex: first, attempts };
+  const strong = await once(Object.assign(Object.create(env), { VISION_CHAIN: env.VISION_STRONG_CHAIN }));
+  return { ex: extractionQuality(strong) > extractionQuality(first) ? strong : first, attempts };
 }

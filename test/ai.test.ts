@@ -195,3 +195,20 @@ test('13. POS patterns: off by default; when enabled, one planted pattern, pseud
   assert.equal((posPatterns(d, user(d, 'U-RCV1')) as any).patterns.length, 0);
   assert.ok(Math.abs(poissonTail(10, 2) - 4.65e-5) < 1e-5);
 });
+
+// --- Confidence routing for invoice reading (AI-1) -----------------------------------------------------------------
+import { extractionQuality, readInvoice } from '../src/invoice.ts';
+test('Invoice reading escalates a weak result to the strong chain and keeps the better one', async () => {
+  const weak = { supplier_name: 'Wadi Dairy', invoice_no: null, invoice_date: null, subtotal: 100, vat: 15, total: null, lines: [{ desc: 'MOZZ', qty: 2, unit: 'kg', unit_price: 50, line_total: 90 }] };
+  const good = { supplier_name: 'Wadi Dairy', invoice_no: 'INV-1', invoice_date: '2026-11-20', subtotal: 100, vat: 15, total: 115, lines: [{ desc: 'MOZZ', qty: 2, unit: 'kg', unit_price: 50, line_total: 100 }] };
+  const f = (async (url: any) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(String(url).includes('openai.com') ? weak : good) } }] }), { status: 200 })) as any;
+  const env: any = { VISION_CHAIN: 'openai', OPENAI_API_KEY: 'k', VISION_STRONG_CHAIN: 'gemini', GEMINI_API_KEY: 'g', FETCH: f };
+  const r = await readInvoice(env, 'image/png', 'AA');
+  assert.equal(r.attempts.length, 2);
+  assert.ok(r.attempts[1].quality > r.attempts[0].quality);
+  assert.equal(r.ex!.total.value, 115);
+  // A good first read does not pay for the strong model.
+  const once = await readInvoice({ ...env, FETCH: (async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(good) } }] }), { status: 200 })) as any }, 'image/png', 'AA');
+  assert.equal(once.attempts.length, 1);
+  assert.equal(extractionQuality(null), 0);
+});
