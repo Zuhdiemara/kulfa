@@ -30,6 +30,7 @@ import { closeRoutes } from './routes/close.ts';
 import { procurementRoutes } from './routes/procurement.ts';
 import { usersRoutes } from './routes/users.ts';
 import { saasRoutes } from './routes/saas.ts';
+import { insightsRoutes } from './routes/insights.ts';
 import { supplierRoutes } from './supplierlink.ts';
 import { idempotent, purgeReceipts } from './idempotency.ts';
 import { withMeter } from './aiusage.ts';
@@ -39,7 +40,7 @@ import { cacheLookup, cacheStore, purgeCache } from './readcache.ts';
 
 export { uploadMime };
 
-const ROUTES: Route[] = [closeRoutes, procurementRoutes, usersRoutes, saasRoutes, sessionRoutes, dashboardsRoutes, invoicesRoutes, masterRoutes, transfersRoutes, operationsRoutes, countsRoutes, recipesRoutes, purchasingRoutes, assistantRoutes, autopilotRoutes, aiRoutes, settingsRoutes];
+const ROUTES: Route[] = [closeRoutes, procurementRoutes, usersRoutes, saasRoutes, insightsRoutes, sessionRoutes, dashboardsRoutes, invoicesRoutes, masterRoutes, transfersRoutes, operationsRoutes, countsRoutes, recipesRoutes, purchasingRoutes, assistantRoutes, autopilotRoutes, aiRoutes, settingsRoutes];
 
 export default {
   async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {

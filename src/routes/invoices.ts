@@ -1,12 +1,12 @@
 // Kulfa demo API (Cloudflare Worker + D1). Every route resolves the visitor's sandbox and demo persona, checks the
 // role and location on the server, and writes an audit event with every change.
+import { readInvoice } from '../invoice.ts';
 import { planCheck } from './saas.ts';
 import { poCandidates } from '../procurement.ts';
 import { aiAllowed } from '../aiusage.ts';
 import { semanticMatch } from '../matching.ts';
 import { can, require, sees, separate } from '../auth.ts';
-import { blocking, buildInvoice, manualExtraction, normaliseExtraction, postingFor, sampleExtraction, SAMPLES, validate, VISION_PROMPT } from '../invoice.ts';
-import { firstJson, vision } from '../llm.ts';
+import { blocking, buildInvoice, manualExtraction, postingFor, sampleExtraction, SAMPLES, validate } from '../invoice.ts';
 import { sampleSvg } from '../samples.ts';
 import { audit, putAlert, putInvoice, putMovement, putOutbox, putPrice, putSupplierItem, uid } from '../store.ts';
 import type { Invoice } from '../types.ts';
@@ -29,6 +29,7 @@ export async function invoicesRoutes(c: Ctx): Promise<Response | null> {
     require(user, 'invoice_upload', location === '*' ? null : location);
     const limit = await planCheck(c, 'invoices'); if (limit) return json({ error: limit, code: 'plan_limit' }, 429, headers);
     if (!loc(location)) return bad('Choose a location for this invoice');
+    let readAttempts: import('../invoice.ts').ReadAttempt[] = [];
     let ex: import('../invoice.ts').Extraction | null = null, hash: string | null = null, docId = uid('DOC'), stmts: D1PreparedStatement[] = [];
     if (b.sample) {
       if (!SAMPLES[b.sample]) return bad('Unknown sample');
@@ -48,15 +49,14 @@ export async function invoicesRoutes(c: Ctx): Promise<Response | null> {
       if (env.DOCS) await env.DOCS.put(`${S}/${docId}`, bytes, { httpMetadata: { contentType: mime }, customMetadata: { sha256: hash!, by: user.id } });
       stmts.push(db.prepare('INSERT INTO documents (sb, id, hash, name, mime, size, data, sample, uploaded_by, uploaded_at) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(S, docId, hash, String(b.name || 'upload').slice(0, 100), mime, bytes.length, env.DOCS ? `r2:${S}/${docId}` : data, null, user.id, at));
       if (mime !== 'application/pdf' && (await aiAllowed(db, env, S, d.policy))) {
-        const out = await vision(env, VISION_PROMPT, mime, data).catch(() => null);
-        const j = out ? firstJson(out.text) : null;
-        if (j) ex = normaliseExtraction(j, out!.model);
+        const read = await readInvoice(env as any, mime, data);
+        ex = read.ex; readAttempts = read.attempts;
       }
       ex ||= manualExtraction();
       if (mime === 'application/pdf') ex.note = 'PDF reading needs a document-AI service (paid tier). In the free demo, enter the fields by hand or upload a photo.';
     }
     const inv = buildInvoice(d, ex!, { id: uid('INV'), location, by: user.id, at, document_id: docId, doc_hash: hash });
-    (inv as any).extraction = ex;
+    (inv as any).extraction = readAttempts.length ? { ...ex, attempts: readAttempts } : ex;
     // Idea 5: lines the word rules could not map confidently get an embedding suggestion (still to be confirmed).
     const weak = inv.lines.filter((l) => l.source_desc && (!l.item_id || (l.match_score ?? 1) < 0.6));
     if (weak.length && (await aiAllowed(db, env, S, d.policy))) for (const l of weak.slice(0, 6)) {

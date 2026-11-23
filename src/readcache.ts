@@ -4,7 +4,7 @@
 import type { Env } from './shared.ts';
 import { authMode, sessionUser } from './sso.ts';
 
-export const CACHEABLE = new Set(['/api/overview', '/api/brief', '/api/cost', '/api/inventory', '/api/anomalies', '/api/recommendations', '/api/ai/profit', '/api/ai/forecast', '/api/ai/menu', '/api/ai/suppliers', '/api/ai/expiry', '/api/ai/investigate', '/api/ai/count-plan']);
+export const CACHEABLE = new Set(['/api/overview', '/api/brief', '/api/cost', '/api/inventory', '/api/anomalies', '/api/recommendations', '/api/ai/profit', '/api/ai/forecast', '/api/ai/menu', '/api/ai/suppliers', '/api/ai/expiry', '/api/ai/investigate', '/api/ai/count-plan', '/api/ai/backtest', '/api/purchase-orders', '/api/suppliers', '/api/close']);
 const MAX_BODY = 900_000;
 
 /** The cache identity of the caller, or null when the response must not be cached (e.g. Cloudflare Access per-request tokens). */

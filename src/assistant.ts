@@ -8,6 +8,7 @@ import { complete, firstJson, type LlmEnv } from './llm.ts';
 import { confirmationStats, overdue } from './transfers.ts';
 import type { Data, User } from './types.ts';
 import { opportunities } from './ai/profit.ts';
+import { itemsFor, whatIfPrice } from './insights.ts';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const sar = (n: number) => `SAR ${r2(n).toLocaleString('en', { maximumFractionDigits: 2 })}`;
@@ -22,6 +23,7 @@ export const TOOLS = {
   waste_summary: { description: 'Recorded waste by item and reason at one location', input: { location: 'string' } },
   group_overview: { description: 'Consolidated group food cost and each branch against its target', input: {} },
   profit_opportunities: { description: 'Ranked, quantified ways to grow sales and cut cost and waste, with method and confidence', input: {} },
+  what_if_price: { description: 'Recompute food cost with the purchase price of an item or category changed by a percentage', input: { phrase: 'string', pct: 'number' } },
 } as const;
 export type ToolName = keyof typeof TOOLS;
 
@@ -66,6 +68,14 @@ export function runTool(d: Data, user: User, name: ToolName, input: any): any {
       return { location: loc, recorded: Object.values(by).sort((a: any, b: any) => b.value - a.value), recorded_total: r.totals.waste_value, unexplained_total: r.totals.unexplained_value };
     }
     case 'profit_opportunities': { if (!can(user, 'view_group') && user.role !== 'branch_manager') return { error: 'The profit plan needs a group or branch manager role.' }; return { opportunities: opportunities(d).filter((o) => !o.location || sees(user, o.location)).slice(0, 8) }; }
+    case 'what_if_price': {
+      if (!can(user, 'view_group') && user.role !== 'branch_manager') return { error: 'Price scenarios need a group or branch manager role.' };
+      const items = itemsFor(d, String(input?.phrase || '')), pct = Number(input?.pct);
+      if (!items.length) return { error: `No active item matches “${String(input?.phrase || '').slice(0, 40)}”.` };
+      if (!Number.isFinite(pct) || Math.abs(pct) > 200) return { error: 'Give a change between −200% and +200%.' };
+      const w = whatIfPrice(d, items, pct);
+      return { ...w, branches: w.branches.filter((b) => sees(user, b.location)) };
+    }
     case 'group_overview': {
       if (!can(user, 'view_group')) return { error: 'The group view needs a group-level role.' };
       const g = groupRun(d);
@@ -77,13 +87,25 @@ export function runTool(d: Data, user: User, name: ToolName, input: any): any {
 }
 
 // --- Routing ----------------------------------------------------------------------------------------------------------
+/** “What if chicken prices rise by 10%?”, “chicken +10%”, “إذا ارتفع سعر الدجاج 10%” → the item phrase and the change. */
+export function whatIfOf(q: string): { phrase: string; pct: number } | null {
+  const t = q.replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/٪/g, '%');
+  let m = t.match(/(?:what if|if|what happens if)\s+(?:the\s+)?(.+?)\s+(?:price|prices|cost|costs)?\s*(?:go(?:es)?\s+up|increase[sd]?|rise[sn]?|jump[s]?|go(?:es)?\s+down|drop[s]?|fall[s]?|decrease[sd]?)\s+(?:by\s+)?(\d+(?:\.\d+)?)\s*%/i);
+  if (m) return { phrase: m[1].replace(/\b(the|of|price|prices|cost)\b/gi, '').trim(), pct: /down|drop|fall|decrease/i.test(t) ? -Number(m[2]) : Number(m[2]) };
+  m = t.match(/(?:إذا|اذا|لو)\s+(ارتفع|زاد|ارتفعت|زادت|انخفض|نقص|انخفضت)\s+(?:سعر|أسعار|اسعار)\s+(.+?)\s+(?:بنسبة\s+|ب)?(\d+(?:\.\d+)?)\s*%/);
+  if (m) return { phrase: m[2].replace(/^ال/, '').trim(), pct: /انخفض|نقص/.test(m[1]) ? -Number(m[3]) : Number(m[3]) };
+  m = t.match(/^\s*(.+?)\s*([+-]\d+(?:\.\d+)?)\s*%\s*\??$/);
+  if (m) return { phrase: m[1].trim(), pct: Number(m[2]) };
+  return null;
+}
 const LOC_WORDS: [RegExp, string][] = [[/\b(branch a|olaya|b1)\b|الفرع أ|العليا/i, 'B1'], [/\b(branch b|malqa|b2)\b|الفرع ب|الملقا/i, 'B2'], [/\b(kitchen|ck)\b|المطبخ/i, 'CK'], [/\bwarehouse\b|المستودع/i, 'WH']];
 const WRITE = /\b(approve|post|order|buy|pay|merge|delete|dispatch|receive|change|update|set)\b|اعتمد|اطلب|ادفع|احذف|اشتر/i;
-export type Intent = 'why_variance' | 'price' | 'transfers' | 'waste' | 'group' | 'gaps' | 'write' | 'profit' | 'unknown';
+export type Intent = 'why_variance' | 'price' | 'transfers' | 'waste' | 'group' | 'gaps' | 'write' | 'profit' | 'what_if' | 'unknown';
 export function route(q: string): { intent: Intent; location: string | null } {
   const location = LOC_WORDS.find(([re]) => re.test(q))?.[1] ?? null;
   const t = q.toLowerCase();
   let intent: Intent = 'unknown';
+  if (whatIfOf(q)) return { intent: 'what_if', location };
   if (/profit|increase sales|grow sales|more sales|boost|reduce (cost|waste)|cut (cost|waste)|save money|أرباح|ربح|الربح|زيادة المبيعات|تقليل التكاليف|تقليل الهدر|توفير/.test(t)) intent = 'profit';
   else if (WRITE.test(q) && !/\bwhy\b|لماذا|ليش/.test(t)) intent = 'write';
   else if (/price|cost of|supplier.*(rise|increase)|أسعار|سعر/.test(t)) intent = 'price';
@@ -100,6 +122,9 @@ export interface Answer {
   summary: string; summary_by: string; facts: { text: string; refs: string[] }[]; inferences: { text: string; basis: string }[];
   recommendations: { text: string; approval: string | null }[]; gaps: string[]; method: string[]; confidence: 'high' | 'medium' | 'low';
   tools: { name: string; input: any; ms: number }[]; refused?: string;
+  /** A chart for the answer (values come from the tool results, never from a model) and what the answer is unsure about. */
+  card?: { type: 'bars'; title: string; unit: string; rows: { label: string; value: number; ref?: string; compare?: number }[] };
+  uncertainty?: string;
 }
 
 export function answerRules(d: Data, user: User, question: string): Answer {
@@ -118,6 +143,17 @@ export function answerRules(d: Data, user: User, question: string): Answer {
     ans.recommendations.push({ text: 'Invoices: Invoices → review → Approve (cost controller or procurement, not the uploader).', approval: 'cost_controller or procurement' },
       { text: 'Purchase recommendations: Purchasing → Approve draft (procurement). Approval creates a purchase order record; nothing is sent to a supplier.', approval: 'procurement' },
       { text: 'Item merges: Master data → Merge proposals (cost controller).', approval: 'cost_controller' });
+    return ans;
+  }
+  if (intent === 'what_if') {
+    const wi = whatIfOf(q)!, W = call('what_if_price', wi);
+    if (W.error) { ans.summary = W.error; ans.confidence = 'low'; return ans; }
+    ans.scope.locations = W.branches.map((b: any) => b.location);
+    for (const b of W.branches) ans.facts.push({ text: `${b.name_en}: ${b.delta_month >= 0 ? '+' : ''}${sar(b.delta_month)} a month; food cost ${b.actual_pct_before}% → ${b.actual_pct_after}%.`, refs: [`cost_run:${b.location}`] });
+    ans.summary = `If ${W.items.map((i: any) => i.name_en).join(', ')} ${W.pct >= 0 ? 'rise' : 'fall'} by ${Math.abs(W.pct)}%, food cost changes by about ${sar(W.group.delta_month)} a month across ${W.branches.length} branch(es) (${W.group.actual_pct_before}% → ${W.group.actual_pct_after}%).`;
+    ans.method.push(...W.method); ans.uncertainty = W.uncertainty; ans.confidence = 'medium';
+    ans.card = { type: 'bars', title: 'Change in food cost per month (SAR)', unit: 'SAR', rows: W.branches.map((b: any) => ({ label: b.name_en, value: b.delta_month, ref: `cost_run:${b.location}` })) };
+    if (W.pct > 0) ans.recommendations.push({ text: 'Ask the other approved suppliers for a quote before the next order, and check the dishes most exposed in Profit studio → price tests.', approval: 'procurement' });
     return ans;
   }
   if (intent === 'profit') {
@@ -140,6 +176,7 @@ export function answerRules(d: Data, user: User, question: string): Answer {
     const worst = [...g.branches].sort((a: any, b: any) => b.gap_to_target_pts - a.gap_to_target_pts)[0];
     ans.summary = `The group runs at ${g.actual_pct}% food cost. ${name(worst.location)} is furthest from target (${worst.gap_to_target_pts >= 0 ? '+' : ''}${worst.gap_to_target_pts} pts). Ask “Why is ${name(worst.location)} above target?” for its drivers.`;
     ans.method.push(g.note, VALUATION_LABEL[d.policy.valuation]);
+    ans.card = { type: 'bars', title: 'Actual food cost % against target', unit: '%', rows: g.branches.map((b: any) => ({ label: name(b.location), value: b.actual_pct ?? 0, compare: b.target_pct ?? undefined, ref: `cost_run:${b.location}` })) };
     return ans;
   }
   if (!branch) { ans.summary = 'Name a location (for example “Branch A”) and I can explain its numbers.'; ans.confidence = 'low'; return ans; }
@@ -174,6 +211,8 @@ export function answerRules(d: Data, user: User, question: string): Answer {
     ans.facts.push({ text: `Recorded waste ${sar(W.recorded_total)}; usage above recipes not explained by any record ${sar(W.unexplained_total)}.`, refs: [`cost_run:${branch}`] });
     ans.inferences.push({ text: 'The unexplained part is not confirmed waste: it can also be over-portioning, off-menu use or count error.', basis: 'Unexplained = variance − recorded waste' });
     ans.summary = `${name(branch)} recorded ${sar(W.recorded_total)} of waste; ${sar(W.unexplained_total)} of usage above recipes has no record behind it.`;
+    ans.card = { type: 'bars', title: 'Recorded waste by item (SAR)', unit: 'SAR', rows: W.recorded.slice(0, 6).map((w: any) => ({ label: w.name_en, value: w.value, ref: w.refs[0] })) };
+    ans.uncertainty = 'Recorded waste is what people logged; the unexplained part may be over-portioning, off-menu use or a count error.';
     return ans;
   }
   if (intent === 'gaps') {
@@ -194,6 +233,8 @@ export function answerRules(d: Data, user: User, question: string): Answer {
   if (S.uncovered?.length) ans.recommendations.push({ text: `Add recipes for ${S.uncovered.map((u: any) => u.name_en).join(', ')} so their ingredients are expected, not variance.`, approval: 'cost_controller' });
   if (!S.break_even.available) ans.gaps.push(`Break-even not shown: missing ${S.break_even.missing.join('; ')}.`);
   const lead = top[0];
+  ans.card = { type: 'bars', title: 'Largest variance drivers (SAR)', unit: 'SAR', rows: D.drivers.map((x: any) => ({ label: x.name_en, value: x.variance_value, ref: x.sources?.[0] })) };
+  ans.uncertainty = ans.gaps.length ? `Less certain because: ${ans.gaps[0]}` : 'Hypotheses are patterns in the records; confirm them on site before acting.';
   ans.summary = gap == null ? `${name(branch)}'s actual cost can't be calculated yet: ${ans.gaps[0] || 'counts are missing'}.`
     : `${name(branch)} is ${gap >= 0 ? `${gap} pts above` : `${Math.abs(gap)} pts below`} its ${tgt}% target (actual ${S.actual_pct}%). ${S.variance_pts} pts is usage above the recipes${lead ? `, led by ${lead.name_en} (${sar(lead.variance_value)})` : ''}. Confidence: ${S.confidence}.`;
   return ans;

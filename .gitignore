@@ -5,3 +5,8 @@ backups/
 .playwright-d1/
 playwright-report/
 test-results/
+
+# Invoice evaluation: client documents and run results stay local
+eval/invoices/cases/*
+!eval/invoices/cases/README.md
+eval/invoices/results/
