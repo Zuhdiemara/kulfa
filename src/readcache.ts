@@ -26,7 +26,7 @@ export async function cacheLookup(env: Env, req: Request, url: URL, sb: string, 
 }
 
 export async function cacheStore(env: Env, sb: string, key: string, version: number, res: Response) {
-  if (res.status !== 200 || !(res.headers.get('content-type') || '').includes('json')) return;
+  if (res.status !== 200 || !(res.headers.get('content-type') || '').includes('json') || res.headers.get('x-kulfa-no-store')) return;
   const text = await res.clone().text();
   if (text.length > MAX_BODY) return;
   await env.DB.prepare('INSERT INTO read_cache (sb, key, data_version, body, created_at) VALUES (?,?,?,?,?) ON CONFLICT (sb, key) DO UPDATE SET data_version = excluded.data_version, body = excluded.body, created_at = excluded.created_at')

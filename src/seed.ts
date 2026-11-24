@@ -133,6 +133,27 @@ const CK_OVERUSE: L = { 'I-CHK': 1.04 };
 const EVENT_HIDDEN: L = { 'P-CHKCOOK': 4, 'I-LET': 2, 'I-TOM': 2, 'I-PITA': 40, 'P-GSAUCE': 1, 'I-RICE': 3 };
 const VEG = new Set(['I-TOM', 'I-ONI', 'I-LET', 'I-POT', 'I-GAR', 'I-LEM']);
 
+/**
+ * Which problems are planted. The default reproduces the demo exactly; the AI benchmark (eval/ai-bench) generates
+ * other scenarios with known answers, so a method can be scored on cases it was not written for.
+ */
+export interface Scenario {
+  overuse: Record<string, L>; defaultOveruse: Record<string, number>;
+  /** The branch that stocks mozzarella under the duplicate code I-MOZ2, or none. */
+  duplicate: 'B1' | 'B2' | null;
+  priceRise: { item: string; from: number; to: number; days: number } | null;
+  oilCreep: boolean;
+  events: { loc: 'B1' | 'B2'; days: number[] } | null;
+  /** A kitchen-to-branch delivery that arrives short (a kitchen item). */
+  short: { loc: 'B1' | 'B2'; item: string; qty: number } | null;
+  voids: { loc: 'B1' | 'B2'; cashier: string } | null;
+  seedKey?: string;
+}
+export const DEFAULT_SCENARIO: Scenario = {
+  overuse: OVERUSE, defaultOveruse: DEFAULT_OVERUSE, duplicate: 'B2', priceRise: { item: 'I-CHK', from: 24, to: 27.6, days: 6 }, oilCreep: true,
+  events: { loc: 'B1', days: [8, 19] }, short: { loc: 'B2', item: 'P-CHKCOOK', qty: 1.5 }, voids: { loc: 'B1', cashier: 'C3' },
+};
+
 export const SUPPLIER_ITEMS: SupplierItem[] = [
   ['S-DAIRY', 'I-MOZ', 'MOZZ BLOCK 2KG X6', 'ctn', 12], ['S-DAIRY', 'I-MOZ2', 'MOZZARELLA 2KG BLOCK', 'ctn', 12],
   ['S-DAIRY', 'I-CHED', 'CHEDDAR SLICES 1KG', 'kg', 1], ['S-DAIRY', 'I-CREAM', 'COOKING CREAM 1L X12', 'ctn', 12],
@@ -177,8 +198,8 @@ export function buildRecipes(): Recipe[] {
   return out;
 }
 
-export function seed(today: string): Data {
-  const rand = rng(`kulfa:${today}`);
+export function seed(today: string, sc: Scenario = DEFAULT_SCENARIO): Data {
+  const rand = rng(sc.seedKey ? `kulfa:${today}:${sc.seedKey}` : `kulfa:${today}`);
   const from = addDays(today, -DAYS), to = addDays(today, -1);
   const days = Array.from({ length: DAYS }, (_, i) => addDays(from, i));
   const items: Item[] = [
@@ -191,7 +212,7 @@ export function seed(today: string): Data {
   const stock: Record<string, Record<string, number>> = { WH: {}, CK: {}, B1: {}, B2: {} };
   const add = (loc: string, item: string, q: number) => { stock[loc][item] = r2((stock[loc][item] || 0) + q); };
   // Branch B's mozzarella moves under the duplicate code I-MOZ2 (the warehouse picks it under the old code).
-  const code = (loc: string, item: string) => (loc === 'B2' && item === 'I-MOZ' ? 'I-MOZ2' : item);
+  const code = (loc: string, item: string) => (loc === sc.duplicate && item === 'I-MOZ' ? 'I-MOZ2' : item);
   let mid = 0;
   const mv = (m: Omit<Movement, 'id' | 'recorded_at' | 'actor' | 'idem_key'> & { recorded_at?: string; actor?: string }) => {
     const id = `MV-${String(++mid).padStart(5, '0')}`;
@@ -210,14 +231,14 @@ export function seed(today: string): Data {
         const qty = Math.max(0, Math.round(base * BRANCH_SCALE[b] * (MIX[b]?.[m] ?? 1) * DAY_FACTOR[weekday(d)] * (0.85 + rand() * 0.3)));
         const price = MENU.find((x) => x[0] === m)![3], gross = r2(qty * price), net = r2(gross / 1.15);
         sales.push({ location_id: b, sale_date: d, menu_item_id: m, qty, gross, discount: 0, vat: r2(gross - net), net, flag: 'normal' });
-        for (const [it, q] of Object.entries(MENU_RECIPES[m])) use(it, q * qty * (OVERUSE[b]?.[it] ?? DEFAULT_OVERUSE[b]));
+        for (const [it, q] of Object.entries(MENU_RECIPES[m])) use(it, q * qty * (sc.overuse[b]?.[it] ?? sc.defaultOveruse[b]));
       }
       const staff = b === 'B1' ? 6 : 4, comp = 1;
       sales.push({ location_id: b, sale_date: d, menu_item_id: 'M-SHW', qty: staff, gross: 0, discount: 0, vat: 0, net: 0, flag: 'staff_meal' });
       sales.push({ location_id: b, sale_date: d, menu_item_id: 'M-BURG', qty: comp, gross: 0, discount: 0, vat: 0, net: 0, flag: 'comp' });
       for (const [it, q] of Object.entries(MENU_RECIPES['M-SHW'])) use(it, q * staff);
       for (const [it, q] of Object.entries(MENU_RECIPES['M-BURG'])) use(it, q * comp);
-      if (b === 'B1' && (di === 8 || di === 19)) {
+      if (sc.events && b === sc.events.loc && sc.events.days.includes(di)) {
         sales.push({ location_id: b, sale_date: d, menu_item_id: 'M-EVT', qty: 1, gross: 450, discount: 0, vat: r2(450 - 450 / 1.15), net: r2(450 / 1.15), flag: 'normal' });
         for (const [it, q] of Object.entries(EVENT_HIDDEN)) use(it, q);
       }
@@ -279,10 +300,10 @@ export function seed(today: string): Data {
   };
   const priceOn = (item: string, d: string) => {
     let p = BASE_PRICE[item] * (0.98 + rand() * 0.04);
-    if (item === 'I-CHK' && d >= addDays(today, -6)) p = 27.6;
-    if (item === 'I-CHK' && d < addDays(today, -6)) p = 24;
+    const R = sc.priceRise;
+    if (R && item === R.item) p = d >= addDays(today, -R.days) ? R.to : R.from;
     // Frying oil creeps up about 1% a week: small steps nobody notices on one invoice.
-    if (item === 'I-OIL') p = r2(BASE_PRICE['I-OIL'] * (1 + 0.0015 * daysBetween(from, d)));
+    if (sc.oilCreep && item === 'I-OIL') p = r2(BASE_PRICE['I-OIL'] * (1 + 0.0015 * daysBetween(from, d)));
     return r2(p);
   };
 
@@ -357,7 +378,7 @@ export function seed(today: string): Data {
       // Each branch gets its own two-day need of each kitchen item, plus a small buffer, less what it still has.
       const lines: Record<string, number> = {};
       for (const p of PREP) lines[p[0]] = up(Math.max(0, need(di, 2, [b], (it) => it === p[0])[p[0]] * 1.04 - (stock[b][p[0]] || 0)), 0.5);
-      const short = b === 'B2' && di === DAYS - 6 ? { 'P-CHKCOOK': 1.5 } : undefined;
+      const short = sc.short && b === sc.short.loc && di === DAYS - 6 ? { [sc.short.item]: sc.short.qty } : undefined;
       transfer('CK', b, d, lines, { short, lateConfirm: rand() < 0.5 ? 1 + Math.floor(rand() * 3) : 0 });
     }
     // Usage (counts later reveal it) and recorded waste.
@@ -405,7 +426,7 @@ export function seed(today: string): Data {
   // POS adjustments by shift and pseudonymous cashier code. Planted: one evening cashier at Branch A voids far more than peers.
   const posEvents: PosEvent[] = [];
   for (const d of days) for (const b of ['B1', 'B2'] as const) for (const [shift, cashiers] of [['day', ['C1', 'C2']], ['evening', ['C3', 'C4']]] as const) for (const c of cashiers) {
-    const rate = b === 'B1' && c === 'C3' ? 6 : 1.6;
+    const rate = sc.voids && b === sc.voids.loc && c === sc.voids.cashier ? 6 : 1.6;
     const voids = Math.floor(rate * (0.6 + rand() * 0.8)), refunds = rand() < 0.25 ? 1 : 0;
     if (voids) posEvents.push({ location_id: b, date: d, shift, cashier: `${b}-${c}`, kind: 'void', qty: voids, value: r2(voids * (25 + rand() * 15)) });
     if (refunds) posEvents.push({ location_id: b, date: d, shift, cashier: `${b}-${c}`, kind: 'refund', qty: 1, value: r2(20 + rand() * 30) });
@@ -414,7 +435,7 @@ export function seed(today: string): Data {
   return {
     quotes, posEvents, plannedEvents: [],
     // Portion checks weighed at the pass (Branch A's pizza cheese is heavy, as its variance suggests).
-    portionChecks: [196, 208, 189, 214, 201, 199, 163, 158, 166].map((g, i) => ({ id: `PC-${i + 1}`, location_id: i < 6 ? 'B1' : 'B2', menu_item_id: 'M-PIZ', item_id: i < 6 ? 'I-MOZ' : 'I-MOZ2', standard_g: 160, measured_g: g, method: 'scale' as const, confidence: 1, at: at(addDays(today, -1 - (i % 5)), '13:30'), by: i < 6 ? 'U-BM1' : 'U-BM2', note: null })),
+    portionChecks: sc !== DEFAULT_SCENARIO ? [] : [196, 208, 189, 214, 201, 199, 163, 158, 166].map((g, i) => ({ id: `PC-${i + 1}`, location_id: i < 6 ? 'B1' : 'B2', menu_item_id: 'M-PIZ', item_id: i < 6 ? 'I-MOZ' : 'I-MOZ2', standard_g: 160, measured_g: g, method: 'scale' as const, confidence: 1, at: at(addDays(today, -1 - (i % 5)), '13:30'), by: i < 6 ? 'U-BM1' : 'U-BM2', note: null })),
     today, period_from: from, period_to: to, locations: LOCATIONS, brands: BRANDS, users: USERS, suppliers: SUPPLIERS, items, supplierItems: SUPPLIER_ITEMS, merges: [],
     prices, menu, recipes, movements, transfers, sales, counts, waste, batches, invoices, orders: [], policy: structuredClone(DEFAULT_POLICY),
   };

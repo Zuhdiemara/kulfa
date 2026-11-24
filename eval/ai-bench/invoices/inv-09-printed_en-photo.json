@@ -1,0 +1,37 @@
+{
+ "kind": "printed_en",
+ "photo": true,
+ "arabic_indic_digits": false,
+ "supplier_name": "Wadi Dairy",
+ "invoice_no": "DAI-33964",
+ "invoice_date": "2026-11-16",
+ "subtotal": 7035,
+ "vat": 1055.25,
+ "total": 8090.25,
+ "lines": [
+  {
+   "desc": "YOGHURT 2KG",
+   "qty": 11,
+   "unit_price": 18.25,
+   "line_total": 200.75
+  },
+  {
+   "desc": "MOZZARELLA 2KG BLOCK",
+   "qty": 12,
+   "unit_price": 365.61,
+   "line_total": 4387.32
+  },
+  {
+   "desc": "FRESH MILK 2L",
+   "qty": 11,
+   "unit_price": 11.63,
+   "line_total": 127.93
+  },
+  {
+   "desc": "COOKING CREAM 1L X12",
+   "qty": 12,
+   "unit_price": 193.25,
+   "line_total": 2319
+  }
+ ]
+}

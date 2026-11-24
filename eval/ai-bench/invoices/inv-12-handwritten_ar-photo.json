@@ -1,0 +1,19 @@
+{
+ "kind": "handwritten_ar",
+ "photo": true,
+ "arabic_indic_digits": false,
+ "supplier_name": "دواجن الصحراء",
+ "invoice_no": "POU-76139",
+ "invoice_date": "2026-11-15",
+ "subtotal": 165.48,
+ "vat": 24.82,
+ "total": 190.3,
+ "lines": [
+  {
+   "desc": "صدور دجاج",
+   "qty": 7,
+   "unit_price": 23.64,
+   "line_total": 165.48
+  }
+ ]
+}

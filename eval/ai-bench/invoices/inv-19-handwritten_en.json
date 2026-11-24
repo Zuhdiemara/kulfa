@@ -1,0 +1,25 @@
+{
+ "kind": "handwritten_en",
+ "photo": false,
+ "arabic_indic_digits": false,
+ "supplier_name": "Wadi Dairy",
+ "invoice_no": "DAI-61067",
+ "invoice_date": "2026-11-12",
+ "subtotal": 4566.52,
+ "vat": 684.98,
+ "total": 5251.5,
+ "lines": [
+  {
+   "desc": "MOZZ BLOCK 2KG X6",
+   "qty": 7,
+   "unit_price": 378.16,
+   "line_total": 2647.12
+  },
+  {
+   "desc": "MOZZARELLA 2KG BLOCK",
+   "qty": 5,
+   "unit_price": 383.88,
+   "line_total": 1919.4
+  }
+ ]
+}

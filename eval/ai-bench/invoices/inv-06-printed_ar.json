@@ -1,0 +1,25 @@
+{
+ "kind": "printed_ar",
+ "photo": false,
+ "arabic_indic_digits": false,
+ "supplier_name": "مخبز الفرن",
+ "invoice_no": "BAK-55444",
+ "invoice_date": "2026-11-12",
+ "subtotal": 54.22,
+ "vat": 8.13,
+ "total": 62.35,
+ "lines": [
+  {
+   "desc": "خبز برجر",
+   "qty": 6,
+   "unit_price": 0.93,
+   "line_total": 5.58
+  },
+  {
+   "desc": "خبز صاج",
+   "qty": 8,
+   "unit_price": 6.08,
+   "line_total": 48.64
+  }
+ ]
+}

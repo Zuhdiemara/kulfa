@@ -1,0 +1,3747 @@
+{
+ "at": "2026-11-24T15:22:44.798Z",
+ "summary": {
+  "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "cases": 60,
+  "ai_answered": 60,
+  "ai": {
+   "accuracy": 96.7,
+   "known_correct": "52/54",
+   "unknown_correct": "6/6",
+   "wrong_picks": 0,
+   "left_for_a_person": 2
+  },
+  "ai_with_fallback": {
+   "accuracy": 96.7,
+   "known_correct": "52/54",
+   "unknown_correct": "6/6",
+   "wrong_picks": 0,
+   "left_for_a_person": 2
+  },
+  "embedding": {
+   "accuracy": 51.7,
+   "known_correct": "26/54",
+   "unknown_correct": "5/6",
+   "wrong_picks": 1,
+   "left_for_a_person": 28
+  },
+  "rules": {
+   "accuracy": 53.3,
+   "known_correct": "26/54",
+   "unknown_correct": "6/6",
+   "wrong_picks": 0,
+   "left_for_a_person": 28
+  }
+ },
+ "detail": {
+  "ai": {
+   "accuracy": 96.7,
+   "known_correct": "52/54",
+   "unknown_correct": "6/6",
+   "wrong_picks": 0,
+   "left_for_a_person": 2,
+   "errors": [
+    "CHKN BRST BONELESS → none",
+    "خبز شراك → none"
+   ]
+  },
+  "ai_with_fallback": {
+   "accuracy": 96.7,
+   "known_correct": "52/54",
+   "unknown_correct": "6/6",
+   "wrong_picks": 0,
+   "left_for_a_person": 2,
+   "errors": [
+    "CHKN BRST BONELESS → none",
+    "خبز شراك → none"
+   ]
+  },
+  "embedding": {
+   "accuracy": 51.7,
+   "known_correct": "26/54",
+   "unknown_correct": "5/6",
+   "wrong_picks": 1,
+   "left_for_a_person": 28,
+   "errors": [
+    "CHEDR SLICE 84PC → none",
+    "قشطة طبخ ١ لتر → none",
+    "حليب كامل الدسم → none",
+    "لبن زبادي → none",
+    "CHKN BRST BONELESS → none",
+    "صدر دجاج بدون عظم → none",
+    "طحين ابيض → none",
+    "PENNE RIGATE 500G X20 → none",
+    "معكرونة قلم → none",
+    "زيت دوار الشمس → none",
+    "زيت زيتون بكر → none",
+    "SHAWARMA MASALA → none",
+    "بهار شاورما → none",
+    "TAHINA SESAME PASTE → none",
+    "طحينة سمسم → none",
+    "مخللات مشكلة → none",
+    "سكر ابيض ناعم → none",
+    "بن اسبريسو حبوب → none",
+    "صمون برجر → none",
+    "خبز شراك → none",
+    "TOMATO LOCAL → none",
+    "بندورة → none",
+    "RED ONION → none",
+    "بصل احمر → none",
+    "ROMAINE LETTUCE → none",
+    "خس روماني → none",
+    "POTATO FOR FRIES → none",
+    "FRESH GARLIC PEELED → none",
+    "MUSHROOM SLICED 2KG → I-YOG (should be none)"
+   ]
+  },
+  "rules": {
+   "accuracy": 53.3,
+   "known_correct": "26/54",
+   "unknown_correct": "6/6",
+   "wrong_picks": 0,
+   "left_for_a_person": 28,
+   "errors": [
+    "MOZZ SHRED 2KG → none",
+    "موزريلا مبشورة ٢ كيلو → none",
+    "CHEDR SLICE 84PC → none",
+    "قشطة طبخ ١ لتر → none",
+    "FULL FAT MILK 2L → none",
+    "حليب كامل الدسم → none",
+    "PLAIN YOGURT 2KG TUB → none",
+    "BEEF MINCE 20% FAT → none",
+    "CHKN BRST BONELESS → none",
+    "صدر دجاج بدون عظم → none",
+    "ALL PURPOSE FLOUR 45KG → none",
+    "PENNE RIGATE 500G X20 → none",
+    "معكرونة قلم → none",
+    "زيت دوار الشمس → none",
+    "SHAWARMA MASALA → none",
+    "TAHINA SESAME PASTE → none",
+    "MIXED PICKLES JAR → none",
+    "مخللات مشكلة → none",
+    "TABLE SALT FINE → none",
+    "WHITE SUGAR 10KG BAG → none",
+    "سكر ابيض ناعم → none",
+    "CHOCOLATE TOPPING → none",
+    "بن اسبريسو حبوب → none",
+    "صمون برجر → none",
+    "خبز شراك → none",
+    "POTATO FOR FRIES → none",
+    "PAPER CUP 12OZ → none",
+    "علبة برجر كرتون → none"
+   ]
+  }
+ },
+ "raw": [
+  {
+   "desc": "MOZZ SHRED 2KG",
+   "ai": {
+    "desc": "MOZZ SHRED 2KG",
+    "item_id": "I-MOZ",
+    "confidence": 0.9,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.65
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.61
+     },
+     {
+      "item_id": "I-MOZ2",
+      "name_en": "Mozzarella block 2 kg",
+      "score": 0.61
+     },
+     {
+      "item_id": "I-CHOC",
+      "name_en": "Chocolate sauce",
+      "score": 0.57
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.53
+     }
+    ],
+    "embedding": {
+     "item_id": "I-MOZ",
+     "score": 0.65,
+     "margin": 0.04
+    }
+   },
+   "embedding": {
+    "item_id": "I-MOZ",
+    "score": 0.65,
+    "margin": 0.04
+   },
+   "embedding_margin": 0.04,
+   "rules": {
+    "item_id": "I-MOZ",
+    "factor": null,
+    "score": 0.33,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.33
+     }
+    ]
+   }
+  },
+  {
+   "desc": "موزريلا مبشورة ٢ كيلو",
+   "ai": {
+    "desc": "موزريلا مبشورة ٢ كيلو",
+    "item_id": "I-MOZ",
+    "confidence": 0.9,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-MOZ2",
+      "name_en": "Mozzarella block 2 kg",
+      "score": 0.69
+     },
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.66
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.59
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.56
+     },
+     {
+      "item_id": "I-CHOC",
+      "name_en": "Chocolate sauce",
+      "score": 0.55
+     }
+    ],
+    "embedding": {
+     "item_id": "I-MOZ2",
+     "score": 0.69,
+     "margin": 0.03
+    }
+   },
+   "embedding": {
+    "item_id": "I-MOZ2",
+    "score": 0.69,
+    "margin": 0.03
+   },
+   "embedding_margin": 0.03,
+   "rules": {
+    "item_id": null,
+    "factor": null,
+    "score": 0,
+    "via": "none",
+    "candidates": []
+   }
+  },
+  {
+   "desc": "CHEDR SLICE 84PC",
+   "ai": {
+    "desc": "CHEDR SLICE 84PC",
+    "item_id": "I-CHED",
+    "confidence": 0.8,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-CHED",
+      "name_en": "Cheddar slices",
+      "score": 0.58
+     },
+     {
+      "item_id": "I-PICK",
+      "name_en": "Pickles",
+      "score": 0.45
+     },
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.44
+     },
+     {
+      "item_id": "I-LET",
+      "name_en": "Lettuce",
+      "score": 0.41
+     },
+     {
+      "item_id": "I-CREAM",
+      "name_en": "Cooking cream",
+      "score": 0.4
+     }
+    ],
+    "embedding": {
+     "item_id": "I-CHED",
+     "score": 0.58,
+     "margin": 0.13
+    }
+   },
+   "embedding": {
+    "item_id": "I-CHED",
+    "score": 0.58,
+    "margin": 0.13
+   },
+   "embedding_margin": 0.13,
+   "rules": {
+    "item_id": "I-CHED",
+    "factor": null,
+    "score": 0.47,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-CHED",
+      "name_en": "Cheddar slices",
+      "score": 0.47
+     }
+    ]
+   }
+  },
+  {
+   "desc": "جبنة شيدر شرائح",
+   "ai": {
+    "desc": "جبنة شيدر شرائح",
+    "item_id": "I-CHED",
+    "confidence": 0.8,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-CHED",
+      "name_en": "Cheddar slices",
+      "score": 0.64
+     },
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.44
+     },
+     {
+      "item_id": "I-PITA",
+      "name_en": "Saj bread",
+      "score": 0.43
+     },
+     {
+      "item_id": "I-BOX",
+      "name_en": "Burger boxes",
+      "score": 0.43
+     }
+    ],
+    "embedding": {
+     "item_id": "I-CHED",
+     "score": 0.64,
+     "margin": 0.16
+    }
+   },
+   "embedding": {
+    "item_id": "I-CHED",
+    "score": 0.64,
+    "margin": 0.16
+   },
+   "embedding_margin": 0.16,
+   "rules": {
+    "item_id": "I-CHED",
+    "factor": null,
+    "score": 1,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-CHED",
+      "name_en": "Cheddar slices",
+      "score": 1
+     }
+    ]
+   }
+  },
+  {
+   "desc": "COOKNG CREAM 1LTR",
+   "ai": {
+    "desc": "COOKNG CREAM 1LTR",
+    "item_id": "I-CREAM",
+    "confidence": 0.8,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-CREAM",
+      "name_en": "Cooking cream",
+      "score": 0.76
+     },
+     {
+      "item_id": "I-SALT",
+      "name_en": "Salt",
+      "score": 0.56
+     },
+     {
+      "item_id": "I-COFFEE",
+      "name_en": "Coffee beans",
+      "score": 0.56
+     },
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.55
+     },
+     {
+      "item_id": "I-OIL",
+      "name_en": "Frying oil",
+      "score": 0.54
+     }
+    ],
+    "embedding": {
+     "item_id": "I-CREAM",
+     "score": 0.76,
+     "margin": 0.2
+    }
+   },
+   "embedding": {
+    "item_id": "I-CREAM",
+    "score": 0.76,
+    "margin": 0.2
+   },
+   "embedding_margin": 0.2,
+   "rules": {
+    "item_id": "I-CREAM",
+    "factor": null,
+    "score": 0.5,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-CREAM",
+      "name_en": "Cooking cream",
+      "score": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "desc": "قشطة طبخ ١ لتر",
+   "ai": {
+    "desc": "قشطة طبخ ١ لتر",
+    "item_id": "I-CREAM",
+    "confidence": 0.8,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-SALT",
+      "name_en": "Salt",
+      "score": 0.58
+     },
+     {
+      "item_id": "I-CREAM",
+      "name_en": "Cooking cream",
+      "score": 0.57
+     },
+     {
+      "item_id": "I-TAH",
+      "name_en": "Tahini",
+      "score": 0.54
+     },
+     {
+      "item_id": "I-CHED",
+      "name_en": "Cheddar slices",
+      "score": 0.51
+     },
+     {
+      "item_id": "I-SPICE",
+      "name_en": "Shawarma spice mix",
+      "score": 0.51
+     }
+    ],
+    "embedding": {
+     "item_id": "I-SALT",
+     "score": 0.58,
+     "margin": 0.01
+    }
+   },
+   "embedding": {
+    "item_id": "I-SALT",
+    "score": 0.58,
+    "margin": 0.01
+   },
+   "embedding_margin": 0.01,
+   "rules": {
+    "item_id": "I-CREAM",
+    "factor": null,
+    "score": 0.25,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-CREAM",
+      "name_en": "Cooking cream",
+      "score": 0.25
+     }
+    ]
+   }
+  },
+  {
+   "desc": "FULL FAT MILK 2L",
+   "ai": {
+    "desc": "FULL FAT MILK 2L",
+    "item_id": "I-MILK",
+    "confidence": 0.8,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.75
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.69
+     },
+     {
+      "item_id": "I-OLV",
+      "name_en": "Olive oil",
+      "score": 0.56
+     },
+     {
+      "item_id": "I-OIL",
+      "name_en": "Frying oil",
+      "score": 0.55
+     },
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.54
+     }
+    ],
+    "embedding": {
+     "item_id": "I-MILK",
+     "score": 0.75,
+     "margin": 0.06
+    }
+   },
+   "embedding": {
+    "item_id": "I-MILK",
+    "score": 0.75,
+    "margin": 0.06
+   },
+   "embedding_margin": 0.06,
+   "rules": {
+    "item_id": "I-MILK",
+    "factor": null,
+    "score": 0.33,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.33
+     }
+    ]
+   }
+  },
+  {
+   "desc": "حليب كامل الدسم",
+   "ai": {
+    "desc": "حليب كامل الدسم",
+    "item_id": "I-MILK",
+    "confidence": 0.8,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.59
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.52
+     },
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.45
+     },
+     {
+      "item_id": "I-OLV",
+      "name_en": "Olive oil",
+      "score": 0.45
+     },
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.44
+     }
+    ],
+    "embedding": {
+     "item_id": "I-MILK",
+     "score": 0.59,
+     "margin": 0.07
+    }
+   },
+   "embedding": {
+    "item_id": "I-MILK",
+    "score": 0.59,
+    "margin": 0.07
+   },
+   "embedding_margin": 0.07,
+   "rules": {
+    "item_id": "I-MILK",
+    "factor": null,
+    "score": 0.33,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.33
+     }
+    ]
+   }
+  },
+  {
+   "desc": "PLAIN YOGURT 2KG TUB",
+   "ai": {
+    "desc": "PLAIN YOGURT 2KG TUB",
+    "item_id": "I-YOG",
+    "confidence": 0.8,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.73
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.62
+     },
+     {
+      "item_id": "I-CHOC",
+      "name_en": "Chocolate sauce",
+      "score": 0.52
+     },
+     {
+      "item_id": "I-SALT",
+      "name_en": "Salt",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.48
+     }
+    ],
+    "embedding": {
+     "item_id": "I-YOG",
+     "score": 0.73,
+     "margin": 0.11
+    }
+   },
+   "embedding": {
+    "item_id": "I-YOG",
+    "score": 0.73,
+    "margin": 0.11
+   },
+   "embedding_margin": 0.11,
+   "rules": {
+    "item_id": "I-YOG",
+    "factor": null,
+    "score": 0.38,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.38
+     }
+    ]
+   }
+  },
+  {
+   "desc": "لبن زبادي",
+   "ai": {
+    "desc": "لبن زبادي",
+    "item_id": "I-YOG",
+    "confidence": 0.8,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.59
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.53
+     },
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-BEEF",
+      "name_en": "Minced beef",
+      "score": 0.46
+     },
+     {
+      "item_id": "I-LEM",
+      "name_en": "Lemons",
+      "score": 0.46
+     }
+    ],
+    "embedding": {
+     "item_id": "I-YOG",
+     "score": 0.59,
+     "margin": 0.06
+    }
+   },
+   "embedding": {
+    "item_id": "I-YOG",
+    "score": 0.59,
+    "margin": 0.06
+   },
+   "embedding_margin": 0.06,
+   "rules": {
+    "item_id": "I-YOG",
+    "factor": null,
+    "score": 1,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 1
+     }
+    ]
+   }
+  },
+  {
+   "desc": "BEEF MINCE 20% FAT",
+   "ai": {
+    "desc": "BEEF MINCE 20% FAT",
+    "item_id": "I-BEEF",
+    "confidence": 0.8,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-BEEF",
+      "name_en": "Minced beef",
+      "score": 0.62
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-RICE",
+      "name_en": "Basmati rice",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.47
+     }
+    ],
+    "embedding": {
+     "item_id": "I-BEEF",
+     "score": 0.62,
+     "margin": 0.12
+    }
+   },
+   "embedding": {
+    "item_id": "I-BEEF",
+    "score": 0.62,
+    "margin": 0.12
+   },
+   "embedding_margin": 0.12,
+   "rules": {
+    "item_id": "I-BEEF",
+    "factor": null,
+    "score": 0.42,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-BEEF",
+      "name_en": "Minced beef",
+      "score": 0.42
+     }
+    ]
+   }
+  },
+  {
+   "desc": "لحم مفروم بقري",
+   "ai": {
+    "desc": "لحم مفروم بقري",
+    "item_id": "I-BEEF",
+    "confidence": 0.8,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-BEEF",
+      "name_en": "Minced beef",
+      "score": 0.68
+     },
+     {
+      "item_id": "I-CHK2",
+      "name_en": "Chicken breast fillet",
+      "score": 0.46
+     },
+     {
+      "item_id": "I-CHK",
+      "name_en": "Chicken breast",
+      "score": 0.45
+     },
+     {
+      "item_id": "I-PICK",
+      "name_en": "Pickles",
+      "score": 0.44
+     },
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.44
+     }
+    ],
+    "embedding": {
+     "item_id": "I-BEEF",
+     "score": 0.68,
+     "margin": 0.22
+    }
+   },
+   "embedding": {
+    "item_id": "I-BEEF",
+    "score": 0.68,
+    "margin": 0.22
+   },
+   "embedding_margin": 0.22,
+   "rules": {
+    "item_id": "I-BEEF",
+    "factor": null,
+    "score": 1,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-BEEF",
+      "name_en": "Minced beef",
+      "score": 1
+     }
+    ]
+   }
+  },
+  {
+   "desc": "CHKN BRST BONELESS",
+   "ai": {
+    "desc": "CHKN BRST BONELESS",
+    "item_id": null,
+    "confidence": 0.5,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-PASTA",
+      "name_en": "Penne pasta",
+      "score": 0.43
+     },
+     {
+      "item_id": "I-PICK",
+      "name_en": "Pickles",
+      "score": 0.43
+     },
+     {
+      "item_id": "I-COFFEE",
+      "name_en": "Coffee beans",
+      "score": 0.43
+     },
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.43
+     },
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.4
+     }
+    ],
+    "embedding": {
+     "item_id": "I-PASTA",
+     "score": 0.43,
+     "margin": 0
+    }
+   },
+   "embedding": {
+    "item_id": "I-PASTA",
+    "score": 0.43,
+    "margin": 0
+   },
+   "embedding_margin": 0,
+   "rules": {
+    "item_id": null,
+    "factor": null,
+    "score": 0,
+    "via": "none",
+    "candidates": []
+   }
+  },
+  {
+   "desc": "صدر دجاج بدون عظم",
+   "ai": {
+    "desc": "صدر دجاج بدون عظم",
+    "item_id": "I-CHK",
+    "confidence": 0.9,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-CHK",
+      "name_en": "Chicken breast",
+      "score": 0.55
+     },
+     {
+      "item_id": "I-CHK2",
+      "name_en": "Chicken breast fillet",
+      "score": 0.55
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.43
+     },
+     {
+      "item_id": "I-BEEF",
+      "name_en": "Minced beef",
+      "score": 0.42
+     },
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.4
+     }
+    ],
+    "embedding": {
+     "item_id": "I-CHK",
+     "score": 0.55,
+     "margin": 0
+    }
+   },
+   "embedding": {
+    "item_id": "I-CHK",
+    "score": 0.55,
+    "margin": 0
+   },
+   "embedding_margin": 0,
+   "rules": {
+    "item_id": "I-CHK",
+    "factor": null,
+    "score": 0.3,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-CHK",
+      "name_en": "Chicken breast",
+      "score": 0.3
+     }
+    ]
+   }
+  },
+  {
+   "desc": "ALL PURPOSE FLOUR 45KG",
+   "ai": {
+    "desc": "ALL PURPOSE FLOUR 45KG",
+    "item_id": "I-FLOUR",
+    "confidence": 0.9,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.76
+     },
+     {
+      "item_id": "I-SALT",
+      "name_en": "Salt",
+      "score": 0.52
+     },
+     {
+      "item_id": "I-SUGAR",
+      "name_en": "Sugar",
+      "score": 0.52
+     },
+     {
+      "item_id": "I-COFFEE",
+      "name_en": "Coffee beans",
+      "score": 0.52
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.51
+     }
+    ],
+    "embedding": {
+     "item_id": "I-FLOUR",
+     "score": 0.76,
+     "margin": 0.24
+    }
+   },
+   "embedding": {
+    "item_id": "I-FLOUR",
+    "score": 0.76,
+    "margin": 0.24
+   },
+   "embedding_margin": 0.24,
+   "rules": {
+    "item_id": "I-FLOUR",
+    "factor": null,
+    "score": 0.33,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.33
+     }
+    ]
+   }
+  },
+  {
+   "desc": "طحين ابيض",
+   "ai": {
+    "desc": "طحين ابيض",
+    "item_id": "I-FLOUR",
+    "confidence": 0.9,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-TAH",
+      "name_en": "Tahini",
+      "score": 0.56
+     },
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-COFFEE",
+      "name_en": "Coffee beans",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-PASTA",
+      "name_en": "Penne pasta",
+      "score": 0.46
+     }
+    ],
+    "embedding": {
+     "item_id": "I-TAH",
+     "score": 0.56,
+     "margin": 0.06
+    }
+   },
+   "embedding": {
+    "item_id": "I-TAH",
+    "score": 0.56,
+    "margin": 0.06
+   },
+   "embedding_margin": 0.06,
+   "rules": {
+    "item_id": "I-FLOUR",
+    "factor": null,
+    "score": 0.5,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-TAH",
+      "name_en": "Tahini",
+      "score": 0.27
+     }
+    ]
+   }
+  },
+  {
+   "desc": "PENNE RIGATE 500G X20",
+   "ai": {
+    "desc": "PENNE RIGATE 500G X20",
+    "item_id": "I-PASTA",
+    "confidence": 0.9,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-PASTA",
+      "name_en": "Penne pasta",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-BOX",
+      "name_en": "Burger boxes",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-BEEF",
+      "name_en": "Minced beef",
+      "score": 0.4
+     },
+     {
+      "item_id": "I-OLV",
+      "name_en": "Olive oil",
+      "score": 0.4
+     },
+     {
+      "item_id": "I-RICE",
+      "name_en": "Basmati rice",
+      "score": 0.39
+     }
+    ],
+    "embedding": {
+     "item_id": "I-PASTA",
+     "score": 0.5,
+     "margin": 0.02
+    }
+   },
+   "embedding": {
+    "item_id": "I-PASTA",
+    "score": 0.5,
+    "margin": 0.02
+   },
+   "embedding_margin": 0.02,
+   "rules": {
+    "item_id": "I-PASTA",
+    "factor": null,
+    "score": 0.33,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-PASTA",
+      "name_en": "Penne pasta",
+      "score": 0.33
+     }
+    ]
+   }
+  },
+  {
+   "desc": "معكرونة قلم",
+   "ai": {
+    "desc": "معكرونة قلم",
+    "item_id": "I-PASTA",
+    "confidence": 0.8,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-PASTA",
+      "name_en": "Penne pasta",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-COFFEE",
+      "name_en": "Coffee beans",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-TAH",
+      "name_en": "Tahini",
+      "score": 0.46
+     },
+     {
+      "item_id": "I-PICK",
+      "name_en": "Pickles",
+      "score": 0.46
+     }
+    ],
+    "embedding": {
+     "item_id": "I-YOG",
+     "score": 0.48,
+     "margin": 0
+    }
+   },
+   "embedding": {
+    "item_id": "I-YOG",
+    "score": 0.48,
+    "margin": 0
+   },
+   "embedding_margin": 0,
+   "rules": {
+    "item_id": "I-PASTA",
+    "factor": null,
+    "score": 0.33,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-PASTA",
+      "name_en": "Penne pasta",
+      "score": 0.33
+     }
+    ]
+   }
+  },
+  {
+   "desc": "RICE BASMATI SELLA 40KG",
+   "ai": {
+    "desc": "RICE BASMATI SELLA 40KG",
+    "item_id": "I-RICE",
+    "confidence": 0.9,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-RICE",
+      "name_en": "Basmati rice",
+      "score": 0.78
+     },
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-SUGAR",
+      "name_en": "Sugar",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-PICK",
+      "name_en": "Pickles",
+      "score": 0.47
+     }
+    ],
+    "embedding": {
+     "item_id": "I-RICE",
+     "score": 0.78,
+     "margin": 0.29
+    }
+   },
+   "embedding": {
+    "item_id": "I-RICE",
+    "score": 0.78,
+    "margin": 0.29
+   },
+   "embedding_margin": 0.29,
+   "rules": {
+    "item_id": "I-RICE",
+    "factor": null,
+    "score": 0.67,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-RICE",
+      "name_en": "Basmati rice",
+      "score": 0.67
+     }
+    ]
+   }
+  },
+  {
+   "desc": "رز بسمتي",
+   "ai": {
+    "desc": "رز بسمتي",
+    "item_id": "I-RICE",
+    "confidence": 0.9,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-RICE",
+      "name_en": "Basmati rice",
+      "score": 0.63
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.45
+     },
+     {
+      "item_id": "I-LET",
+      "name_en": "Lettuce",
+      "score": 0.43
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.42
+     },
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.41
+     }
+    ],
+    "embedding": {
+     "item_id": "I-RICE",
+     "score": 0.63,
+     "margin": 0.18
+    }
+   },
+   "embedding": {
+    "item_id": "I-RICE",
+    "score": 0.63,
+    "margin": 0.18
+   },
+   "embedding_margin": 0.18,
+   "rules": {
+    "item_id": "I-RICE",
+    "factor": null,
+    "score": 0.7,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-RICE",
+      "name_en": "Basmati rice",
+      "score": 0.7
+     }
+    ]
+   }
+  },
+  {
+   "desc": "VEG OIL FRYING 18LTR",
+   "ai": {
+    "desc": "VEG OIL FRYING 18LTR",
+    "item_id": "I-OIL",
+    "confidence": 0.8,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-OIL",
+      "name_en": "Frying oil",
+      "score": 0.75
+     },
+     {
+      "item_id": "I-OLV",
+      "name_en": "Olive oil",
+      "score": 0.59
+     },
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.52
+     },
+     {
+      "item_id": "I-CREAM",
+      "name_en": "Cooking cream",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.49
+     }
+    ],
+    "embedding": {
+     "item_id": "I-OIL",
+     "score": 0.75,
+     "margin": 0.16
+    }
+   },
+   "embedding": {
+    "item_id": "I-OIL",
+    "score": 0.75,
+    "margin": 0.16
+   },
+   "embedding_margin": 0.16,
+   "rules": {
+    "item_id": "I-OIL",
+    "factor": null,
+    "score": 0.5,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-OIL",
+      "name_en": "Frying oil",
+      "score": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "desc": "زيت دوار الشمس",
+   "ai": {
+    "desc": "زيت دوار الشمس",
+    "item_id": "I-OIL",
+    "confidence": 0.7,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-OLV",
+      "name_en": "Olive oil",
+      "score": 0.55
+     },
+     {
+      "item_id": "I-OIL",
+      "name_en": "Frying oil",
+      "score": 0.52
+     },
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.45
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.42
+     },
+     {
+      "item_id": "I-CREAM",
+      "name_en": "Cooking cream",
+      "score": 0.41
+     }
+    ],
+    "embedding": {
+     "item_id": "I-OLV",
+     "score": 0.55,
+     "margin": 0.03
+    }
+   },
+   "embedding": {
+    "item_id": "I-OLV",
+    "score": 0.55,
+    "margin": 0.03
+   },
+   "embedding_margin": 0.03,
+   "rules": {
+    "item_id": "I-OIL",
+    "factor": null,
+    "score": 0.25,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-OIL",
+      "name_en": "Frying oil",
+      "score": 0.25
+     },
+     {
+      "item_id": "I-OLV",
+      "name_en": "Olive oil",
+      "score": 0.25
+     }
+    ]
+   }
+  },
+  {
+   "desc": "EXTRA VIRGIN OLIVE OIL",
+   "ai": {
+    "desc": "EXTRA VIRGIN OLIVE OIL",
+    "item_id": "I-OLV",
+    "confidence": 0.9,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-OLV",
+      "name_en": "Olive oil",
+      "score": 0.62
+     },
+     {
+      "item_id": "I-OIL",
+      "name_en": "Frying oil",
+      "score": 0.56
+     },
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.46
+     },
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.46
+     }
+    ],
+    "embedding": {
+     "item_id": "I-OLV",
+     "score": 0.62,
+     "margin": 0.06
+    }
+   },
+   "embedding": {
+    "item_id": "I-OLV",
+    "score": 0.62,
+    "margin": 0.06
+   },
+   "embedding_margin": 0.06,
+   "rules": {
+    "item_id": "I-OLV",
+    "factor": null,
+    "score": 0.5,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-OLV",
+      "name_en": "Olive oil",
+      "score": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "desc": "زيت زيتون بكر",
+   "ai": {
+    "desc": "زيت زيتون بكر",
+    "item_id": "I-OLV",
+    "confidence": 0.9,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-OLV",
+      "name_en": "Olive oil",
+      "score": 0.58
+     },
+     {
+      "item_id": "I-OIL",
+      "name_en": "Frying oil",
+      "score": 0.45
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.44
+     },
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.44
+     },
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.43
+     }
+    ],
+    "embedding": {
+     "item_id": "I-OLV",
+     "score": 0.58,
+     "margin": 0.13
+    }
+   },
+   "embedding": {
+    "item_id": "I-OLV",
+    "score": 0.58,
+    "margin": 0.13
+   },
+   "embedding_margin": 0.13,
+   "rules": {
+    "item_id": "I-OLV",
+    "factor": null,
+    "score": 0.67,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-OLV",
+      "name_en": "Olive oil",
+      "score": 0.67
+     },
+     {
+      "item_id": "I-OIL",
+      "name_en": "Frying oil",
+      "score": 0.25
+     }
+    ]
+   }
+  },
+  {
+   "desc": "SHAWARMA MASALA",
+   "ai": {
+    "desc": "SHAWARMA MASALA",
+    "item_id": "I-SPICE",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-SPICE",
+      "name_en": "Shawarma spice mix",
+      "score": 0.51
+     },
+     {
+      "item_id": "I-MOZ2",
+      "name_en": "Mozzarella block 2 kg",
+      "score": 0.36
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.36
+     },
+     {
+      "item_id": "I-CHED",
+      "name_en": "Cheddar slices",
+      "score": 0.35
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.35
+     }
+    ],
+    "embedding": {
+     "item_id": "I-SPICE",
+     "score": 0.51,
+     "margin": 0.15
+    }
+   },
+   "embedding": {
+    "item_id": "I-SPICE",
+    "score": 0.51,
+    "margin": 0.15
+   },
+   "embedding_margin": 0.15,
+   "rules": {
+    "item_id": "I-SPICE",
+    "factor": null,
+    "score": 0.38,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-SPICE",
+      "name_en": "Shawarma spice mix",
+      "score": 0.38
+     }
+    ]
+   }
+  },
+  {
+   "desc": "بهار شاورما",
+   "ai": {
+    "desc": "بهار شاورما",
+    "item_id": "I-SPICE",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-SPICE",
+      "name_en": "Shawarma spice mix",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.41
+     },
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.4
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.4
+     },
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.37
+     }
+    ],
+    "embedding": {
+     "item_id": "I-SPICE",
+     "score": 0.48,
+     "margin": 0.07
+    }
+   },
+   "embedding": {
+    "item_id": "I-SPICE",
+    "score": 0.48,
+    "margin": 0.07
+   },
+   "embedding_margin": 0.07,
+   "rules": {
+    "item_id": "I-SPICE",
+    "factor": null,
+    "score": 0.6,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-SPICE",
+      "name_en": "Shawarma spice mix",
+      "score": 0.6
+     }
+    ]
+   }
+  },
+  {
+   "desc": "TAHINA SESAME PASTE",
+   "ai": {
+    "desc": "TAHINA SESAME PASTE",
+    "item_id": "I-TAH",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-TAH",
+      "name_en": "Tahini",
+      "score": 0.53
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-PASTA",
+      "name_en": "Penne pasta",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-RICE",
+      "name_en": "Basmati rice",
+      "score": 0.45
+     }
+    ],
+    "embedding": {
+     "item_id": "I-TAH",
+     "score": 0.53,
+     "margin": 0.03
+    }
+   },
+   "embedding": {
+    "item_id": "I-TAH",
+    "score": 0.53,
+    "margin": 0.03
+   },
+   "embedding_margin": 0.03,
+   "rules": {
+    "item_id": null,
+    "factor": null,
+    "score": 0,
+    "via": "none",
+    "candidates": []
+   }
+  },
+  {
+   "desc": "طحينة سمسم",
+   "ai": {
+    "desc": "طحينة سمسم",
+    "item_id": "I-TAH",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-TAH",
+      "name_en": "Tahini",
+      "score": 0.54
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.52
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.51
+     },
+     {
+      "item_id": "I-LEM",
+      "name_en": "Lemons",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-CREAM",
+      "name_en": "Cooking cream",
+      "score": 0.46
+     }
+    ],
+    "embedding": {
+     "item_id": "I-TAH",
+     "score": 0.54,
+     "margin": 0.02
+    }
+   },
+   "embedding": {
+    "item_id": "I-TAH",
+    "score": 0.54,
+    "margin": 0.02
+   },
+   "embedding_margin": 0.02,
+   "rules": {
+    "item_id": "I-TAH",
+    "factor": null,
+    "score": 0.55,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-TAH",
+      "name_en": "Tahini",
+      "score": 0.55
+     }
+    ]
+   }
+  },
+  {
+   "desc": "MIXED PICKLES JAR",
+   "ai": {
+    "desc": "MIXED PICKLES JAR",
+    "item_id": "I-PICK",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-PICK",
+      "name_en": "Pickles",
+      "score": 0.6
+     },
+     {
+      "item_id": "I-BEEF",
+      "name_en": "Minced beef",
+      "score": 0.51
+     },
+     {
+      "item_id": "I-CHK",
+      "name_en": "Chicken breast",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-BOX",
+      "name_en": "Burger boxes",
+      "score": 0.46
+     }
+    ],
+    "embedding": {
+     "item_id": "I-PICK",
+     "score": 0.6,
+     "margin": 0.09
+    }
+   },
+   "embedding": {
+    "item_id": "I-PICK",
+    "score": 0.6,
+    "margin": 0.09
+   },
+   "embedding_margin": 0.09,
+   "rules": {
+    "item_id": "I-PICK",
+    "factor": null,
+    "score": 0.41,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-PICK",
+      "name_en": "Pickles",
+      "score": 0.41
+     }
+    ]
+   }
+  },
+  {
+   "desc": "مخللات مشكلة",
+   "ai": {
+    "desc": "مخللات مشكلة",
+    "item_id": "I-PICK",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-PICK",
+      "name_en": "Pickles",
+      "score": 0.58
+     },
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-ONI",
+      "name_en": "Onions",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-LET",
+      "name_en": "Lettuce",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.45
+     }
+    ],
+    "embedding": {
+     "item_id": "I-PICK",
+     "score": 0.58,
+     "margin": 0.1
+    }
+   },
+   "embedding": {
+    "item_id": "I-PICK",
+    "score": 0.58,
+    "margin": 0.1
+   },
+   "embedding_margin": 0.1,
+   "rules": {
+    "item_id": null,
+    "factor": null,
+    "score": 0,
+    "via": "none",
+    "candidates": []
+   }
+  },
+  {
+   "desc": "TABLE SALT FINE",
+   "ai": {
+    "desc": "TABLE SALT FINE",
+    "item_id": "I-SALT",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-SALT",
+      "name_en": "Salt",
+      "score": 0.62
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.56
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.51
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-TAH",
+      "name_en": "Tahini",
+      "score": 0.5
+     }
+    ],
+    "embedding": {
+     "item_id": "I-SALT",
+     "score": 0.62,
+     "margin": 0.06
+    }
+   },
+   "embedding": {
+    "item_id": "I-SALT",
+    "score": 0.62,
+    "margin": 0.06
+   },
+   "embedding_margin": 0.06,
+   "rules": {
+    "item_id": "I-SALT",
+    "factor": null,
+    "score": 0.33,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-SALT",
+      "name_en": "Salt",
+      "score": 0.33
+     }
+    ]
+   }
+  },
+  {
+   "desc": "WHITE SUGAR 10KG BAG",
+   "ai": {
+    "desc": "WHITE SUGAR 10KG BAG",
+    "item_id": "I-SUGAR",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-SUGAR",
+      "name_en": "Sugar",
+      "score": 0.75
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.54
+     },
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.54
+     },
+     {
+      "item_id": "I-SALT",
+      "name_en": "Salt",
+      "score": 0.53
+     },
+     {
+      "item_id": "I-CHOC",
+      "name_en": "Chocolate sauce",
+      "score": 0.53
+     }
+    ],
+    "embedding": {
+     "item_id": "I-SUGAR",
+     "score": 0.75,
+     "margin": 0.21
+    }
+   },
+   "embedding": {
+    "item_id": "I-SUGAR",
+    "score": 0.75,
+    "margin": 0.21
+   },
+   "embedding_margin": 0.21,
+   "rules": {
+    "item_id": "I-SUGAR",
+    "factor": null,
+    "score": 0.33,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-SUGAR",
+      "name_en": "Sugar",
+      "score": 0.33
+     }
+    ]
+   }
+  },
+  {
+   "desc": "سكر ابيض ناعم",
+   "ai": {
+    "desc": "سكر ابيض ناعم",
+    "item_id": "I-SUGAR",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-SUGAR",
+      "name_en": "Sugar",
+      "score": 0.58
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-CHOC",
+      "name_en": "Chocolate sauce",
+      "score": 0.47
+     }
+    ],
+    "embedding": {
+     "item_id": "I-SUGAR",
+     "score": 0.58,
+     "margin": 0.09
+    }
+   },
+   "embedding": {
+    "item_id": "I-SUGAR",
+    "score": 0.58,
+    "margin": 0.09
+   },
+   "embedding_margin": 0.09,
+   "rules": {
+    "item_id": "I-SUGAR",
+    "factor": null,
+    "score": 0.33,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-SUGAR",
+      "name_en": "Sugar",
+      "score": 0.33
+     }
+    ]
+   }
+  },
+  {
+   "desc": "CHOCOLATE TOPPING",
+   "ai": {
+    "desc": "CHOCOLATE TOPPING",
+    "item_id": "I-CHOC",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-CHOC",
+      "name_en": "Chocolate sauce",
+      "score": 0.6
+     },
+     {
+      "item_id": "I-CREAM",
+      "name_en": "Cooking cream",
+      "score": 0.54
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-SUGAR",
+      "name_en": "Sugar",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-CHK",
+      "name_en": "Chicken breast",
+      "score": 0.48
+     }
+    ],
+    "embedding": {
+     "item_id": "I-CHOC",
+     "score": 0.6,
+     "margin": 0.06
+    }
+   },
+   "embedding": {
+    "item_id": "I-CHOC",
+    "score": 0.6,
+    "margin": 0.06
+   },
+   "embedding_margin": 0.06,
+   "rules": {
+    "item_id": "I-CHOC",
+    "factor": null,
+    "score": 0.39,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-CHOC",
+      "name_en": "Chocolate sauce",
+      "score": 0.39
+     }
+    ]
+   }
+  },
+  {
+   "desc": "COFFEE ARABICA ESPRESSO BEANS",
+   "ai": {
+    "desc": "COFFEE ARABICA ESPRESSO BEANS",
+    "item_id": "I-COFFEE",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-COFFEE",
+      "name_en": "Coffee beans",
+      "score": 0.72
+     },
+     {
+      "item_id": "I-PASTA",
+      "name_en": "Penne pasta",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-CUP",
+      "name_en": "Takeaway cups",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-RICE",
+      "name_en": "Basmati rice",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.47
+     }
+    ],
+    "embedding": {
+     "item_id": "I-COFFEE",
+     "score": 0.72,
+     "margin": 0.23
+    }
+   },
+   "embedding": {
+    "item_id": "I-COFFEE",
+    "score": 0.72,
+    "margin": 0.23
+   },
+   "embedding_margin": 0.23,
+   "rules": {
+    "item_id": "I-COFFEE",
+    "factor": null,
+    "score": 0.5,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-COFFEE",
+      "name_en": "Coffee beans",
+      "score": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "desc": "بن اسبريسو حبوب",
+   "ai": {
+    "desc": "بن اسبريسو حبوب",
+    "item_id": "I-COFFEE",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-COFFEE",
+      "name_en": "Coffee beans",
+      "score": 0.45
+     },
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.42
+     },
+     {
+      "item_id": "I-ONI",
+      "name_en": "Onions",
+      "score": 0.41
+     },
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.41
+     },
+     {
+      "item_id": "I-PASTA",
+      "name_en": "Penne pasta",
+      "score": 0.4
+     }
+    ],
+    "embedding": {
+     "item_id": "I-COFFEE",
+     "score": 0.45,
+     "margin": 0.03
+    }
+   },
+   "embedding": {
+    "item_id": "I-COFFEE",
+    "score": 0.45,
+    "margin": 0.03
+   },
+   "embedding_margin": 0.03,
+   "rules": {
+    "item_id": "I-COFFEE",
+    "factor": null,
+    "score": 0.25,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-COFFEE",
+      "name_en": "Coffee beans",
+      "score": 0.25
+     }
+    ]
+   }
+  },
+  {
+   "desc": "BRIOCHE BURGER BUNS",
+   "ai": {
+    "desc": "BRIOCHE BURGER BUNS",
+    "item_id": "I-BUN",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.65
+     },
+     {
+      "item_id": "I-BOX",
+      "name_en": "Burger boxes",
+      "score": 0.53
+     },
+     {
+      "item_id": "I-PASTA",
+      "name_en": "Penne pasta",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-COFFEE",
+      "name_en": "Coffee beans",
+      "score": 0.45
+     }
+    ],
+    "embedding": {
+     "item_id": "I-BUN",
+     "score": 0.65,
+     "margin": 0.12
+    }
+   },
+   "embedding": {
+    "item_id": "I-BUN",
+    "score": 0.65,
+    "margin": 0.12
+   },
+   "embedding_margin": 0.12,
+   "rules": {
+    "item_id": "I-BUN",
+    "factor": null,
+    "score": 0.67,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.67
+     },
+     {
+      "item_id": "I-BOX",
+      "name_en": "Burger boxes",
+      "score": 0.3
+     }
+    ]
+   }
+  },
+  {
+   "desc": "صمون برجر",
+   "ai": {
+    "desc": "صمون برجر",
+    "item_id": "I-BUN",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.4
+     },
+     {
+      "item_id": "I-BOX",
+      "name_en": "Burger boxes",
+      "score": 0.37
+     },
+     {
+      "item_id": "I-LEM",
+      "name_en": "Lemons",
+      "score": 0.36
+     },
+     {
+      "item_id": "I-PITA",
+      "name_en": "Saj bread",
+      "score": 0.33
+     },
+     {
+      "item_id": "I-BEEF",
+      "name_en": "Minced beef",
+      "score": 0.32
+     }
+    ],
+    "embedding": {
+     "item_id": "I-BUN",
+     "score": 0.4,
+     "margin": 0.03
+    }
+   },
+   "embedding": {
+    "item_id": "I-BUN",
+    "score": 0.4,
+    "margin": 0.03
+   },
+   "embedding_margin": 0.03,
+   "rules": {
+    "item_id": "I-BUN",
+    "factor": null,
+    "score": 0.43,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.43
+     },
+     {
+      "item_id": "I-BOX",
+      "name_en": "Burger boxes",
+      "score": 0.35
+     }
+    ]
+   }
+  },
+  {
+   "desc": "SAJ BREAD LARGE",
+   "ai": {
+    "desc": "SAJ BREAD LARGE",
+    "item_id": "I-PITA",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-PITA",
+      "name_en": "Saj bread",
+      "score": 0.69
+     },
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-SUGAR",
+      "name_en": "Sugar",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.46
+     }
+    ],
+    "embedding": {
+     "item_id": "I-PITA",
+     "score": 0.69,
+     "margin": 0.19
+    }
+   },
+   "embedding": {
+    "item_id": "I-PITA",
+    "score": 0.69,
+    "margin": 0.19
+   },
+   "embedding_margin": 0.19,
+   "rules": {
+    "item_id": "I-PITA",
+    "factor": null,
+    "score": 0.67,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-PITA",
+      "name_en": "Saj bread",
+      "score": 0.67
+     }
+    ]
+   }
+  },
+  {
+   "desc": "خبز شراك",
+   "ai": {
+    "desc": "خبز شراك",
+    "item_id": null,
+    "confidence": 0.5,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-PITA",
+      "name_en": "Saj bread",
+      "score": 0.54
+     },
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.51
+     },
+     {
+      "item_id": "I-LET",
+      "name_en": "Lettuce",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.45
+     },
+     {
+      "item_id": "I-BEEF",
+      "name_en": "Minced beef",
+      "score": 0.44
+     }
+    ],
+    "embedding": {
+     "item_id": "I-PITA",
+     "score": 0.54,
+     "margin": 0.03
+    }
+   },
+   "embedding": {
+    "item_id": "I-PITA",
+    "score": 0.54,
+    "margin": 0.03
+   },
+   "embedding_margin": 0.03,
+   "rules": {
+    "item_id": "I-PITA",
+    "factor": null,
+    "score": 0.36,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-PITA",
+      "name_en": "Saj bread",
+      "score": 0.36
+     },
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.33
+     }
+    ]
+   }
+  },
+  {
+   "desc": "TOMATO LOCAL",
+   "ai": {
+    "desc": "TOMATO LOCAL",
+    "item_id": "I-TOM",
+    "confidence": 0.9,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.57
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.55
+     },
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-LEM",
+      "name_en": "Lemons",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.47
+     }
+    ],
+    "embedding": {
+     "item_id": "I-TOM2",
+     "score": 0.57,
+     "margin": 0.02
+    }
+   },
+   "embedding": {
+    "item_id": "I-TOM2",
+    "score": 0.57,
+    "margin": 0.02
+   },
+   "embedding_margin": 0.02,
+   "rules": {
+    "item_id": "I-TOM",
+    "factor": null,
+    "score": 0.5,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "desc": "بندورة",
+   "ai": {
+    "desc": "بندورة",
+    "item_id": "I-TOM",
+    "confidence": 0.9,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-ONI",
+      "name_en": "Onions",
+      "score": 0.42
+     },
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.4
+     },
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.4
+     },
+     {
+      "item_id": "I-SPICE",
+      "name_en": "Shawarma spice mix",
+      "score": 0.38
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.37
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 1
+     }
+    ],
+    "embedding": {
+     "item_id": "I-ONI",
+     "score": 0.42,
+     "margin": 0.02
+    }
+   },
+   "embedding": {
+    "item_id": "I-ONI",
+    "score": 0.42,
+    "margin": 0.02
+   },
+   "embedding_margin": 0.02,
+   "rules": {
+    "item_id": "I-TOM",
+    "factor": null,
+    "score": 1,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 1
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 1
+     },
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.33
+     }
+    ]
+   }
+  },
+  {
+   "desc": "RED ONION",
+   "ai": {
+    "desc": "RED ONION",
+    "item_id": "I-ONI",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-ONI",
+      "name_en": "Onions",
+      "score": 0.59
+     },
+     {
+      "item_id": "I-LEM",
+      "name_en": "Lemons",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.44
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.43
+     },
+     {
+      "item_id": "I-OLV",
+      "name_en": "Olive oil",
+      "score": 0.42
+     }
+    ],
+    "embedding": {
+     "item_id": "I-ONI",
+     "score": 0.59,
+     "margin": 0.11
+    }
+   },
+   "embedding": {
+    "item_id": "I-ONI",
+    "score": 0.59,
+    "margin": 0.11
+   },
+   "embedding_margin": 0.11,
+   "rules": {
+    "item_id": "I-ONI",
+    "factor": null,
+    "score": 0.5,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-ONI",
+      "name_en": "Onions",
+      "score": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "desc": "بصل احمر",
+   "ai": {
+    "desc": "بصل احمر",
+    "item_id": "I-ONI",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-ONI",
+      "name_en": "Onions",
+      "score": 0.54
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.45
+     },
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.44
+     },
+     {
+      "item_id": "I-RICE",
+      "name_en": "Basmati rice",
+      "score": 0.42
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.42
+     }
+    ],
+    "embedding": {
+     "item_id": "I-ONI",
+     "score": 0.54,
+     "margin": 0.09
+    }
+   },
+   "embedding": {
+    "item_id": "I-ONI",
+    "score": 0.54,
+    "margin": 0.09
+   },
+   "embedding_margin": 0.09,
+   "rules": {
+    "item_id": "I-ONI",
+    "factor": null,
+    "score": 0.55,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-ONI",
+      "name_en": "Onions",
+      "score": 0.55
+     }
+    ]
+   }
+  },
+  {
+   "desc": "ROMAINE LETTUCE",
+   "ai": {
+    "desc": "ROMAINE LETTUCE",
+    "item_id": "I-LET",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-LET",
+      "name_en": "Lettuce",
+      "score": 0.58
+     },
+     {
+      "item_id": "I-LEM",
+      "name_en": "Lemons",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.42
+     },
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.4
+     }
+    ],
+    "embedding": {
+     "item_id": "I-LET",
+     "score": 0.58,
+     "margin": 0.1
+    }
+   },
+   "embedding": {
+    "item_id": "I-LET",
+    "score": 0.58,
+    "margin": 0.1
+   },
+   "embedding_margin": 0.1,
+   "rules": {
+    "item_id": "I-LET",
+    "factor": null,
+    "score": 0.5,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-LET",
+      "name_en": "Lettuce",
+      "score": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "desc": "خس روماني",
+   "ai": {
+    "desc": "خس روماني",
+    "item_id": "I-LET",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-LET",
+      "name_en": "Lettuce",
+      "score": 0.55
+     },
+     {
+      "item_id": "I-RICE",
+      "name_en": "Basmati rice",
+      "score": 0.37
+     },
+     {
+      "item_id": "I-LEM",
+      "name_en": "Lemons",
+      "score": 0.37
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.37
+     },
+     {
+      "item_id": "I-BEEF",
+      "name_en": "Minced beef",
+      "score": 0.36
+     }
+    ],
+    "embedding": {
+     "item_id": "I-LET",
+     "score": 0.55,
+     "margin": 0.18
+    }
+   },
+   "embedding": {
+    "item_id": "I-LET",
+    "score": 0.55,
+    "margin": 0.18
+   },
+   "embedding_margin": 0.18,
+   "rules": {
+    "item_id": "I-LET",
+    "factor": null,
+    "score": 0.5,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-LET",
+      "name_en": "Lettuce",
+      "score": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "desc": "POTATO FOR FRIES",
+   "ai": {
+    "desc": "POTATO FOR FRIES",
+    "item_id": "I-POT",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.59
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.45
+     },
+     {
+      "item_id": "I-CHK2",
+      "name_en": "Chicken breast fillet",
+      "score": 0.45
+     }
+    ],
+    "embedding": {
+     "item_id": "I-POT",
+     "score": 0.59,
+     "margin": 0.11
+    }
+   },
+   "embedding": {
+    "item_id": "I-POT",
+    "score": 0.59,
+    "margin": 0.11
+   },
+   "embedding_margin": 0.11,
+   "rules": {
+    "item_id": "I-POT",
+    "factor": null,
+    "score": 0.33,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.33
+     }
+    ]
+   }
+  },
+  {
+   "desc": "بطاطا",
+   "ai": {
+    "desc": "بطاطا",
+    "item_id": "I-POT",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.67
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.52
+     },
+     {
+      "item_id": "I-ONI",
+      "name_en": "Onions",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-LET",
+      "name_en": "Lettuce",
+      "score": 0.46
+     }
+    ],
+    "embedding": {
+     "item_id": "I-POT",
+     "score": 0.67,
+     "margin": 0.15
+    }
+   },
+   "embedding": {
+    "item_id": "I-POT",
+    "score": 0.67,
+    "margin": 0.15
+   },
+   "embedding_margin": 0.15,
+   "rules": {
+    "item_id": "I-POT",
+    "factor": null,
+    "score": 1,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 1
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.33
+     }
+    ]
+   }
+  },
+  {
+   "desc": "FRESH GARLIC PEELED",
+   "ai": {
+    "desc": "FRESH GARLIC PEELED",
+    "item_id": "I-GAR",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.58
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.58
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.53
+     },
+     {
+      "item_id": "I-PICK",
+      "name_en": "Pickles",
+      "score": 0.51
+     },
+     {
+      "item_id": "I-BEEF",
+      "name_en": "Minced beef",
+      "score": 0.47
+     }
+    ],
+    "embedding": {
+     "item_id": "I-GAR",
+     "score": 0.58,
+     "margin": 0
+    }
+   },
+   "embedding": {
+    "item_id": "I-GAR",
+    "score": 0.58,
+    "margin": 0
+   },
+   "embedding_margin": 0,
+   "rules": {
+    "item_id": "I-GAR",
+    "factor": null,
+    "score": 0.5,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "desc": "ثوم مقشر",
+   "ai": {
+    "desc": "ثوم مقشر",
+    "item_id": "I-GAR",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.63
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.58
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.55
+     },
+     {
+      "item_id": "I-ONI",
+      "name_en": "Onions",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-LEM",
+      "name_en": "Lemons",
+      "score": 0.46
+     }
+    ],
+    "embedding": {
+     "item_id": "I-GAR",
+     "score": 0.63,
+     "margin": 0.05
+    }
+   },
+   "embedding": {
+    "item_id": "I-GAR",
+    "score": 0.63,
+    "margin": 0.05
+   },
+   "embedding_margin": 0.05,
+   "rules": {
+    "item_id": "I-GAR",
+    "factor": null,
+    "score": 0.55,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.55
+     }
+    ]
+   }
+  },
+  {
+   "desc": "LEMON FRESH",
+   "ai": {
+    "desc": "LEMON FRESH",
+    "item_id": "I-LEM",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-LEM",
+      "name_en": "Lemons",
+      "score": 0.66
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.62
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.57
+     },
+     {
+      "item_id": "I-ONI",
+      "name_en": "Onions",
+      "score": 0.52
+     },
+     {
+      "item_id": "I-LET",
+      "name_en": "Lettuce",
+      "score": 0.52
+     }
+    ],
+    "embedding": {
+     "item_id": "I-LEM",
+     "score": 0.66,
+     "margin": 0.04
+    }
+   },
+   "embedding": {
+    "item_id": "I-LEM",
+    "score": 0.66,
+    "margin": 0.04
+   },
+   "embedding_margin": 0.04,
+   "rules": {
+    "item_id": "I-LEM",
+    "factor": null,
+    "score": 1,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-LEM",
+      "name_en": "Lemons",
+      "score": 1
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.31
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.28
+     }
+    ]
+   }
+  },
+  {
+   "desc": "ليمون اخضر",
+   "ai": {
+    "desc": "ليمون اخضر",
+    "item_id": "I-LEM",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-LEM",
+      "name_en": "Lemons",
+      "score": 0.63
+     },
+     {
+      "item_id": "I-TOM2",
+      "name_en": "Tomato fresh",
+      "score": 0.52
+     },
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-ONI",
+      "name_en": "Onions",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.46
+     }
+    ],
+    "embedding": {
+     "item_id": "I-LEM",
+     "score": 0.63,
+     "margin": 0.11
+    }
+   },
+   "embedding": {
+    "item_id": "I-LEM",
+    "score": 0.63,
+    "margin": 0.11
+   },
+   "embedding_margin": 0.11,
+   "rules": {
+    "item_id": "I-LEM",
+    "factor": null,
+    "score": 0.55,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-LEM",
+      "name_en": "Lemons",
+      "score": 0.55
+     }
+    ]
+   }
+  },
+  {
+   "desc": "PAPER CUP 12OZ",
+   "ai": {
+    "desc": "PAPER CUP 12OZ",
+    "item_id": "I-CUP",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-CUP",
+      "name_en": "Takeaway cups",
+      "score": 0.69
+     },
+     {
+      "item_id": "I-CREAM",
+      "name_en": "Cooking cream",
+      "score": 0.54
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-SUGAR",
+      "name_en": "Sugar",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.47
+     }
+    ],
+    "embedding": {
+     "item_id": "I-CUP",
+     "score": 0.69,
+     "margin": 0.15
+    }
+   },
+   "embedding": {
+    "item_id": "I-CUP",
+    "score": 0.69,
+    "margin": 0.15
+   },
+   "embedding_margin": 0.15,
+   "rules": {
+    "item_id": "I-CUP",
+    "factor": null,
+    "score": 0.4,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-CUP",
+      "name_en": "Takeaway cups",
+      "score": 0.4
+     }
+    ]
+   }
+  },
+  {
+   "desc": "علبة برجر كرتون",
+   "ai": {
+    "desc": "علبة برجر كرتون",
+    "item_id": "I-BOX",
+    "confidence": 1,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-BOX",
+      "name_en": "Burger boxes",
+      "score": 0.66
+     },
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.56
+     },
+     {
+      "item_id": "I-PASTA",
+      "name_en": "Penne pasta",
+      "score": 0.46
+     },
+     {
+      "item_id": "I-PITA",
+      "name_en": "Saj bread",
+      "score": 0.46
+     },
+     {
+      "item_id": "I-CREAM",
+      "name_en": "Cooking cream",
+      "score": 0.45
+     }
+    ],
+    "embedding": {
+     "item_id": "I-BOX",
+     "score": 0.66,
+     "margin": 0.1
+    }
+   },
+   "embedding": {
+    "item_id": "I-BOX",
+    "score": 0.66,
+    "margin": 0.1
+   },
+   "embedding_margin": 0.1,
+   "rules": {
+    "item_id": "I-BOX",
+    "factor": null,
+    "score": 0.35,
+    "via": "suggested",
+    "candidates": [
+     {
+      "item_id": "I-BOX",
+      "name_en": "Burger boxes",
+      "score": 0.35
+     },
+     {
+      "item_id": "I-BUN",
+      "name_en": "Burger buns",
+      "score": 0.3
+     }
+    ]
+   }
+  },
+  {
+   "desc": "MUSHROOM SLICED 2KG",
+   "ai": {
+    "desc": "MUSHROOM SLICED 2KG",
+    "item_id": null,
+    "confidence": 0.5,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.62
+     },
+     {
+      "item_id": "I-MOZ2",
+      "name_en": "Mozzarella block 2 kg",
+      "score": 0.59
+     },
+     {
+      "item_id": "I-MOZ",
+      "name_en": "Mozzarella cheese",
+      "score": 0.57
+     },
+     {
+      "item_id": "I-SALT",
+      "name_en": "Salt",
+      "score": 0.57
+     },
+     {
+      "item_id": "I-SPICE",
+      "name_en": "Shawarma spice mix",
+      "score": 0.56
+     }
+    ],
+    "embedding": {
+     "item_id": "I-YOG",
+     "score": 0.62,
+     "margin": 0.03
+    }
+   },
+   "embedding": {
+    "item_id": "I-YOG",
+    "score": 0.62,
+    "margin": 0.03
+   },
+   "embedding_margin": 0.03,
+   "rules": {
+    "item_id": null,
+    "factor": null,
+    "score": 0,
+    "via": "none",
+    "candidates": []
+   }
+  },
+  {
+   "desc": "MAYONNAISE 4L",
+   "ai": {
+    "desc": "MAYONNAISE 4L",
+    "item_id": null,
+    "confidence": 0.5,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-PICK",
+      "name_en": "Pickles",
+      "score": 0.49
+     },
+     {
+      "item_id": "I-OLV",
+      "name_en": "Olive oil",
+      "score": 0.46
+     },
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.44
+     },
+     {
+      "item_id": "I-PASTA",
+      "name_en": "Penne pasta",
+      "score": 0.44
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.42
+     }
+    ],
+    "embedding": {
+     "item_id": "I-PICK",
+     "score": 0.49,
+     "margin": 0.03
+    }
+   },
+   "embedding": {
+    "item_id": "I-PICK",
+    "score": 0.49,
+    "margin": 0.03
+   },
+   "embedding_margin": 0.03,
+   "rules": {
+    "item_id": null,
+    "factor": null,
+    "score": 0,
+    "via": "none",
+    "candidates": []
+   }
+  },
+  {
+   "desc": "EGGS 30 PCS TRAY",
+   "ai": {
+    "desc": "EGGS 30 PCS TRAY",
+    "item_id": null,
+    "confidence": 0.5,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-PITA",
+      "name_en": "Saj bread",
+      "score": 0.5
+     },
+     {
+      "item_id": "I-SUGAR",
+      "name_en": "Sugar",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.46
+     },
+     {
+      "item_id": "I-COFFEE",
+      "name_en": "Coffee beans",
+      "score": 0.45
+     },
+     {
+      "item_id": "I-FLOUR",
+      "name_en": "Flour",
+      "score": 0.44
+     }
+    ],
+    "embedding": {
+     "item_id": "I-PITA",
+     "score": 0.5,
+     "margin": 0.03
+    }
+   },
+   "embedding": {
+    "item_id": "I-PITA",
+    "score": 0.5,
+    "margin": 0.03
+   },
+   "embedding_margin": 0.03,
+   "rules": {
+    "item_id": null,
+    "factor": null,
+    "score": 0,
+    "via": "none",
+    "candidates": []
+   }
+  },
+  {
+   "desc": "مناديل ورقية",
+   "ai": {
+    "desc": "مناديل ورقية",
+    "item_id": null,
+    "confidence": 0.5,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-MILK",
+      "name_en": "Fresh milk",
+      "score": 0.48
+     },
+     {
+      "item_id": "I-ONI",
+      "name_en": "Onions",
+      "score": 0.47
+     },
+     {
+      "item_id": "I-YOG",
+      "name_en": "Yogurt",
+      "score": 0.46
+     },
+     {
+      "item_id": "I-PICK",
+      "name_en": "Pickles",
+      "score": 0.46
+     },
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.46
+     }
+    ],
+    "embedding": {
+     "item_id": "I-MILK",
+     "score": 0.48,
+     "margin": 0.01
+    }
+   },
+   "embedding": {
+    "item_id": "I-MILK",
+    "score": 0.48,
+    "margin": 0.01
+   },
+   "embedding_margin": 0.01,
+   "rules": {
+    "item_id": null,
+    "factor": null,
+    "score": 0,
+    "via": "none",
+    "candidates": []
+   }
+  },
+  {
+   "desc": "KETCHUP SACHETS",
+   "ai": {
+    "desc": "KETCHUP SACHETS",
+    "item_id": null,
+    "confidence": 0.5,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-LET",
+      "name_en": "Lettuce",
+      "score": 0.46
+     },
+     {
+      "item_id": "I-POT",
+      "name_en": "Potatoes",
+      "score": 0.44
+     },
+     {
+      "item_id": "I-CHED",
+      "name_en": "Cheddar slices",
+      "score": 0.41
+     },
+     {
+      "item_id": "I-PICK",
+      "name_en": "Pickles",
+      "score": 0.41
+     },
+     {
+      "item_id": "I-CHK",
+      "name_en": "Chicken breast",
+      "score": 0.4
+     }
+    ],
+    "embedding": {
+     "item_id": "I-LET",
+     "score": 0.46,
+     "margin": 0.02
+    }
+   },
+   "embedding": {
+    "item_id": "I-LET",
+    "score": 0.46,
+    "margin": 0.02
+   },
+   "embedding_margin": 0.02,
+   "rules": {
+    "item_id": null,
+    "factor": null,
+    "score": 0,
+    "via": "none",
+    "candidates": []
+   }
+  },
+  {
+   "desc": "فحم",
+   "ai": {
+    "desc": "فحم",
+    "item_id": null,
+    "confidence": 0.5,
+    "via": "ai",
+    "candidates": [
+     {
+      "item_id": "I-TOM",
+      "name_en": "Tomatoes",
+      "score": 0.41
+     },
+     {
+      "item_id": "I-GAR",
+      "name_en": "Garlic",
+      "score": 0.41
+     },
+     {
+      "item_id": "I-LET",
+      "name_en": "Lettuce",
+      "score": 0.38
+     },
+     {
+      "item_id": "I-LEM",
+      "name_en": "Lemons",
+      "score": 0.38
+     },
+     {
+      "item_id": "I-BEEF",
+      "name_en": "Minced beef",
+      "score": 0.37
+     }
+    ],
+    "embedding": {
+     "item_id": "I-TOM",
+     "score": 0.41,
+     "margin": 0
+    }
+   },
+   "embedding": {
+    "item_id": "I-TOM",
+    "score": 0.41,
+    "margin": 0
+   },
+   "embedding_margin": 0,
+   "rules": {
+    "item_id": null,
+    "factor": null,
+    "score": 0,
+    "via": "none",
+    "candidates": []
+   }
+  }
+ ]
+}

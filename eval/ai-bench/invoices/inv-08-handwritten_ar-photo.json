@@ -1,0 +1,43 @@
+{
+ "kind": "handwritten_ar",
+ "photo": true,
+ "arabic_indic_digits": true,
+ "supplier_name": "ألبان الوادي",
+ "invoice_no": "DAI-10943",
+ "invoice_date": "2026-11-07",
+ "subtotal": 6496.97,
+ "vat": 974.55,
+ "total": 7471.52,
+ "lines": [
+  {
+   "desc": "حليب طازج",
+   "qty": 2,
+   "unit_price": 11.95,
+   "line_total": 23.9
+  },
+  {
+   "desc": "كريمة طبخ",
+   "qty": 8,
+   "unit_price": 185.05,
+   "line_total": 1480.4
+  },
+  {
+   "desc": "زبادي",
+   "qty": 12,
+   "unit_price": 18.69,
+   "line_total": 224.28
+  },
+  {
+   "desc": "شرائح شيدر",
+   "qty": 11,
+   "unit_price": 39.46,
+   "line_total": 434.06
+  },
+  {
+   "desc": "MOZZARELLA 2KG BLOCK",
+   "qty": 11,
+   "unit_price": 394.03,
+   "line_total": 4334.33
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "kind": "handwritten_en",
+ "photo": false,
+ "arabic_indic_digits": false,
+ "supplier_name": "Najd Meats",
+ "invoice_no": "MEA-60162",
+ "invoice_date": "2026-11-22",
+ "subtotal": 246.84,
+ "vat": 37.03,
+ "total": 283.87,
+ "lines": [
+  {
+   "desc": "MINCED BEEF 80/20",
+   "qty": 6,
+   "unit_price": 41.14,
+   "line_total": 246.84
+  }
+ ]
+}

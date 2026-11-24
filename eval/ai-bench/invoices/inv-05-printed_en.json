@@ -1,0 +1,25 @@
+{
+ "kind": "printed_en",
+ "photo": false,
+ "arabic_indic_digits": false,
+ "supplier_name": "Furn Bakery",
+ "invoice_no": "BAK-39931",
+ "invoice_date": "2026-11-10",
+ "subtotal": 25.46,
+ "vat": 3.82,
+ "total": 29.28,
+ "lines": [
+  {
+   "desc": "BURGER BUN",
+   "qty": 2,
+   "unit_price": 0.89,
+   "line_total": 1.78
+  },
+  {
+   "desc": "SAJ BREAD 10PCS",
+   "qty": 4,
+   "unit_price": 5.92,
+   "line_total": 23.68
+  }
+ ]
+}
