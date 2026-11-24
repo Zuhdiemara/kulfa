@@ -12,7 +12,7 @@
   "observability": { "enabled": true },
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"], "html_handling": "auto-trailing-slash" },
   "ai": { "binding": "AI" },
-  "d1_databases": [{ "binding": "DB", "database_name": "kulfa", "database_id": "REPLACE_WITH_ID_FROM_wrangler_d1_create", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "kulfa", "database_id": "af7deec0-80a5-4540-a730-0774fcf6afed", "migrations_dir": "migrations" }],
   "triggers": { "crons": ["*/5 * * * *", "17 3 * * *"] },
   "vars": {
     "APP_ENV": "demo",
