@@ -1,0 +1,25 @@
+{
+ "kind": "handwritten_en",
+ "photo": false,
+ "arabic_indic_digits": false,
+ "supplier_name": "Sundooq Packaging",
+ "invoice_no": "PAC-81524",
+ "invoice_date": "2026-11-10",
+ "subtotal": 844.56,
+ "vat": 126.68,
+ "total": 971.24,
+ "lines": [
+  {
+   "desc": "TAKEAWAY CUP 12OZ X1000",
+   "qty": 1,
+   "unit_price": 353.04,
+   "line_total": 353.04
+  },
+  {
+   "desc": "BURGER BOX X500",
+   "qty": 2,
+   "unit_price": 245.76,
+   "line_total": 491.52
+  }
+ ]
+}

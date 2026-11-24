@@ -1,0 +1,25 @@
+{
+ "kind": "handwritten_en",
+ "photo": true,
+ "arabic_indic_digits": false,
+ "supplier_name": "Qasr Dry Goods",
+ "invoice_no": "DRY-17224",
+ "invoice_date": "2026-11-04",
+ "subtotal": 1492.55,
+ "vat": 223.88,
+ "total": 1716.43,
+ "lines": [
+  {
+   "desc": "FLOUR NO.1 45KG",
+   "qty": 8,
+   "unit_price": 147.23,
+   "line_total": 1177.84
+  },
+  {
+   "desc": "PENNE 5KG",
+   "qty": 11,
+   "unit_price": 28.61,
+   "line_total": 314.71
+  }
+ ]
+}

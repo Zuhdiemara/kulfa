@@ -6,6 +6,9 @@ import { countPlan } from '../ai/countplan.ts';
 import { parseBooking } from '../ai/events.ts';
 import { nearExpiry } from '../ai/expiry.ts';
 import { investigate } from '../ai/investigate.ts';
+import { diagnose } from '../ai/diagnose.ts';
+import { benchCase, benchData, rulesFindings, scoreCase } from '../bench.ts';
+import { buildInvoice, readInvoice, validate } from '../invoice.ts';
 import { menuEngineering } from '../ai/menu.ts';
 import { estimateFromPhoto, PLATE_SAMPLES, portionSummary, standardGrams } from '../ai/portion.ts';
 import { posPatterns } from '../ai/pos.ts';
@@ -15,7 +18,7 @@ import { calendar, seasonalForecast } from '../ai/seasonal.ts';
 import { benchmark, negotiationDraft } from '../ai/suppliers.ts';
 import { parseVoice } from '../ai/voice.ts';
 import { dailyUsage } from '../forecast.ts';
-import { semanticMatch } from '../matching.ts';
+import { aiMatch, matchLine, semanticMatch } from '../matching.ts';
 import { transcribe } from '../llm.ts';
 import { can, Denied, require, sees, visibleLocations } from '../auth.ts';
 import { addDays } from '../dates.ts';
@@ -70,11 +73,45 @@ export async function aiRoutes(c: Ctx): Promise<Response | null> {
       const b = await body(req), desc = String(b.desc || '').slice(0, 200);
       if (!desc) return bad('Give a description');
       const lexical = (await import('../matching.ts')).matchLine(d, b.supplier_id || null, desc, b.unit || null);
-      const sem = (await aiOn()) ? await semanticMatch(env, d, desc).catch(() => null) : null;
-      return ok({ lexical, semantic: sem, note: sem ? 'Embeddings: a suggestion for the reviewer, not a mapping.' : 'Embedding model unavailable: word and vocabulary matching only.' });
+      const on = await aiOn();
+      const sem = on ? await semanticMatch(env, d, desc).catch(() => null) : null;
+      const ai = on ? (await aiMatch(env, d, [desc]).catch(() => null)) : null;
+      return ok({ ai: ai?.results[0] ?? null, ai_model: ai?.model ?? null, lexical, semantic: sem, note: ai?.results[0]?.via === 'ai' ? 'AI pick from the shortlist: a suggestion for the reviewer, not a mapping.' : sem ? 'Embeddings: a suggestion for the reviewer, not a mapping.' : 'AI unavailable: word and vocabulary matching only.' });
     }
     // 6. Variance investigator
-    if (p === '/api/ai/investigate') { if (!can(user, 'assistant') && !can(user, 'view_group')) return bad('Your role cannot investigate variances.', 403); return ok(investigate(d, locParam())); }
+    if (p === '/api/ai/investigate') {
+      if (!can(user, 'assistant') && !can(user, 'view_group')) return bad('Your role cannot investigate variances.', 403);
+      const r = await diagnose(await aiEnv(), d, locParam()), res = ok(r);
+      // A rules fallback (AI off or over its limit) is not cached, so the AI answer returns as soon as the AI does.
+      if (r.engine === 'rules') res.headers.set('x-kulfa-no-store', '1');
+      return res;
+    }
+    // Benchmark endpoints (eval/ai-bench): only when the deployment sets BENCH=1, which the live demo never does.
+    if (p.startsWith('/api/ai/bench/')) {
+      if ((env as any).BENCH !== '1') return bad('Not found', 404);
+      const b = M === 'POST' ? await body(req) : {};
+      if (p === '/api/ai/bench/diagnose') {
+        const c = benchCase(Number(b.n) || 0), data = benchData(c, at.slice(0, 10));
+        const rules = investigate(data, c.loc), ai = b.rules_only ? null : await diagnose(env, data, c.loc);
+        const rf = rulesFindings(rules.hypotheses), rfStrong = rulesFindings(rules.hypotheses.filter((h) => h.strength !== 'weak'));
+        return ok({ n: c.n, loc: c.loc, truth: c.truth, engine: ai?.engine ?? null, model: ai?.model ?? null, ai: ai?.findings ?? null,
+          ai_score: ai?.findings ? scoreCase(c.truth, ai.findings) : null, ai_unguarded_score: ai && 'unguarded' in ai && ai.unguarded ? scoreCase(c.truth, ai.unguarded) : null, rules: rf, rules_score: scoreCase(c.truth, rf), rules_strong_score: scoreCase(c.truth, rfStrong) });
+      }
+      if (p === '/api/ai/bench/match') {
+        const descs = (Array.isArray(b.descs) ? b.descs : []).map((x: unknown) => String(x).slice(0, 200)).slice(0, 12);
+        const ai = await aiMatch(env, d, descs);
+        return ok({ model: ai.model, results: descs.map((x: string, k: number) => ({ desc: x, ai: ai.results[k], embedding: ai.results[k].embedding, embedding_margin: ai.results[k].embedding?.margin ?? null, rules: matchLine(d, null, x) })) });
+      }
+      if (p === '/api/ai/bench/read' && M === 'POST') {
+        const b64 = String(b.b64 || ''), mime = String(b.mime || 'image/png');
+        if (!b64 || b64.length > 6_000_000) return bad('Give a base64 image under about 4 MB');
+        const t0 = Date.now(), r = await readInvoice(env as any, mime, b64);
+        // The app's own checks on the reading (price history, arithmetic, VAT, dates, supplier), as a reviewer would see them.
+        const checks = r.ex ? validate(d, buildInvoice(d, r.ex, { id: 'BENCH', location: 'WH', by: user.id, at })).map((x) => ({ code: x.code, severity: x.severity })) : [];
+        return ok({ ex: r.ex, attempts: r.attempts, checks, ms: Date.now() - t0 });
+      }
+      return bad('Not found', 404);
+    }
     // 7. Portion checks
     if (p === '/api/ai/portions' && M === 'GET') {
       const scope = can(user, 'view_group') ? undefined : user.locations.find((x) => x !== '*');

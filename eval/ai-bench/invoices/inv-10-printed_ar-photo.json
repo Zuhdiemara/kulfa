@@ -1,0 +1,19 @@
+{
+ "kind": "printed_ar",
+ "photo": true,
+ "arabic_indic_digits": false,
+ "supplier_name": "لحوم نجد",
+ "invoice_no": "MEA-74266",
+ "invoice_date": "2026-11-17",
+ "subtotal": 43.13,
+ "vat": 6.47,
+ "total": 49.6,
+ "lines": [
+  {
+   "desc": "لحم بقري مفروم",
+   "qty": 1,
+   "unit_price": 43.13,
+   "line_total": 43.13
+  }
+ ]
+}

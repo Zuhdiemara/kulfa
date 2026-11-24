@@ -1,0 +1,43 @@
+{
+ "kind": "printed_en",
+ "photo": false,
+ "arabic_indic_digits": false,
+ "supplier_name": "Wadi Dairy",
+ "invoice_no": "DAI-21055",
+ "invoice_date": "2026-11-19",
+ "subtotal": 3679.43,
+ "vat": 551.91,
+ "total": 4231.34,
+ "lines": [
+  {
+   "desc": "CHEDDAR SLICES 1KG",
+   "qty": 8,
+   "unit_price": 39.2,
+   "line_total": 313.6
+  },
+  {
+   "desc": "MOZZARELLA 2KG BLOCK",
+   "qty": 3,
+   "unit_price": 379.17,
+   "line_total": 1137.51
+  },
+  {
+   "desc": "COOKING CREAM 1L X12",
+   "qty": 9,
+   "unit_price": 195.8,
+   "line_total": 1762.2
+  },
+  {
+   "desc": "MOZZ BLOCK 2KG X6",
+   "qty": 1,
+   "unit_price": 391.06,
+   "line_total": 391.06
+  },
+  {
+   "desc": "FRESH MILK 2L",
+   "qty": 6,
+   "unit_price": 12.51,
+   "line_total": 75.06
+  }
+ ]
+}

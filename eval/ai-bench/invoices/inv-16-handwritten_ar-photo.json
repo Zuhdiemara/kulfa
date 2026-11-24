@@ -1,0 +1,25 @@
+{
+ "kind": "handwritten_ar",
+ "photo": true,
+ "arabic_indic_digits": false,
+ "supplier_name": "ألبان الوادي",
+ "invoice_no": "DAI-15506",
+ "invoice_date": "2026-11-10",
+ "subtotal": 4972.44,
+ "vat": 745.87,
+ "total": 5718.31,
+ "lines": [
+  {
+   "desc": "كريمة طبخ",
+   "qty": 6,
+   "unit_price": 195.34,
+   "line_total": 1172.04
+  },
+  {
+   "desc": "جبن موزاريلا ٢ كجم",
+   "qty": 10,
+   "unit_price": 380.04,
+   "line_total": 3800.4
+  }
+ ]
+}

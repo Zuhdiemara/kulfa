@@ -1,0 +1,19 @@
+{
+ "kind": "printed_en",
+ "photo": false,
+ "arabic_indic_digits": false,
+ "supplier_name": "Sahra Poultry",
+ "invoice_no": "POU-66916",
+ "invoice_date": "2026-11-23",
+ "subtotal": 100.68,
+ "vat": 15.1,
+ "total": 115.78,
+ "lines": [
+  {
+   "desc": "CHICKEN BREAST FILLET",
+   "qty": 4,
+   "unit_price": 25.17,
+   "line_total": 100.68
+  }
+ ]
+}

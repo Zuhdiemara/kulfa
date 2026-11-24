@@ -1,0 +1,25 @@
+{
+ "kind": "handwritten_ar",
+ "photo": true,
+ "arabic_indic_digits": true,
+ "supplier_name": "صندوق للتغليف",
+ "invoice_no": "PAC-14939",
+ "invoice_date": "2026-11-21",
+ "subtotal": 1178.94,
+ "vat": 176.84,
+ "total": 1355.78,
+ "lines": [
+  {
+   "desc": "علب برجر",
+   "qty": 2,
+   "unit_price": 250.22,
+   "line_total": 500.44
+  },
+  {
+   "desc": "أكواب سفري",
+   "qty": 2,
+   "unit_price": 339.25,
+   "line_total": 678.5
+  }
+ ]
+}

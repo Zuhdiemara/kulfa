@@ -1,0 +1,2071 @@
+{
+ "at": "2026-11-24T15:15:33.785Z",
+ "summary": {
+  "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "ai": {
+   "cases": 20,
+   "recall_cause": 85.4,
+   "recall_cause_and_item": 85.4,
+   "precision_cause": 89.1,
+   "top1_correct": 100
+  },
+  "ai_unguarded": {
+   "cases": 20,
+   "recall_cause": 85.4,
+   "recall_cause_and_item": 85.4,
+   "precision_cause": 61.2,
+   "top1_correct": 100
+  },
+  "rules_all": {
+   "cases": 20,
+   "recall_cause": 66.7,
+   "recall_cause_and_item": 50,
+   "precision_cause": 57.1,
+   "top1_correct": 65
+  },
+  "rules_moderate_up": {
+   "cases": 20,
+   "recall_cause": 33.3,
+   "recall_cause_and_item": 18.8,
+   "precision_cause": 53.3,
+   "top1_correct": 65
+  }
+ },
+ "rows": [
+  {
+   "n": 0,
+   "loc": "B1",
+   "truth": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ"
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-GSAUCE"
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ",
+     "confidence": 0.9,
+     "evidence": "similar item codes I-MOZ and I-MOZ2 have similar names and one code is far below its recipes while the other is used with no recipe",
+     "check": "verify if I-MOZ and I-MOZ2 are the same product and consolidate them into one code",
+     "verified": true
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-GSAUCE",
+     "confidence": 0.9,
+     "evidence": "short delivery of 3 units of P-GSAUCE was recorded",
+     "check": "investigate the transfer K4056 to confirm the shortage and adjust inventory accordingly",
+     "verified": true
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.7,
+     "evidence": "cashier B1-C2 has voids of 4806, which is significantly higher than the median of 1091",
+     "check": "review void transactions for B1-C2 to confirm if they are legitimate",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 3,
+    "cause_hit": 3,
+    "exact_hit": 3,
+    "claimed": 3,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 3,
+    "cause_hit": 3,
+    "exact_hit": 3,
+    "claimed": 4,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "transfer_shortage",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ2",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-LET",
+     "confidence": 0.35
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 3,
+    "cause_hit": 2,
+    "exact_hit": 1,
+    "claimed": 3,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules_strong_score": {
+    "truth": 3,
+    "cause_hit": 1,
+    "exact_hit": 0,
+    "claimed": 1,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ms": 9983
+  },
+  {
+   "n": 1,
+   "loc": "B2",
+   "truth": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ"
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-COFFEE"
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ",
+     "confidence": 0.9,
+     "evidence": "Similar item codes I-MOZ and I-MOZ2 have a similarity of 1, with I-MOZ having 0 actual usage and I-MOZ2 having 252.9 kg actual usage",
+     "check": "Verify that I-MOZ and I-MOZ2 are indeed the same product and that the usage of I-MOZ2 is not justified by other recipes or events",
+     "verified": true
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": "I-COFFEE",
+     "confidence": 0.7,
+     "evidence": "I-COFFEE has an over_pct of 16%, which is above the normal noise threshold of 8%",
+     "check": "Verify that the usage of I-COFFEE is not justified by other recipes or events and that the over_pct is not due to a price change or other factor",
+     "verified": false
+    }
+   ],
+   "ai_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 4,
+    "false_causes": 3,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-COFFEE",
+     "confidence": 0.6
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ2",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules_strong_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "ms": 5685
+  },
+  {
+   "n": 2,
+   "loc": "B1",
+   "truth": [
+    {
+     "cause": "price_rise",
+     "item_id": "I-MILK"
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-CHKCOOK"
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "price_rise",
+     "item_id": "I-MILK",
+     "confidence": 1,
+     "evidence": "Fresh milk price increased by 10.5% on 2026-11-17",
+     "check": "Verify the price change in the supplier invoice and the restaurant's price list",
+     "verified": true
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-CHKCOOK",
+     "confidence": 1,
+     "evidence": "3 kg of Cooked shawarma chicken was short in delivery K4056",
+     "check": "Check the delivery receipt and the warehouse inventory for the missing quantity",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 3,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "transfer_shortage",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-LET",
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 0,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules_strong_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 0,
+    "claimed": 1,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ms": 3395
+  },
+  {
+   "n": 3,
+   "loc": "B2",
+   "truth": [
+    {
+     "cause": "local_overuse",
+     "item_id": "I-FLOUR"
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK"
+    },
+    {
+     "cause": "price_rise",
+     "item_id": "I-CREAM"
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.9,
+     "evidence": "Cooked shawarma chicken was used 23.5% above its recipes at this branch and 23.4% above its recipes at the other branch.",
+     "check": "Verify the recipe for cooked shawarma chicken to ensure it accurately reflects the amount used.",
+     "verified": true
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": "I-FLOUR",
+     "confidence": 0.8,
+     "evidence": "Flour was used 16% above its recipes at this branch, but only 1% above its recipes at the other branch.",
+     "check": "Investigate flour usage at this branch to identify potential causes of overuse, such as unrecorded waste or loss.",
+     "verified": true
+    },
+    {
+     "cause": "price_rise",
+     "item_id": "I-CREAM",
+     "confidence": 0.7,
+     "evidence": "The price of cooking cream increased by 12.1% on 2026-11-14.",
+     "check": "Review the impact of the price increase on cooking cream on the overall food cost and adjust recipes or portion sizes as needed.",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 3,
+    "cause_hit": 3,
+    "exact_hit": 3,
+    "claimed": 3,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 3,
+    "cause_hit": 3,
+    "exact_hit": 3,
+    "claimed": 3,
+    "false_causes": 0,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "local_overuse",
+     "item_id": "I-FLOUR",
+     "confidence": 0.85
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.6
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ",
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 3,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "rules_strong_score": {
+    "truth": 3,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ms": 4293
+  },
+  {
+   "n": 4,
+   "loc": "B1",
+   "truth": [
+    {
+     "cause": "price_rise",
+     "item_id": "I-BEEF"
+    },
+    {
+     "cause": "missing_recipe",
+     "item_id": null
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "price_rise",
+     "item_id": "I-BEEF",
+     "confidence": 0.9,
+     "evidence": "Minced beef price increased by 14.7% on 2026-11-16",
+     "check": "Verify the price change in the supplier invoice and recipe cost update",
+     "verified": true
+    },
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.8,
+     "evidence": "Event platter (party menu) was sold without a recipe, resulting in unexplained variance",
+     "check": "Review the menu and recipe management process to ensure all dishes have recipes",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 3,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-LET",
+     "confidence": 0.6
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ",
+     "confidence": 0.35
+    },
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.35
+    },
+    {
+     "cause": "price_rise",
+     "item_id": null,
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 1,
+    "claimed": 4,
+    "false_causes": 2,
+    "top1": false
+   },
+   "rules_strong_score": {
+    "truth": 2,
+    "cause_hit": 0,
+    "exact_hit": 0,
+    "claimed": 2,
+    "false_causes": 2,
+    "top1": false
+   },
+   "ms": 3888
+  },
+  {
+   "n": 5,
+   "loc": "B2",
+   "truth": [
+    {
+     "cause": "missing_recipe",
+     "item_id": null
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-CHKCOOK"
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.9,
+     "evidence": "Two event platters were sold without a recipe, resulting in a variance of 783 SAR.",
+     "check": "Review the party menu sales and confirm that the event platters were sold without a recipe.",
+     "verified": true
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.8,
+     "evidence": "A delivery of cooked shawarma chicken was short by 2.5 kg (sent 42 kg, received 39.5 kg).",
+     "check": "Verify the delivery receipt and confirm the shortage of cooked shawarma chicken.",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 3,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-LET",
+     "confidence": 0.6
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ",
+     "confidence": 0.35
+    },
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 1,
+    "claimed": 4,
+    "false_causes": 2,
+    "top1": false
+   },
+   "rules_strong_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 0,
+    "claimed": 3,
+    "false_causes": 2,
+    "top1": false
+   },
+   "ms": 5009
+  },
+  {
+   "n": 6,
+   "loc": "B1",
+   "truth": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ"
+    },
+    {
+     "cause": "price_rise",
+     "item_id": "I-OIL"
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ",
+     "confidence": 0.9,
+     "evidence": "Similar item codes I-MOZ and I-MOZ2 have a large difference in actual usage (0 kg vs 358.2 kg) and recipes (354.6 kg vs 0 kg).",
+     "check": "Verify that I-MOZ and I-MOZ2 are indeed the same product and consolidate them under one item code.",
+     "verified": true
+    },
+    {
+     "cause": "price_rise",
+     "item_id": "I-OIL",
+     "confidence": 0.8,
+     "evidence": "The price of I-OIL increased by 14.3% on 2026-11-17.",
+     "check": "Verify that the price increase of I-OIL is correct and adjust recipes accordingly.",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 6,
+    "false_causes": 4,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ2",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-LET",
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 2,
+    "cause_hit": 0,
+    "exact_hit": 0,
+    "claimed": 1,
+    "false_causes": 1,
+    "top1": false
+   },
+   "rules_strong_score": {
+    "truth": 2,
+    "cause_hit": 0,
+    "exact_hit": 0,
+    "claimed": 0,
+    "false_causes": 0,
+    "top1": false
+   },
+   "ms": 7188
+  },
+  {
+   "n": 7,
+   "loc": "B2",
+   "truth": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-TOM"
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-GSAUCE"
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-GSAUCE",
+     "confidence": 0.9,
+     "evidence": "A delivery of garlic sauce was short by 1.5 units.",
+     "check": "Verify the receiving report for transfer K4057 to confirm the shortage.",
+     "verified": true
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": "I-TOM",
+     "confidence": 0.8,
+     "evidence": "Tomatoes were used 24.8% above recipes at this branch, but only 28.3% above at the other branch, which is similar but still indicates local overuse.",
+     "check": "Review kitchen practices for handling tomatoes to confirm overuse.",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 3,
+    "false_causes": 2,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-TOM",
+     "confidence": 0.6
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ",
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "rules_strong_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ms": 8248
+  },
+  {
+   "n": 8,
+   "loc": "B1",
+   "truth": [
+    {
+     "cause": "local_overuse",
+     "item_id": "I-PITA"
+    },
+    {
+     "cause": "price_rise",
+     "item_id": "I-FLOUR"
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "local_overuse",
+     "item_id": "I-PITA",
+     "confidence": 0.9,
+     "evidence": "I-PITA has an over_pct of 19.2% at this branch, but only 1% at the other branch.",
+     "check": "Verify I-PITA usage at this branch to ensure it matches the standard recipe.",
+     "verified": true
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.8,
+     "evidence": "Cashier B1-C3 has voids of 5178 SAR, significantly higher than the median of 1054 SAR.",
+     "check": "Review cashier B1-C3's transactions to ensure voids are legitimate.",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 3,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 3,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "local_overuse",
+     "item_id": "I-PITA",
+     "confidence": 0.85
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ",
+     "confidence": 0.35
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 3,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 3,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules_strong_score": {
+    "truth": 3,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 1,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ms": 3449
+  },
+  {
+   "n": 9,
+   "loc": "B2",
+   "truth": [
+    {
+     "cause": "missing_recipe",
+     "item_id": null
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.9,
+     "evidence": "Two event platters were sold without a recipe, resulting in a variance of 783 SAR.",
+     "check": "Review party menu sales and recipes to confirm the variance.",
+     "verified": true
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.7,
+     "evidence": "Cashier B2-C1 had 5333 SAR in voids, which is significantly higher than the median of 1041 SAR.",
+     "check": "Review cashier B2-C1's void transactions to confirm excess voids.",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 3,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-LET",
+     "confidence": 0.6
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ",
+     "confidence": 0.35
+    },
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.35
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 4,
+    "false_causes": 2,
+    "top1": false
+   },
+   "rules_strong_score": {
+    "truth": 2,
+    "cause_hit": 0,
+    "exact_hit": 0,
+    "claimed": 2,
+    "false_causes": 2,
+    "top1": false
+   },
+   "ms": 9431
+  },
+  {
+   "n": 10,
+   "loc": "B1",
+   "truth": [
+    {
+     "cause": "missing_recipe",
+     "item_id": null
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.9,
+     "evidence": "Two event platters were sold without a recipe, resulting in a variance of 783 SAR.",
+     "check": "Review the sales data for the event platters and confirm that they do not have a recipe associated with them.",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 1,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-LET",
+     "confidence": 0.6
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ",
+     "confidence": 0.35
+    },
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.35
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 4,
+    "false_causes": 2,
+    "top1": false
+   },
+   "rules_strong_score": {
+    "truth": 2,
+    "cause_hit": 0,
+    "exact_hit": 0,
+    "claimed": 2,
+    "false_causes": 2,
+    "top1": false
+   },
+   "ms": 3071
+  },
+  {
+   "n": 11,
+   "loc": "B2",
+   "truth": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-TOM"
+    },
+    {
+     "cause": "missing_recipe",
+     "item_id": null
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.9,
+     "evidence": "Two event platters were sold without a recipe, resulting in unexplained variance of 783 SAR",
+     "check": "Review party menu sales and recipes to confirm the variance",
+     "verified": true
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": "I-TOM",
+     "confidence": 0.8,
+     "evidence": "Tomatoes were used 27.5% above recipes at this branch, with similar overuse at the other branch",
+     "check": "Verify tomato usage and recipes to confirm the overuse",
+     "verified": true
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-TOM",
+     "confidence": 0.7,
+     "evidence": "Tomatoes were used 27.5% above recipes at this branch and 27.3% at the other branch",
+     "check": "Review tomato recipes and usage across branches to confirm the issue",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 3,
+    "false_causes": 1,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 3,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-TOM",
+     "confidence": 0.6
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ",
+     "confidence": 0.35
+    },
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 3,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules_strong_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "ms": 3290
+  },
+  {
+   "n": 12,
+   "loc": "B1",
+   "truth": [
+    {
+     "cause": "missing_recipe",
+     "item_id": null
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.9,
+     "evidence": "Two event platters were sold without a recipe, resulting in a variance of 783 SAR.",
+     "check": "Review the sales data for the event platters and confirm that they do not have a recipe assigned.",
+     "verified": true
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.8,
+     "evidence": "Cashier B1-C2 has voids of 5049 SAR, significantly higher than the median of 1062 SAR.",
+     "check": "Investigate the voids made by cashier B1-C2 to determine if they are legitimate or if there is an issue with their handling of orders.",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-LET",
+     "confidence": 0.6
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ",
+     "confidence": 0.35
+    },
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.35
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 4,
+    "false_causes": 2,
+    "top1": false
+   },
+   "rules_strong_score": {
+    "truth": 2,
+    "cause_hit": 0,
+    "exact_hit": 0,
+    "claimed": 2,
+    "false_causes": 2,
+    "top1": false
+   },
+   "ms": 3125
+  },
+  {
+   "n": 13,
+   "loc": "B2",
+   "truth": [
+    {
+     "cause": "price_rise",
+     "item_id": "I-COFFEE"
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-CHKCOOK"
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "price_rise",
+     "item_id": "I-COFFEE",
+     "confidence": 1,
+     "evidence": "Coffee beans price increased by 20.4% on 2026-11-17",
+     "check": "Verify the price change in the supplier invoice and the restaurant's price list",
+     "verified": true
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-CHKCOOK",
+     "confidence": 1,
+     "evidence": "Short delivery of 2.5 kg of Cooked shawarma chicken (kitchen) in transfer K4057",
+     "check": "Check the transfer receipt and the warehouse delivery records for transfer K4057",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 3,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "transfer_shortage",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-CHED",
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 0,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules_strong_score": {
+    "truth": 2,
+    "cause_hit": 1,
+    "exact_hit": 0,
+    "claimed": 1,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ms": 3994
+  },
+  {
+   "n": 14,
+   "loc": "B1",
+   "truth": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ"
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": "I-FLOUR"
+    },
+    {
+     "cause": "price_rise",
+     "item_id": "I-CREAM"
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ",
+     "confidence": 0.9,
+     "evidence": "Similar item codes I-MOZ and I-MOZ2 have a high similarity of 1 and one code is far below its recipes while the other is used with no recipe at all.",
+     "check": "Verify that I-MOZ and I-MOZ2 are indeed the same product and that the usage of I-MOZ2 is not justified by any recipe or other legitimate reason.",
+     "verified": true
+    },
+    {
+     "cause": "price_rise",
+     "item_id": "I-CREAM",
+     "confidence": 0.9,
+     "evidence": "I-CREAM has a price change with a positive change_pct of 17.2.",
+     "check": "Verify that the price increase of I-CREAM is legitimate and not an error.",
+     "verified": true
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": "I-FLOUR",
+     "confidence": 0.8,
+     "evidence": "I-FLOUR has an over_pct of 21, which is above the normal noise threshold of 8, and other_branch_over_pct is 1, indicating local overuse.",
+     "check": "Review the usage of I-FLOUR at this branch to determine if there is any legitimate reason for the high over_pct.",
+     "verified": false
+    }
+   ],
+   "ai_score": {
+    "truth": 3,
+    "cause_hit": 3,
+    "exact_hit": 3,
+    "claimed": 3,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 3,
+    "cause_hit": 3,
+    "exact_hit": 3,
+    "claimed": 6,
+    "false_causes": 3,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "local_overuse",
+     "item_id": "I-FLOUR",
+     "confidence": 0.85
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ2",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 3,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules_strong_score": {
+    "truth": 3,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 1,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ms": 6923
+  },
+  {
+   "n": 15,
+   "loc": "B2",
+   "truth": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ"
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-TSAUCE"
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ",
+     "confidence": 0.9,
+     "evidence": "Similar item codes I-MOZ and I-MOZ2 have a similarity of 1, and I-MOZ has 0 actual usage while I-MOZ2 has 250.9 kg actual usage",
+     "check": "Verify if I-MOZ and I-MOZ2 are the same product and if they should be consolidated into one item code",
+     "verified": true
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-TSAUCE",
+     "confidence": 0.9,
+     "evidence": "Short delivery of P-TSAUCE with 3 kg shortage",
+     "check": "Investigate the transfer K4057 to confirm the shortage and determine the cause",
+     "verified": true
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.7,
+     "evidence": "Cashier B2-C2 has significantly more voids (5533) than the median (1083)",
+     "check": "Review cashier B2-C2's transactions to determine the reason for the high number of voids",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 3,
+    "cause_hit": 3,
+    "exact_hit": 3,
+    "claimed": 3,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 3,
+    "cause_hit": 3,
+    "exact_hit": 3,
+    "claimed": 4,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "transfer_shortage",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ2",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": "P-TSAUCE",
+     "confidence": 0.35
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 3,
+    "cause_hit": 2,
+    "exact_hit": 1,
+    "claimed": 4,
+    "false_causes": 2,
+    "top1": true
+   },
+   "rules_strong_score": {
+    "truth": 3,
+    "cause_hit": 1,
+    "exact_hit": 0,
+    "claimed": 1,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ms": 8023
+  },
+  {
+   "n": 16,
+   "loc": "B1",
+   "truth": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-TOM"
+    },
+    {
+     "cause": "missing_recipe",
+     "item_id": null
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.9,
+     "evidence": "Two event platters were sold without a recipe, resulting in a variance of 783 SAR.",
+     "check": "Review the party menu sales and confirm that the event platters were sold without a recipe.",
+     "verified": true
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": "I-TOM",
+     "confidence": 0.8,
+     "evidence": "Tomatoes were used 27.9% above recipes at this branch, while the other branch was only 21.8% above recipes.",
+     "check": "Verify the inventory and usage of tomatoes at this branch to confirm overuse.",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 3,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 3,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-TOM",
+     "confidence": 0.6
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ",
+     "confidence": 0.35
+    },
+    {
+     "cause": "missing_recipe",
+     "item_id": null,
+     "confidence": 0.35
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 3,
+    "cause_hit": 3,
+    "exact_hit": 3,
+    "claimed": 4,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules_strong_score": {
+    "truth": 3,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "ms": 5565
+  },
+  {
+   "n": 17,
+   "loc": "B2",
+   "truth": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ"
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-TSAUCE"
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ",
+     "confidence": 0.9,
+     "evidence": "Similar item codes I-MOZ and I-MOZ2 have a similarity of 1, with I-MOZ having 0 actual usage and I-MOZ2 having 251.4 kg actual usage",
+     "check": "Verify that I-MOZ and I-MOZ2 are indeed the same product and that the usage of I-MOZ2 is not justified by other recipes or events",
+     "verified": true
+    },
+    {
+     "cause": "transfer_shortage",
+     "item_id": "P-TSAUCE",
+     "confidence": 0.9,
+     "evidence": "Short delivery of 3 kg of Tomato sauce (kitchen) was recorded",
+     "check": "Verify the delivery records to confirm the shortage and investigate the cause of the discrepancy",
+     "verified": true
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.7,
+     "evidence": "Cashier B2-C4 has voids of 5213 SAR, which is significantly higher than the median of 1083 SAR",
+     "check": "Review the void transactions for cashier B2-C4 to identify any patterns or anomalies and verify that the voids are legitimate",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 3,
+    "cause_hit": 3,
+    "exact_hit": 3,
+    "claimed": 3,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 3,
+    "cause_hit": 3,
+    "exact_hit": 3,
+    "claimed": 4,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "transfer_shortage",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ2",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-CHED",
+     "confidence": 0.35
+    },
+    {
+     "cause": "excess_voids",
+     "item_id": null,
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 3,
+    "cause_hit": 2,
+    "exact_hit": 1,
+    "claimed": 3,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules_strong_score": {
+    "truth": 3,
+    "cause_hit": 1,
+    "exact_hit": 0,
+    "claimed": 1,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ms": 5556
+  },
+  {
+   "n": 18,
+   "loc": "B1",
+   "truth": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ"
+    },
+    {
+     "cause": "price_rise",
+     "item_id": "I-CHED"
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ",
+     "confidence": 0.9,
+     "evidence": "Similar item codes I-MOZ and I-MOZ2 have a large difference in actual usage (0 kg vs 357.2 kg) and recipes (353.6 kg vs 0 kg).",
+     "check": "Verify that I-MOZ and I-MOZ2 are indeed the same product and consolidate them under one item code.",
+     "verified": true
+    },
+    {
+     "cause": "price_rise",
+     "item_id": "I-CHED",
+     "confidence": 0.8,
+     "evidence": "Price change for I-CHED shows a 16.6% increase in price.",
+     "check": "Confirm that the price increase for I-CHED is valid and adjust recipes or portion sizes accordingly.",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 2,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 2,
+    "false_causes": 0,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ2",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-LET",
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 2,
+    "cause_hit": 0,
+    "exact_hit": 0,
+    "claimed": 1,
+    "false_causes": 1,
+    "top1": false
+   },
+   "rules_strong_score": {
+    "truth": 2,
+    "cause_hit": 0,
+    "exact_hit": 0,
+    "claimed": 0,
+    "false_causes": 0,
+    "top1": false
+   },
+   "ms": 8674
+  },
+  {
+   "n": 19,
+   "loc": "B2",
+   "truth": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ"
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-CHED"
+    },
+    {
+     "cause": "price_rise",
+     "item_id": "I-MILK"
+    }
+   ],
+   "engine": "ai",
+   "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+   "ai": [
+    {
+     "cause": "duplicate_code",
+     "item_id": "I-MOZ",
+     "confidence": 0.9,
+     "evidence": "Similar item codes I-MOZ and I-MOZ2 have a similarity of 1 and I-MOZ has 0 actual usage while I-MOZ2 has 244.8 kg actual usage",
+     "check": "Verify the usage and recipes of I-MOZ and I-MOZ2 to confirm duplicate coding.",
+     "verified": true
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": "I-CHED",
+     "confidence": 0.8,
+     "evidence": "I-CHED has an over_pct of 23.8% at this branch and 23.8% at the other branch, but since both are high, it's more likely recipe_wrong, however, given the other branch over_pct is the same, it could be local_overuse if the other branch also has the same issue, but since we only have data for one branc",
+     "check": "Check the inventory and usage of I-CHED at this branch to confirm overuse.",
+     "verified": true
+    },
+    {
+     "cause": "price_rise",
+     "item_id": "I-MILK",
+     "confidence": 0.8,
+     "evidence": "I-MILK has a price change of 16.3% since 2026-11-17",
+     "check": "Verify the price change of I-MILK and its impact on food cost.",
+     "verified": true
+    }
+   ],
+   "ai_score": {
+    "truth": 3,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 3,
+    "false_causes": 1,
+    "top1": true
+   },
+   "ai_unguarded_score": {
+    "truth": 3,
+    "cause_hit": 2,
+    "exact_hit": 2,
+    "claimed": 5,
+    "false_causes": 3,
+    "top1": true
+   },
+   "rules": [
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-CHED",
+     "confidence": 0.6
+    },
+    {
+     "cause": "local_overuse",
+     "item_id": null,
+     "confidence": 0.6
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-MOZ2",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "P-CHKCOOK",
+     "confidence": 0.35
+    },
+    {
+     "cause": "recipe_wrong",
+     "item_id": "I-BEEF",
+     "confidence": 0.35
+    }
+   ],
+   "rules_score": {
+    "truth": 3,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "rules_strong_score": {
+    "truth": 3,
+    "cause_hit": 1,
+    "exact_hit": 1,
+    "claimed": 2,
+    "false_causes": 1,
+    "top1": true
+   },
+   "ms": 8648
+  }
+ ]
+}

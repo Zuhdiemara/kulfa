@@ -117,13 +117,14 @@ export const AI = {
     el.querySelectorAll('[data-mt]').forEach((b) => b.onclick = () => { $('#mt-d').value = b.dataset.mt; $('#mt-go').click(); });
     $('#mt-go').onclick = async () => { try { const r = await api('/api/ai/match', { body: { desc: $('#mt-d').value } });
       const list = (c) => c.map((x) => `${esc(x.name_en)} <span class="small muted">${Math.round(x.score * 100)}%</span>`).join(' · ');
-      $('#mt-out').innerHTML = `<p><b>${A('Words and vocabulary', 'الكلمات والمفردات')}</b>: ${r.lexical.via === 'supplier_map' ? A('known supplier description', 'وصف مورد معروف') : list(r.lexical.candidates) || '—'}</p><p><b>${A('Embeddings', 'التضمينات')}</b>: ${r.semantic ? list(r.semantic.candidates) : esc(r.note)}</p>`; } catch (e) { toast(e.message); } };
+      $('#mt-out').innerHTML = `<p><b>${A('Words and vocabulary', 'الكلمات والمفردات')}</b>: ${r.lexical.via === 'supplier_map' ? A('known supplier description', 'وصف مورد معروف') : list(r.lexical.candidates) || '—'}</p><p><b>${A('Embeddings', 'التضمينات')}</b>: ${r.semantic ? list(r.semantic.candidates) : esc(r.note)}</p>${r.ai ? `<p><b>${A('AI pick', 'اختيار الذكاء الاصطناعي')}</b>: ${r.ai.item_id ? esc((r.ai.candidates.find((c) => c.item_id === r.ai.item_id) || {}).name_en || r.ai.item_id) : A('Not in the catalogue', 'غير موجود في القائمة')} <span class="small muted">${Math.round(r.ai.confidence * 100)}% · ${esc(r.ai.via)}</span></p>` : ''}`; } catch (e) { toast(e.message); } };
     $('#mt-go').click();
   },
   async investigate(el) {
     el.innerHTML = `<div class="row">${locSelect('iv-loc', myBranch(), ['branch'])}<button id="iv-go">${A('Investigate', 'حقّق')}</button></div><div id="iv-out"></div>`;
     $('#iv-go').onclick = async () => { const r = await api(`/api/ai/investigate?loc=${$('#iv-loc').value}`);
-      $('#iv-out').innerHTML = `<p class="small muted">${esc(r.note)} ${t('gap_to_target')}: ${gapPill(r.gap_to_target_pts)}</p><ol>${r.hypotheses.map((h) => `<li style="margin-bottom:10px"><b>${esc(h.title)}</b> ${pill(h.strength, h.strength === 'strong' ? 'bad' : h.strength === 'moderate' ? 'warn' : '')}<ul class="small">${h.evidence.map((e) => `<li>${esc(e)}</li>`).join('')}</ul><div class="small"><b>${A('Check', 'التحقق')}:</b> ${esc(h.check)}</div></li>`).join('')}</ol>`; };
+      const by = r.engine === 'ai' ? `${pill(A('AI diagnosis', 'تشخيص بالذكاء الاصطناعي'), 'ok')} <span class="small muted">${esc(r.model || '')}</span>` : `${pill(A('Rules', 'القواعد'), '')} <span class="small muted">${esc(r.ai_note || '')}</span>`;
+      $('#iv-out').innerHTML = `<p>${by}</p><p class="small muted">${esc(r.note)} ${t('gap_to_target')}: ${gapPill(r.gap_to_target_pts)}</p><ol>${r.hypotheses.map((h) => `<li style="margin-bottom:10px"><b>${esc(h.title)}</b> ${pill(h.strength, h.strength === 'strong' ? 'bad' : h.strength === 'moderate' ? 'warn' : '')}<ul class="small">${h.evidence.map((e) => `<li>${esc(e)}</li>`).join('')}</ul><div class="small"><b>${A('Check', 'التحقق')}:</b> ${esc(h.check)}</div></li>`).join('')}</ol>`; };
     $('#iv-go').click();
   },
   async portion(el) {
