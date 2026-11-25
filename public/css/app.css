@@ -63,7 +63,7 @@ label { font-size: 13px; color: var(--ink2); }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; background: rgba(7, 9, 12, .72); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
   border-bottom: 1px solid var(--line); position: sticky; top: 0; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--ink); }
-.brand .mark { width: 38px; height: 38px; border-radius: 12px; background: var(--logo); color: #07090C; display: grid; place-items: center; font-weight: 800; font-size: 21px; box-shadow: 0 0 26px rgba(255, 181, 71, .45); }
+.brand .mark { width: 38px; height: 38px; border-radius: 10px; display: block; object-fit: contain; box-shadow: 0 0 22px rgba(46, 230, 197, .25); }
 .brand b { display: block; font-family: var(--head); font-size: 18px; letter-spacing: -.02em; } .brand small { display: block; color: var(--muted); font-size: 12px; }
 .top-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .mobile-nav-label { display: none; align-items: center; gap: 6px; }

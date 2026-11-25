@@ -13,7 +13,7 @@
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"], "html_handling": "auto-trailing-slash" },
   "ai": { "binding": "AI" },
   "d1_databases": [{ "binding": "DB", "database_name": "kulfa", "database_id": "af7deec0-80a5-4540-a730-0774fcf6afed", "migrations_dir": "migrations" }],
-  "triggers": { "crons": ["*/5 * * * *", "17 3 * * *"] },
+  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "APP_ENV": "demo",
     "AUTH_MODE": "demo",
@@ -33,7 +33,7 @@
       "ai": { "binding": "AI" },
       "d1_databases": [{ "binding": "DB", "database_name": "kulfa-pilot", "database_id": "REPLACE_WITH_PILOT_D1_ID", "migrations_dir": "migrations" }],
       "r2_buckets": [{ "binding": "DOCS", "bucket_name": "kulfa-pilot-docs" }],
-      "triggers": { "crons": ["*/5 * * * *", "17 3 * * *"] },
+      "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
         "APP_ENV": "pilot",
         "RELEASE": "pilot-1",
@@ -64,7 +64,7 @@
       "ai": { "binding": "AI" },
       "d1_databases": [{ "binding": "DB", "database_name": "kulfa-prod", "database_id": "REPLACE_WITH_PROD_D1_ID", "migrations_dir": "migrations" }],
       "r2_buckets": [{ "binding": "DOCS", "bucket_name": "kulfa-prod-docs" }],
-      "triggers": { "crons": ["*/5 * * * *", "17 3 * * *"] },
+      "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
         "APP_ENV": "production",
         "RELEASE": "1.0.0",

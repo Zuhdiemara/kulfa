@@ -1,6 +1,6 @@
 // Interface labels in English and Arabic. Data names come from the records (name_en / name_ar).
 export const L = {
-  brand: ['Kulfa', 'كلفة'], tagline: ['Food cost & supply chain', 'تكلفة الطعام وسلسلة الإمداد'],
+  brand: ['Kulfa AI', 'كلفة'], tagline: ['by NeoCore · food cost & supply chain', 'من نيوكور · تكلفة الطعام وسلسلة الإمداد'],
   demo_banner: ['Demo with fictional data. Every company, supplier, person and number here is invented.', 'عرض تجريبي ببيانات وهمية. كل الشركات والموردين والأشخاص والأرقام هنا مختلَقة.'],
   signed_in_as: ['Signed in as', 'الدخول باسم'], switch_user: ['Switch role', 'تبديل الدور'], reset: ['Start over', 'ابدأ من جديد'],
   nav_inbox: ['My inbox', 'صندوق مهامي'], nav_orders: ['Purchase orders', 'أوامر الشراء'], nav_suppliers: ['Suppliers & balances', 'الموردون والأرصدة'], nav_returns: ['Returns', 'المرتجعات'],

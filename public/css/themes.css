@@ -91,7 +91,7 @@ fieldset { border: 1px solid var(--line); border-radius: var(--r-s); padding: 8p
 :root[data-theme="light"] .top, :root[data-theme="field"] .top { background: rgba(255, 255, 255, .92); border-bottom: 1px solid var(--line); }
 :root[data-theme="light"] .toast, :root[data-theme="field"] .toast { background: #fff; color: var(--ink); box-shadow: 0 10px 30px -12px rgba(16, 28, 44, .4); }
 :root[data-theme="light"] :is(.drawer, .cmdk), :root[data-theme="field"] :is(.drawer, .cmdk) { background: rgba(16, 28, 44, .35); }
-:root[data-theme="light"] .brand .mark, :root[data-theme="field"] .brand .mark { color: #fff; box-shadow: none; }
+:root[data-theme="light"] .brand .mark, :root[data-theme="field"] .brand .mark { box-shadow: none; }
 :root[data-theme="field"] th button.sort, :root[data-theme="light"] th button.sort { min-height: 0; border: 0; background: none; padding: 2px 0; color: inherit; font-size: inherit; }
 :root[data-theme="light"] .side a.on, :root[data-theme="field"] .side a.on { background: rgba(11, 124, 112, .08); color: #064E47; }
 :root[data-theme="light"] .side .sep, :root[data-theme="field"] .side .sep { color: var(--muted); opacity: 1; }

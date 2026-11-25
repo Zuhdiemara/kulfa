@@ -74,9 +74,11 @@ export default {
     }
   },
   async scheduled(event: ScheduledController, env: Env) {
-    if (event.cron === '17 3 * * *') await purge(env.DB, Number(env.DEMO_RETENTION_HOURS || 48), [tenantId(env)]);
+    // One schedule only (the free plan allows 5 per account): the nightly clean-up runs in the 03:15–03:19 UTC slot.
+    const t = new Date(event.scheduledTime || Date.now()), nightly = event.cron === '17 3 * * *' || (t.getUTCHours() === 3 && t.getUTCMinutes() >= 15 && t.getUTCMinutes() < 20);
+    if (nightly) await purge(env.DB, Number(env.DEMO_RETENTION_HOURS || 48), [tenantId(env)]);
     await drainOutbox(env.DB, env);
-    if (event.cron === '17 3 * * *') { await purgeReceipts(env.DB); await purgeCache(env.DB); }
+    if (nightly) { await purgeReceipts(env.DB); await purgeCache(env.DB); }
     // Hourly in company mode: operations checks; a failing check (or a stale feed / stuck outbox) becomes one signed
     // ops.alert event a day per check, delivered by the outbox like every other event.
     if (dataSource(env) === 'tenant' && new Date().getUTCMinutes() < 5) {
