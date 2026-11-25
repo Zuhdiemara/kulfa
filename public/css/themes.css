@@ -35,7 +35,7 @@
 }
 :root[data-theme="light"] .aurora, :root[data-theme="field"] .aurora { display: none; }
 :root[data-theme="light"] .card:not(.grid > .kpi), :root[data-theme="field"] .card:not(.grid > .kpi), :root[data-theme="light"] .drawer-card, :root[data-theme="field"] .drawer-card,
-:root[data-theme="light"] .cmdk-box, :root[data-theme="field"] .cmdk-box { background: #FFFFFF; box-shadow: 0 1px 2px rgba(16, 28, 44, .06), 0 10px 30px -20px rgba(16, 28, 44, .35); }
+:root[data-theme="light"] .cmdk-box, :root[data-theme="field"] .cmdk-box, :root[data-theme="light"] .ans, :root[data-theme="field"] .ans { background: #FFFFFF; box-shadow: 0 1px 2px rgba(16, 28, 44, .06), 0 10px 30px -20px rgba(16, 28, 44, .35); }
 :root[data-theme="light"] .card .card, :root[data-theme="field"] .card .card { background: var(--sub); box-shadow: none; }
 :root[data-theme="light"] .card:hover, :root[data-theme="field"] .card:hover { border-color: rgba(16, 28, 44, .22); }
 :root[data-theme="light"] h1, :root[data-theme="field"] h1 { background: none; color: var(--ink); -webkit-text-fill-color: currentColor; }
