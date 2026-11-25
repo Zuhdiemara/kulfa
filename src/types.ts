@@ -96,6 +96,8 @@ export interface Policy {
   ai_limits?: { daily_calls?: number; monthly_usd?: number | null };
   /** Restaurant business template applied at onboarding (src/templates.ts) and the module switches it set. */
   business_type?: string; modules?: Record<string, boolean>;
+  /** Monthly food cost per branch before Kulfa (the client's last 3–6 months of target vs actual): the diagnostic's baseline. */
+  history?: { month: string; location_id: string; target_pct: number; actual_pct: number }[];
 }
 
 export interface PeriodClose { id: string; period_from: string; period_to: string; status: 'closed' | 'reopened'; closed_by: string; closed_at: string; note?: string | null; warnings?: string[]; reopened_by?: string | null; reopened_at?: string | null; reopen_reason?: string | null; version?: number }

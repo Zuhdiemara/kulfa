@@ -9,6 +9,7 @@ import { can, require, sees, separate } from '../auth.ts';
 import { blocking, buildInvoice, manualExtraction, postingFor, sampleExtraction, SAMPLES, validate } from '../invoice.ts';
 import { sampleSvg } from '../samples.ts';
 import { audit, putAlert, putInvoice, putMovement, putOutbox, putPrice, putSupplierItem, uid } from '../store.ts';
+import { purchaseDoc } from '../posconnector.ts';
 import type { Invoice } from '../types.ts';
 import { drainOutbox } from '../integrations.ts';
 import { json, r2, sha256, uploadMime, scanUpload, body } from '../shared.ts';
@@ -143,7 +144,7 @@ export async function invoicesRoutes(c: Ctx): Promise<Response | null> {
     const approvedEvent = { invoice_id: inv.id, supplier_id: inv.supplier_id, location_id: inv.location_id, total: inv.total, approved_by: user.id, summary: `Invoice ${inv.invoice_no || inv.id} approved`, summary_ar: `اعتُمدت الفاتورة ${inv.invoice_no || inv.id}` };
     await db.batch([...putInvoice(db, S, inv), ...post.movements.map((m) => putMovement(db, S, m)), ...post.prices.map((x) => putPrice(db, S, x)),
       ...post.alerts.map((a) => putAlert(db, S, { kind: a.kind, item_id: a.item_id, location_id: inv.location_id, severity: a.severity, detail: a.detail })),
-      putOutbox(db, S, 'invoice.approved', approvedEvent), ...post.alerts.map((a) => putOutbox(db, S, 'alert.created', { kind: a.kind, item_id: a.item_id, location_id: inv.location_id, severity: a.severity, detail: a.detail, summary: `Price alert: ${a.item_id}`, summary_ar: `تنبيه سعر: ${a.item_id}` })),
+      putOutbox(db, S, 'invoice.approved', approvedEvent), putOutbox(db, S, 'pos.purchase', purchaseDoc(d, inv)), ...post.alerts.map((a) => putOutbox(db, S, 'alert.created', { kind: a.kind, item_id: a.item_id, location_id: inv.location_id, severity: a.severity, detail: a.detail, summary: `Price alert: ${a.item_id}`, summary_ar: `تنبيه سعر: ${a.item_id}` })),
       audit(db, S, user, 'invoice_approved', 'invoice', inv.id, { movements: post.movements.map((m) => m.id), total: inv.total, alerts: post.alerts.length })]);
     waitUntil(drainOutbox(db, env));
     return ok({ invoice: inv, posted: post.movements.length, alerts: post.alerts });

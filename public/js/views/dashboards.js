@@ -3,6 +3,7 @@
 import { lang, money, nm, num, pct, t } from '../i18n.js';
 import { $, A, api, can, ctx, date, empty, esc, finalityBanner, head, locName, locSelect, pill, statusPill, table, toast } from '../core.js';
 import { bindLines, confPill, costBars, driversHtml, gapPill, gapsHtml, r0btn } from './parts.js';
+import { historyCard } from './plan.js';
 
 export async function overview(main, args = []) {
   const o = await api(`/api/overview${args[0] ? `?brand=${encodeURIComponent(args[0])}` : ''}`);
@@ -103,6 +104,7 @@ export async function reports(main) {
     ${can('policy_edit') ? `<h3 style="margin-top:12px">${A('Import POS sales (CSV)', 'استيراد مبيعات نقاط البيع (CSV)')}</h3><textarea id="csv" rows="4" style="width:100%" placeholder="sale_date,location_id,menu_item_id,qty,gross,discount,vat,net,flag"></textarea><div class="row"><button class="ghost" id="cprev">${A('Validate', 'تحقق')}</button><button id="ccommit">${A('Import', 'استيراد')}</button></div><div id="cres" class="small"></div>` : ''}</div>`;
   const run = async (commit) => { try { const r = await api('/api/import/pos', { body: { csv: $('#csv').value, commit } }); $('#cres').innerHTML = r.committed ? `${t('done')}: ${r.rows}` : `${A('Valid rows', 'أسطر صحيحة')}: ${r.valid}${r.errors.length ? `<ul>${r.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}`; } catch (e) { toast(e.message); } };
   if ($('#cprev')) { $('#cprev').onclick = () => run(false); $('#ccommit').onclick = () => run(true); }
+  const hc = document.createElement('div'); main.querySelector('.card')?.after(hc); historyCard(hc);
 }
 
 export async function anomalies(main) {

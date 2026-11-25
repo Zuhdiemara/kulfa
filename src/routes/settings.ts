@@ -30,6 +30,7 @@ export async function settingsRoutes(c: Ctx): Promise<Response | null> {
     set('event_food_cost_pct', (v) => typeof v === 'number' && v >= 10 && v <= 60);
     set('autopilot', (v) => v && typeof v === 'object' && Object.entries(v).every(([k, x]) => KINDS.some((z) => z.kind === k) && typeof x === 'boolean'));
     for (const k of ['price_alert_pct', 'variance_alert_pts', 'transfer_sla_hours', 'cash_cap_daily', 'review_days'] as const) set(k, (v) => typeof v === 'number' && v >= 0 && v <= 100000);
+    set('history', (v) => Array.isArray(v) && v.length <= 240 && v.every((r: any) => r && /^\d{4}-(0[1-9]|1[0-2])$/.test(r.month) && loc(r.location_id) && [r.target_pct, r.actual_pct].every((x) => typeof x === 'number' && x > 0 && x < 100)));
     for (const k of ['targets', 'fixed_costs', 'other_variable_pct'] as const) set(k, (v) => v && typeof v === 'object' && Object.entries(v).every(([l, x]) => loc(l) && (x === null || (typeof x === 'number' && x >= 0 && x < 10_000_000))));
     await db.batch([db.prepare('INSERT OR REPLACE INTO settings (sb, key, value) VALUES (?,?,?)').bind(S, 'policy', JSON.stringify(next)), putOutbox(db, S, 'policy.changed', { by: user.id, keys: Object.keys(b), summary: 'Cost policy changed', summary_ar: 'تغيّرت سياسة التكلفة' }), audit(db, S, user, 'policy_changed', 'settings', 'policy', { before: cur, after: next })]);
     waitUntil(drainOutbox(db, env));

@@ -3,7 +3,7 @@
 import { lang, money, nm, num, pct, t } from '../i18n.js';
 import { $, A, api, can, closeDrawer, ctx, date, drawer, empty, esc, head, locName, locSelect, pill, queued, statusPill, table, toast } from '../core.js';
 import { statusPillText, transferAction } from './parts.js';
-import { bindTransferExtras, closeItemsCard, planCard, transferExtras } from './plan.js';
+import { bindTransferExtras, closeItemsCard, planCard, posOrdersCard, posSyncCard, transferExtras } from './plan.js';
 
 export async function invoices(main, args) {
   if (args[0]) return invoiceReview(main, args[0]);
@@ -25,6 +25,7 @@ export async function invoices(main, args) {
     const data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(f); });
     go({ data, mime: f.type, name: f.name, location: $('#iloc').value });
   };
+  const ps = document.createElement('div'); main.append(ps); posSyncCard(ps);
 }
 
 export async function master(main) {
@@ -97,6 +98,7 @@ export async function transfers(main) {
   main.querySelectorAll('[data-tr]').forEach((b) => b.onclick = () => transferAction(j.open.find((x) => x.id === b.dataset.tr), b.dataset.a));
   bindTransferExtras(main);
   const tp = document.createElement('div'); main.querySelector('.grid')?.before(tp); planCard(tp);
+  const po = document.createElement('div'); tp.before(po); posOrdersCard(po);
 }
 
 export async function production(main) {

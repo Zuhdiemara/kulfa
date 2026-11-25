@@ -3,7 +3,9 @@
 import { isLocked } from '../close.ts';
 import { can, require, sees, separate } from '../auth.ts';
 import { positions } from '../ledger.ts';
-import { audit, putMovement, uid } from '../store.ts';
+import { audit, putMovement, putOutbox, uid } from '../store.ts';
+import { countDoc } from '../posconnector.ts';
+import { drainOutbox } from '../integrations.ts';
 import { r2, body } from '../shared.ts';
 import type { Ctx } from './ctx.ts';
 
@@ -53,7 +55,12 @@ export async function countsRoutes(c: Ctx): Promise<Response | null> {
       }
     }
     stmts.push(audit(db, S, user, `count_${cntM[2]}d`, 'count', c.id, { adjustments: posted }));
+    if (cntM[2] === 'approve') {
+      const lines = (await db.prepare('SELECT item_id, qty_base FROM stock_count_lines WHERE sb = ? AND count_id = ?').bind(S, c.id).all<any>()).results;
+      stmts.push(putOutbox(db, S, 'pos.stock_count', countDoc(d, c, lines)));
+    }
     await db.batch(stmts);
+    if (cntM[2] === 'approve') waitUntil(drainOutbox(db, env));
     return ok({ ok: true, adjustments: posted });
   }
 

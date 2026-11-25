@@ -7,7 +7,8 @@ import { recommendations, forecast } from '../src/forecast.ts';
 import { data, user } from './helpers.ts';
 
 test('“Why is Branch A above target?”: engine numbers, five drivers with sources, facts and hypotheses apart', () => {
-  const d = data(), a = answerRules(d, user(d, 'U-CC'), 'Why is Branch A above its food-cost target this month? Show the top five drivers.');
+  const d = data(); d.policy.fixed_costs = { B1: null, B2: null }; d.policy.other_variable_pct = { B1: null, B2: null }; // as if finance had not provided them
+  const a = answerRules(d, user(d, 'U-CC'), 'Why is Branch A above its food-cost target this month? Show the top five drivers.');
   const r = costRun(d, 'B1');
   assert.equal(a.intent, 'why_variance'); assert.deepEqual(a.scope.locations, ['B1']);
   assert.ok(a.facts[0].text.includes(`${r.totals.actual_pct}%`));

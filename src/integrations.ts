@@ -10,6 +10,8 @@ import type { Extraction } from './invoice.ts';
 
 export interface HooksEnv {
   HOOK_SECRET_POS?: string; HOOK_SECRET_INVOICES?: string;
+  /** POS connector: where approved purchases and counts go (the client's POS API or a relay), and its signing secret. */
+  POS_SYNC_URL?: string; POS_SYNC_SECRET?: string;
   EVENTS_WEBHOOK_URL?: string; EVENTS_WEBHOOK_SECRET?: string; EVENTS?: string;
   WHATSAPP_TOKEN?: string; WHATSAPP_PHONE_ID?: string; WHATSAPP_TEMPLATE?: string; WHATSAPP_LANG?: string; WHATSAPP_RECIPIENTS?: string;
   SENTRY_DSN?: string; RELEASE?: string;
@@ -90,7 +92,7 @@ export function jsonInvoice(j: any): Extraction | null {
 }
 
 // --- Outbound events -------------------------------------------------------------------------------------------------------------
-export const EVENT_TYPES = ['invoice.approved', 'transfer.received', 'alert.created', 'autopilot.ready', 'policy.changed', 'period.closed', 'period.reopened', 'po.sent', 'po.confirmed', 'po.declined', 'po.received', 'ops.alert', 'test.ping'] as const;
+export const EVENT_TYPES = ['invoice.approved', 'transfer.received', 'alert.created', 'autopilot.ready', 'policy.changed', 'period.closed', 'period.reopened', 'po.sent', 'po.confirmed', 'po.declined', 'po.received', 'ops.alert', 'test.ping', 'pos.purchase', 'pos.stock_count'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 const wanted = (env: HooksEnv, type: string) => !env.EVENTS || env.EVENTS.split(',').map((x) => x.trim()).includes(type);
 /** Sends an event to every configured channel. Never throws; returns what happened per channel (for the test button and logs). */
@@ -98,6 +100,16 @@ export async function emit(env: HooksEnv, type: EventType, data: Record<string, 
   const out: { channel: string; ok: boolean; status?: number | string }[] = [], f = env.FETCH || fetch;
   if (!wanted(env, type)) return out;
   const event = { id: crypto.randomUUID(), type, tenant, at: new Date().toISOString(), data };
+  // POS documents go only to the POS connector (src/posconnector.ts): the client's POS, or the simulated POS in the demo.
+  if (type.startsWith('pos.')) {
+    if (!env.POS_SYNC_URL) { out.push({ channel: 'pos-simulated', ok: true, status: 'simulated' }); return out; }
+    const raw = JSON.stringify(event), headers: Record<string, string> = { 'content-type': 'application/json', 'x-kulfa-event': type };
+    if (env.POS_SYNC_SECRET) headers['x-kulfa-signature'] = await signBody(env.POS_SYNC_SECRET, raw);
+    const res = await f(env.POS_SYNC_URL, { method: 'POST', headers, body: raw }).catch(() => null);
+    out.push({ channel: 'pos', ok: !!res?.ok, status: res?.status ?? 'network' });
+    if (!res?.ok) console.error(JSON.stringify({ at: 'emit', type, results: out }));
+    return out;
+  }
   if (env.EVENTS_WEBHOOK_URL) {
     const raw = JSON.stringify(event);
     const headers: Record<string, string> = { 'content-type': 'application/json', 'x-kulfa-event': type };

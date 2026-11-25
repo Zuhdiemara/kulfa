@@ -9,7 +9,9 @@ import { DEFAULT_GL, EVENT_TYPES, channels, emit, journal, jsonInvoice, parseUbl
 import { buildInvoice, validate, type Extraction } from './invoice.ts';
 import { CATALOG, capabilityReport, configured, probe, type Capability, type EmbedEnv, type VisionEnv } from './llm.ts';
 import { authMode, authProblems, oidcConfig, oidcFinish, oidcStart, roleMap, sessionFor, userFromClaims, type AuthEnv, safeReturn, emailOf, hasMfa, mfaProblem, ssoId } from './sso.ts';
-import { audit, now, putInvoice, readMaster, sandbox as findSandbox, tenantSandbox, uid, writeMaster } from './store.ts';
+import { audit, now, putInvoice, putTransfer, readMaster, sandbox as findSandbox, tenantSandbox, uid, writeMaster } from './store.ts';
+import { validatePosOrders } from './posconnector.ts';
+import { receiptCode } from './transfers.ts';
 import { IMPORT_KINDS, masterGaps, tenantBase, TEMPLATES, validateImport, type ImportKind, type Master } from './tenant.ts';
 import type { Data, Policy, User } from './types.ts';
 import { COMPONENTS, estimate, picks, TOKENS, WORKLOADS } from './pricing.ts';
@@ -87,15 +89,16 @@ export async function hookRoutes(req: Request, env: PlatformEnv, url: URL, load:
   const p = url.pathname;
   if (!p.startsWith('/api/hooks/')) return null;
   if (req.method !== 'POST') return J({ error: 'POST only' }, 405);
-  const kind = p === '/api/hooks/pos/sales' ? 'pos' : p === '/api/hooks/invoices' ? 'invoices' : null;
+  const kind = p === '/api/hooks/pos/sales' ? 'pos' : p === '/api/hooks/pos/orders' ? 'orders' : p === '/api/hooks/invoices' ? 'invoices' : null;
   if (!kind) return J({ error: 'Not found' }, 404);
   const raw = await req.text();
   if (raw.length > 2_000_000) return J({ error: 'Body larger than 2 MB' }, 413);
-  const why = await verifyBody(kind === 'pos' ? env.HOOK_SECRET_POS : env.HOOK_SECRET_INVOICES, raw, req.headers.get('x-kulfa-signature'));
+  const why = await verifyBody(kind === 'invoices' ? env.HOOK_SECRET_INVOICES : env.HOOK_SECRET_POS, raw, req.headers.get('x-kulfa-signature'));
   if (why) return J({ error: why }, 401);
   let payload: any; try { payload = JSON.parse(raw); } catch { return J({ error: 'Body must be JSON' }, 400); }
   // POS deliveries only need the master data and the lock; e-invoices load fully (duplicate checks need the history).
   const target = await resolveSandbox(env, req, load, kind === 'pos');
+  if (target && kind === 'orders') { const r = await processPosOrders(env.DB, target.id, target.d, payload?.orders); return J(r, r.errors?.length && !r.accepted ? 422 : 200); }
   if (!target) return J({ error: 'No target: in the demo, send x-kulfa-sandbox with a live sandbox id' }, 404);
   const r = kind === 'pos' ? await processPos(env.DB, target.id, target.d, payload?.lines, 'pos') : await processInvoice(env, target.id, target.d, payload, 'invoices');
   return J(r, r.errors?.length && !r.accepted ? 422 : 200);
@@ -105,6 +108,35 @@ async function resolveSandbox(env: PlatformEnv, req: Request, load: (sb: { id: s
   const sb = await findSandbox(env.DB, req.headers.get('x-kulfa-sandbox'));
   return sb ? { id: sb.id, d: await load(sb, undefined, { light }) } : null;
 }
+/** Branch and kitchen orders entered in the POS become transfer requests (journey step 1): raw items from the warehouse,
+ *  kitchen items from the central kitchen; orders after the 9 AM cut-off go to the next day's run unless urgent. */
+export async function processPosOrders(db: D1Database, S: string, d: Data, orders: unknown) {
+  const v = validatePosOrders(d, orders);
+  if (v.errors.length) return { accepted: 0, duplicates: 0, late: 0, transfers: [], errors: v.errors.slice(0, 50) };
+  const ids = v.ok.map((o) => o.external_id);
+  const seen = new Set((await db.prepare(`SELECT external_id FROM hook_events WHERE sb = ? AND source = 'pos-orders' AND external_id IN (${ids.map(() => '?').join(',')})`).bind(S, ...ids).all<{ external_id: string }>()).results.map((r) => r.external_id));
+  const fresh = v.ok.filter((o) => !seen.has(o.external_id));
+  const wh = d.locations.find((l) => l.kind === 'warehouse')?.id, ck = d.locations.find((l) => l.kind === 'kitchen')?.id;
+  const at = now(), stmts: D1PreparedStatement[] = [], made: { code: string; from: string; to: string; for_date: string; late: boolean; lines: number }[] = [];
+  const existing = [...d.transfers];
+  for (const o of fresh) {
+    const bySource: Record<string, { item_id: string; qty: number }[]> = {};
+    for (const l of o.lines) { const it = d.items.find((i) => i.id === l.item_id)!; const src = it.kind === 'prep' ? ck : wh; if (src && src !== o.location_id) (bySource[src] ||= []).push(l); }
+    for (const [src, ls] of Object.entries(bySource)) {
+      const t = { id: uid('TR'), code: receiptCode(existing), from_loc: src, to_loc: o.location_id, status: 'submitted' as const, requested_by: 'SYS-POS', created_at: at, sla_due: `${o.for_date}T12:00:00`, urgent: !!o.urgent,
+        lines: ls.map((l) => ({ item_id: l.item_id, qty_requested: l.qty, qty_allocated: 0, qty_dispatched: 0, qty_received: 0, qty_damaged: 0 })) };
+      existing.push(t as any);
+      stmts.push(...putTransfer(db, S, t as any));
+      made.push({ code: t.code, from: src, to: o.location_id, for_date: o.for_date, late: o.late, lines: ls.length });
+    }
+    stmts.push(db.prepare('INSERT INTO hook_events (sb, source, external_id, received_at, ref) VALUES (?,?,?,?,?)').bind(S, 'pos-orders', o.external_id, at, made.map((m) => m.code).join(',')));
+  }
+  if (fresh.length) stmts.push(audit(db, S, SYSTEM('pos'), 'pos_orders', 'transfer', made.map((m) => m.code).join(',').slice(0, 200), { orders: fresh.length, transfers: made.length, late: fresh.filter((o) => o.late).length }));
+  if (stmts.length) await db.batch(stmts);
+  return { accepted: fresh.length, duplicates: v.ok.length - fresh.length, late: fresh.filter((o) => o.late).length, transfers: made, errors: [] as string[],
+    note: 'Orders after 09:00 are scheduled for the next day unless marked urgent; the warehouse approves and picks them as usual.' };
+}
+
 export async function processPos(db: D1Database, S: string, d: Data, lines: unknown, source: string) {
   const v = validatePos(lines, { locations: new Set(d.locations.filter((l) => l.kind === 'branch').map((l) => l.id)), menu: new Set(d.menu.map((m) => m.id)), lockedThrough: d.locked_through });
   if (v.errors.length) return { accepted: 0, duplicates: 0, errors: v.errors.slice(0, 50) };
