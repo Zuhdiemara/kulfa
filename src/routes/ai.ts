@@ -19,7 +19,7 @@ import { benchmark, negotiationDraft } from '../ai/suppliers.ts';
 import { parseVoice } from '../ai/voice.ts';
 import { dailyUsage } from '../forecast.ts';
 import { aiMatch, matchLine, semanticMatch } from '../matching.ts';
-import { transcribe } from '../llm.ts';
+import { envWith, transcribe } from '../llm.ts';
 import { can, Denied, require, sees, visibleLocations } from '../auth.ts';
 import { addDays } from '../dates.ts';
 import { audit, now, uid } from '../store.ts';
@@ -32,7 +32,7 @@ export async function aiRoutes(c: Ctx): Promise<Response | null> {
   // --- AI features (each has a rules-only path; models only draft, and their output is validated) ------------------------
   if (p.startsWith('/api/ai/')) {
     const aiOn = async () => !url.searchParams.get('rules_only') && (await aiAllowed(db, env, S, d.policy));
-    const aiEnv = async () => ({ ...env, AI_OFF: !(await aiOn()) });
+    const aiEnv = async () => envWith(env, { AI_OFF: !(await aiOn()) });
     const lang = url.searchParams.get('lang') === 'ar' ? 'ar' : 'en';
     const locParam = (fallbackKinds = ['branch']) => { const l = url.searchParams.get('loc') || visibleLocations(user, d.locations.filter((x) => fallbackKinds.includes(x.kind)).map((x) => x.id))[0]; if (!l || !loc(l)) throw new Denied('Choose a location'); if (!sees(user, l)) throw new Denied('This location is outside your access.'); return l; };
     // 1. Recipe card → draft recipe
@@ -156,7 +156,7 @@ export async function aiRoutes(c: Ctx): Promise<Response | null> {
       if (!loc(l) || !sees(user, l) || !(can(user, 'policy_edit') || user.role === 'branch_manager')) return bad('Only a branch manager or the cost controller can plan events.', 403);
       if (!(e.guests > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(e.date || '') || e.date <= d.today || !Array.isArray(e.dishes) || !e.dishes.length) return bad('A planned event needs guests, a future date and at least one menu dish.');
       // Recompute from the dishes and portions (never trust a cost sent by the browser).
-      const dr = await parseBooking({ ...env, AI_OFF: true }, d, `${e.guests} guests ${e.date} ${e.dishes.map((x: any) => d.menu.find((m) => m.id === x.menu_item_id)?.name_en).filter(Boolean).join(', ')}`, l);
+      const dr = await parseBooking(envWith(env, { AI_OFF: true }), d, `${e.guests} guests ${e.date} ${e.dishes.map((x: any) => d.menu.find((m) => m.id === x.menu_item_id)?.name_en).filter(Boolean).join(', ')}`, l);
       const id = uid('EV');
       await db.batch([db.prepare('INSERT INTO planned_events (sb, id, location_id, date, guests, title, lines, menu, cost, quote, status, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(S, id, l, e.date, e.guests, String(e.title || 'Event').slice(0, 80), JSON.stringify(dr.lines.map((x) => ({ item_id: x.item_id, qty_base: x.qty_base }))), JSON.stringify(dr.dishes.map((x) => ({ menu_item_id: x.menu_item_id, portions: x.portions }))), dr.cost, dr.quote_net, 'planned', user.id, at),
         audit(db, S, user, 'event_planned', 'event', id, { guests: e.guests, date: e.date, cost: dr.cost, quote: dr.quote_net })]);

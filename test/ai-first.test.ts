@@ -62,3 +62,12 @@ test('Numbers read by a model: units, Arabic-Indic digits, separators and curren
   assert.equal(num('8 kg'), 8); assert.equal(num('١٢ ctn'), 12); assert.equal(num('1,137.51'), 1137.51); assert.equal(num('٤٥٫٥٠'), 45.5);
   assert.equal(num('SAR 45.5'), 45.5); assert.equal(num(12), 12); assert.equal(num('abc'), null); assert.equal(num('3 - 4'), null); assert.equal(num(NaN), null);
 });
+
+test('envWith keeps settings the env inherits (a spread copy lost the AI keys and chains on every AI route)', async () => {
+  const { envWith } = await import('../src/llm.ts');
+  const base = { GROQ_API_KEY: 'k', LLM_CHAIN: 'groq' };
+  const wrapped = Object.create(base); wrapped.METER = () => {};
+  const e: any = envWith(wrapped, { AI_OFF: false });
+  assert.equal(e.GROQ_API_KEY, 'k'); assert.equal(e.LLM_CHAIN, 'groq'); assert.equal(e.AI_OFF, false); assert.equal(typeof e.METER, 'function');
+  assert.equal(({ ...wrapped } as any).GROQ_API_KEY, undefined, 'the old spread really did drop it');
+});
