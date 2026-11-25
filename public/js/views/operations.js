@@ -3,6 +3,7 @@
 import { lang, money, nm, num, pct, t } from '../i18n.js';
 import { $, A, api, can, closeDrawer, ctx, date, drawer, empty, esc, head, locName, locSelect, pill, queued, statusPill, table, toast } from '../core.js';
 import { statusPillText, transferAction } from './parts.js';
+import { bindTransferExtras, closeItemsCard, planCard, transferExtras } from './plan.js';
 
 export async function invoices(main, args) {
   if (args[0]) return invoiceReview(main, args[0]);
@@ -36,12 +37,13 @@ export async function master(main) {
   <div class="card" style="margin-top:14px"><h2>${A('Supplier descriptions → items', 'أوصاف الموردين ← الأصناف')}</h2><div class="scroll"><table><thead><tr><th>${t('supplier')}</th><th>${A('Their description', 'وصفهم')}</th><th>${t('unit')}</th><th class="n">${t('factor')}</th><th>${t('item')}</th><th>${A('Mapped by', 'رُبط بواسطة')}</th></tr></thead><tbody>
     ${j.supplier_items.map((s) => `<tr><td>${esc(nm(j.suppliers.find((x) => x.id === s.supplier_id)))}</td><td>${esc(s.source_desc)}</td><td>${esc(s.unit)}</td><td class="n">${num(s.factor)}</td><td><span class="ref">${esc(s.item_id)}</span></td><td class="small">${esc(s.mapped_by || '')}</td></tr>`).join('')}</tbody></table></div></div>`;
   main.querySelectorAll('[data-merge]').forEach((b) => b.onclick = async () => { try { await api(`/api/merges/${b.dataset.merge}/${b.dataset.a}`, { body: {} }); toast(t('done')); ctx.route(); } catch (e) { toast(e.message); } });
+  const ci = document.createElement('div'); main.append(ci); closeItemsCard(ci);
 }
 
 export async function inventory(main, args) {
   const l = args[0] || ctx.S.locations[0].id, j = await api(`/api/inventory?loc=${l}`);
   main.innerHTML = head(`${t('nav_inventory')} · ${esc(j.name)}`, A('Positions come from the movement ledger. Reserved is allocated to a transfer that has not left; in transit has left and is not yet confirmed.', 'الأرصدة محسوبة من سجل الحركات. المحجوز مخصص لتحويل لم يغادر؛ وما في الطريق غادر ولم يُؤكد استلامه.'), locSelect('inloc', l)) +
-    (j.note ? `<p class="note">${esc(j.note)}</p>` : '') + `<div class="card"><div class="scroll"><table><thead><tr><th>${t('item')}</th><th class="n">${t('on_hand')}</th><th class="n">${t('reserved')}</th><th class="n">${t('available')}</th><th class="n">${t('in_transit')}</th><th>${t('unit')}</th><th class="n">${t('value')}</th></tr></thead><tbody>
+    (j.note ? `<p class="note">${esc(j.note)}</p>` : '') + `<p class="small"><a href="/api/export/counts.csv?loc=${encodeURIComponent(l)}">${A('Last approved count as a file for the POS (CSV)', 'آخر جرد معتمد كملف لنظام نقاط البيع (CSV)')}</a></p><div class="card"><div class="scroll"><table><thead><tr><th>${t('item')}</th><th class="n">${t('on_hand')}</th><th class="n">${t('reserved')}</th><th class="n">${t('available')}</th><th class="n">${t('in_transit')}</th><th>${t('unit')}</th><th class="n">${t('value')}</th></tr></thead><tbody>
     ${j.rows.map((r) => `<tr><td>${esc(nm(r))} ${r.status !== 'active' ? pill(r.status, 'warn') : ''}</td><td class="n">${num(r.on_hand)}</td><td class="n">${num(r.reserved)}</td><td class="n">${num(r.available)}</td><td class="n">${num(r.in_transit)}</td><td>${esc(r.unit)}</td><td class="n">${money(r.value)}</td></tr>`).join('')}</tbody></table></div></div>`;
   $('#inloc').onchange = (e) => (location.hash = `inventory/${e.target.value}`);
   // Spot counts: count on the phone; someone else approves; the difference posts as an adjustment.
@@ -82,7 +84,7 @@ export async function transfers(main) {
   <div class="grid">${j.open.length ? j.open.map((x) => `<div class="card mobile-card" style="max-width:none"><div class="row" style="justify-content:space-between"><div><b>${esc(x.code)}</b> · ${esc(x.from_name)} → ${esc(x.to_name)} ${x.urgent ? pill(A('urgent', 'عاجل'), 'warn') : ''} ${x.overdue ? pill(t('overdue'), 'bad') : ''}</div>${statusPill(x.status)}</div>${steps(x.status)}
     <div class="scroll" style="margin-top:8px"><table><thead><tr><th>${t('item')}</th><th class="n">${t('requested')}</th><th class="n">${A('Allocated', 'المخصص')}</th><th class="n">${t('dispatched')}</th><th class="n">${t('received')}</th><th class="n">${t('damaged')}</th>${x.status === 'approved' ? `<th class="n">${t('available')}</th>` : ''}</tr></thead><tbody>
     ${x.lines.map((l) => `<tr><td>${esc(nm(l))}</td><td class="n">${num(l.qty_requested)} ${esc(l.unit)}</td><td class="n">${num(l.qty_allocated)}</td><td class="n">${num(l.qty_dispatched)}</td><td class="n">${num(l.qty_received)}</td><td class="n">${num(l.qty_damaged)}</td>${x.status === 'approved' ? `<td class="n">${num(l.available)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
-    <div class="row" style="margin-top:8px">${actionsFor(x) || `<span class="small muted">${A('Waiting for another role.', 'بانتظار دور آخر.')}</span>`}</div></div>`).join('') : `<div class="card">${empty()}</div>`}</div>
+    <div class="row" style="margin-top:8px">${actionsFor(x) || `<span class="small muted">${A('Waiting for another role.', 'بانتظار دور آخر.')}</span>`} ${transferExtras(x)}</div></div>`).join('') : `<div class="card">${empty()}</div>`}</div>
   ${can('transfer_request') ? `<div class="card" style="margin-top:14px"><h2>${t('request_transfer')}</h2><div class="row"><label>${t('from')} ${locSelect('tfrom', 'WH', ['warehouse', 'kitchen'])}</label><label>${t('to')} ${`<select id="tto">${ctx.S.locations.filter((l) => l.kind !== 'warehouse').map((l) => `<option value="${l.id}">${esc(nm(l))}</option>`).join('')}</select>`}</label><label><input type="checkbox" id="turgent"> ${A('Urgent', 'عاجل')}</label></div>
     <div id="tlines" class="grid" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><button class="ghost small" id="tadd">${t('add_line')}</button><button id="tsend">${t('submit')}</button></div></div>` : ''}
   <div class="card" style="margin-top:14px"><h2>${A('Recently closed', 'المغلقة مؤخرًا')}</h2><div class="scroll"><table><thead><tr><th>${A('Code', 'الرمز')}</th><th>${t('from')}</th><th>${t('to')}</th><th>${t('dispatched')}</th><th>${A('Confirmed', 'تأكيد')}</th><th>${t('status')}</th></tr></thead><tbody>${j.recent.map((x) => `<tr><td>${esc(x.code)}</td><td>${esc(x.from_name)}</td><td>${esc(x.to_name)}</td><td class="small">${esc((x.dispatched_at || '').replace('T', ' ').slice(0, 16))}</td><td class="small">${esc((x.received_at || '').replace('T', ' ').slice(0, 16))}</td><td>${statusPill(x.status)}</td></tr>`).join('')}</tbody></table></div></div>`;
@@ -93,6 +95,8 @@ export async function transfers(main) {
     try { await api('/api/transfers', { body: { from_loc: $('#tfrom').value, to_loc: $('#tto').value, urgent: $('#turgent').checked, lines } }); toast(t('done')); ctx.route(); } catch (e) { toast(e.message); } }; }
   $('#find').onclick = async () => { try { const r = await api(`/api/transfers/code/${encodeURIComponent($('#code').value.trim().toUpperCase())}`); main.querySelector(`[data-tr="${r.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast(A('Found', 'تم العثور عليه')); } catch (e) { toast(e.message); } };
   main.querySelectorAll('[data-tr]').forEach((b) => b.onclick = () => transferAction(j.open.find((x) => x.id === b.dataset.tr), b.dataset.a));
+  bindTransferExtras(main);
+  const tp = document.createElement('div'); main.querySelector('.grid')?.before(tp); planCard(tp);
 }
 
 export async function production(main) {

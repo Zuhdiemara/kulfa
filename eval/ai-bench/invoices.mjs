@@ -25,7 +25,10 @@ let model = null, routedOk = 0, needReview = 0, failures = 0;
 for (const f of files) {
   const truth = JSON.parse(readFileSync(fileURLToPath(new URL(f.replace('.png', '.json'), dir)), 'utf8'));
   const b64 = readFileSync(fileURLToPath(new URL(f, dir))).toString('base64');
-  const t0 = Date.now(), r = await c.call('/api/ai/bench/read', { mime: 'image/png', b64 });
+  const t0 = Date.now();
+  let r = await c.call('/api/ai/bench/read', { mime: 'image/png', b64 });
+  // A free-tier rate limit is not a reading failure: wait for the window to reset and try again (twice at most).
+  for (let k = 0; k < 2 && !r.ex; k++) { await new Promise((ok) => setTimeout(ok, 35000)); r = await c.call('/api/ai/bench/read', { mime: 'image/png', b64 }); }
   const ex = r.ex, s = { fields: 0, right: 0, empty: 0, wrong_flagged: 0, wrong_confident: 0 };
   if (!ex) { failures++; console.log(`${f}: no reading (${JSON.stringify(r.attempts)})`); if (failures >= 3 && rows.every((x) => !x.got)) { console.log('The vision model is not answering (check the daily AI allowance); stopping without saving.'); process.exit(1); } }
   model = r.attempts?.find((a) => a.model)?.model || model;
@@ -42,6 +45,7 @@ for (const f of files) {
   for (const k in total) total[k] += s[k];
   const g = (byKind[truth.kind] ||= { invoices: 0, fields: 0, right: 0, wrong_confident: 0 }); g.invoices++; g.fields += s.fields; g.right += s.right; g.wrong_confident += s.wrong_confident;
   rows.push({ file: f, kind: truth.kind, photo: truth.photo, ...s, quality: q, review, signals, ms: Date.now() - t0, got: ex });
+  if (process.env.PACE_MS) await new Promise((ok) => setTimeout(ok, Number(process.env.PACE_MS))); // free-tier rate limits
   console.log(`${f}: ${s.right}/${s.fields} right, ${s.wrong_confident} wrong-confident, quality ${q}, flags [${signals.join(' ')}]${review ? ' → review' : ''} (${Date.now() - t0} ms)`);
 }
 const pct = (a, b) => (b ? +(a / b * 100).toFixed(1) : null);

@@ -1,0 +1,1924 @@
+{
+ "at": "2026-11-25T09:30:59.974Z",
+ "summary": {
+  "model": "qwen/qwen3.8-27b",
+  "invoices": 20,
+  "failures": 0,
+  "field_accuracy": 93.6,
+  "left_empty": 0,
+  "wrong_but_flagged": 0,
+  "wrong_and_confident": 6.4,
+  "invoices_fully_right": "13/20",
+  "routing_correct": "17/20",
+  "readings_with_errors": 7,
+  "errors_flagged_for_review": 4,
+  "correct_readings_flagged_anyway": "4/13",
+  "by_kind": {
+   "printed_en": {
+    "invoices": 5,
+    "field_accuracy": 98.8,
+    "wrong_and_confident": 1.2
+   },
+   "printed_ar": {
+    "invoices": 5,
+    "field_accuracy": 98.5,
+    "wrong_and_confident": 1.5
+   },
+   "handwritten_en": {
+    "invoices": 5,
+    "field_accuracy": 100,
+    "wrong_and_confident": 0
+   },
+   "handwritten_ar": {
+    "invoices": 5,
+    "field_accuracy": 78.2,
+    "wrong_and_confident": 21.8
+   }
+  },
+  "errors_flagged_before_approval": "3/7"
+ },
+ "rows": [
+  {
+   "file": "inv-01-printed_en.png",
+   "kind": "printed_en",
+   "photo": false,
+   "fields": 26,
+   "right": 26,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 0,
+   "quality": 1,
+   "review": false,
+   "signals": [
+    "price_change"
+   ],
+   "ms": 39009,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "Wadi Dairy",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "DAI-21055",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-19",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 3679.43,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 551.91,
+     "confidence": 1
+    },
+    "total": {
+     "value": 4231.34,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "CHEDDAR SLICES 1KG",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 8,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "kg",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 39.2,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 313.6,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "MOZZARELLA 2KG BLOCK",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 3,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 379.17,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 1137.51,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "COOKING CREAM 1L X12",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 9,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 195.8,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 1762.2,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "MOZZ BLOCK 2KG X6",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 1,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 391.06,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 391.06,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "FRESH MILK 2L",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 6,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "btl",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 12.51,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 75.06,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": true
+  },
+  {
+   "file": "inv-02-printed_ar-photo.png",
+   "kind": "printed_ar",
+   "photo": true,
+   "fields": 14,
+   "right": 14,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 0,
+   "quality": 1,
+   "review": false,
+   "signals": [],
+   "ms": 39271,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "صندوق للتغليف",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "PAC-85344",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-08",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 1469.27,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 220.39,
+     "confidence": 1
+    },
+    "total": {
+     "value": 1689.66,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "أكواب سفري",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 2,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 364.42,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 728.84,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "علب برجر",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 3,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 246.81,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 740.43,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": false
+  },
+  {
+   "file": "inv-03-handwritten_en.png",
+   "kind": "handwritten_en",
+   "photo": false,
+   "fields": 10,
+   "right": 10,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 0,
+   "quality": 1,
+   "review": false,
+   "signals": [],
+   "ms": 38541,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "Najd Meats",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "MEA-60162",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-22",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 246.84,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 37.03,
+     "confidence": 1
+    },
+    "total": {
+     "value": 283.87,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "MINCED BEEF 80/20",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 6,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "kg",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 41.14,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 246.84,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": false
+  },
+  {
+   "file": "inv-04-handwritten_ar-photo.png",
+   "kind": "handwritten_ar",
+   "photo": true,
+   "fields": 14,
+   "right": 11,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 3,
+   "quality": 0.98,
+   "review": true,
+   "signals": [],
+   "ms": 2351,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "صندوق للتغليف",
+     "confidence": 0.95
+    },
+    "invoice_no": {
+     "value": "14939-PAC",
+     "confidence": 0.95
+    },
+    "invoice_date": {
+     "value": "2026-11-01",
+     "confidence": 0.95
+    },
+    "subtotal": {
+     "value": 1178.96,
+     "confidence": 0.95
+    },
+    "vat": {
+     "value": 177.84,
+     "confidence": 0.95
+    },
+    "total": {
+     "value": 1356.78,
+     "confidence": 0.95
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "علب برجر",
+       "confidence": 0.95
+      },
+      "qty": {
+       "value": 2,
+       "confidence": 0.95
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 0.95
+      },
+      "unit_price": {
+       "value": 250.22,
+       "confidence": 0.95
+      },
+      "line_total": {
+       "value": 500.44,
+       "confidence": 0.95
+      }
+     },
+     {
+      "desc": {
+       "value": "أكواب سكري",
+       "confidence": 0.95
+      },
+      "qty": {
+       "value": 2,
+       "confidence": 0.95
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 0.95
+      },
+      "unit_price": {
+       "value": 339.26,
+       "confidence": 0.95
+      },
+      "line_total": {
+       "value": 678.5,
+       "confidence": 0.95
+      }
+     }
+    ]
+   },
+   "flagged": false
+  },
+  {
+   "file": "inv-05-printed_en.png",
+   "kind": "printed_en",
+   "photo": false,
+   "fields": 14,
+   "right": 14,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 0,
+   "quality": 1,
+   "review": false,
+   "signals": [],
+   "ms": 2132,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "Furn Bakery",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "BAK-39931",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-10",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 25.46,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 3.82,
+     "confidence": 1
+    },
+    "total": {
+     "value": 29.28,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "BURGER BUN",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 2,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "pcs",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 0.89,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 1.78,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "SAJ BREAD 10PCS",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 4,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "pack",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 5.92,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 23.68,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": false
+  },
+  {
+   "file": "inv-06-printed_ar.png",
+   "kind": "printed_ar",
+   "photo": false,
+   "fields": 14,
+   "right": 13,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 1,
+   "quality": 1,
+   "review": true,
+   "signals": [
+    "missing_field"
+   ],
+   "ms": 38981,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "مخبز الفن",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "BAK-55444",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-12",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 54.22,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 8.13,
+     "confidence": 1
+    },
+    "total": {
+     "value": 62.35,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "خبز برجر",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 6,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "pcs",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 0.93,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 5.58,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "خبز صاج",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 8,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "pack",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 6.08,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 48.64,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": true
+  },
+  {
+   "file": "inv-07-handwritten_en.png",
+   "kind": "handwritten_en",
+   "photo": false,
+   "fields": 14,
+   "right": 14,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 0,
+   "quality": 1,
+   "review": false,
+   "signals": [],
+   "ms": 38614,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "Sundooq Packaging",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "PAC-81524",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-10",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 844.56,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 126.68,
+     "confidence": 1
+    },
+    "total": {
+     "value": 971.24,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "TAKEAWAY CUP 12OZ X1000",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 1,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 353.04,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 353.04,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "BURGER BOX X500",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 2,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 245.76,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 491.52,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": false
+  },
+  {
+   "file": "inv-08-handwritten_ar-photo.png",
+   "kind": "handwritten_ar",
+   "photo": true,
+   "fields": 26,
+   "right": 17,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 9,
+   "quality": 0.998,
+   "review": false,
+   "signals": [
+    "price_change"
+   ],
+   "ms": 40033,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "ألبان الوادي",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "DAI-10942",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-07",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 6496.97,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 974.55,
+     "confidence": 1
+    },
+    "total": {
+     "value": 7471.52,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "حليب طازج",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 2,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "btl",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 11.95,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 23.9,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "كرمة طح",
+       "confidence": 0.9
+      },
+      "qty": {
+       "value": 8,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 180.5,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 1444,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "زبادي",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 12,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "tub",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 18.79,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 225.48,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "شريح شيدر",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 11,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "kg",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 39.67,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 436.37,
+       "confidence": 0.9
+      }
+     },
+     {
+      "desc": {
+       "value": "MOZZARELLA 2KG BLOCK",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 11,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 394.2,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 4336.2,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": true
+  },
+  {
+   "file": "inv-09-printed_en-photo.png",
+   "kind": "printed_en",
+   "photo": true,
+   "fields": 22,
+   "right": 22,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 0,
+   "quality": 1,
+   "review": false,
+   "signals": [
+    "price_change"
+   ],
+   "ms": 39573,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "Wadi Dairy",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "DAI-33964",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-16",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 7035,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 1055.25,
+     "confidence": 1
+    },
+    "total": {
+     "value": 8090.25,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "YOGHURT 2KG",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 11,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "tub",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 18.25,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 200.75,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "MOZZARELLA 2KG BLOCK",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 12,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 365.61,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 4387.32,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "FRESH MILK 2L",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 11,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "btl",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 11.63,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 127.93,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "COOKING CREAM 1L X12",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 12,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 193.25,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 2319,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": true
+  },
+  {
+   "file": "inv-10-printed_ar-photo.png",
+   "kind": "printed_ar",
+   "photo": true,
+   "fields": 10,
+   "right": 10,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 0,
+   "quality": 1,
+   "review": false,
+   "signals": [],
+   "ms": 38454,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "لحوم نجد",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "MEA-74266",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-17",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 43.13,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 6.47,
+     "confidence": 1
+    },
+    "total": {
+     "value": 49.6,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "لحم بقري مفروم",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 1,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "kg",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 43.13,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 43.13,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": false
+  },
+  {
+   "file": "inv-11-handwritten_en-photo.png",
+   "kind": "handwritten_en",
+   "photo": true,
+   "fields": 14,
+   "right": 14,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 0,
+   "quality": 1,
+   "review": false,
+   "signals": [],
+   "ms": 2481,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "Wadi Dairy",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "DAI-45846",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-21",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 4987.32,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 748.1,
+     "confidence": 1
+    },
+    "total": {
+     "value": 5735.42,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "MOZZ BLOCK 2KG X6",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 10,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 380.91,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 3809.1,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "MOZZARELLA 2KG BLOCK",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 3,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 392.74,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 1178.22,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": false
+  },
+  {
+   "file": "inv-12-handwritten_ar-photo.png",
+   "kind": "handwritten_ar",
+   "photo": true,
+   "fields": 10,
+   "right": 9,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 1,
+   "quality": 0.991,
+   "review": true,
+   "signals": [
+    "missing_field"
+   ],
+   "ms": 38467,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "رواجين اخصاء",
+     "confidence": 0.95
+    },
+    "invoice_no": {
+     "value": "POU-76139",
+     "confidence": 0.98
+    },
+    "invoice_date": {
+     "value": "2026-11-15",
+     "confidence": 0.98
+    },
+    "subtotal": {
+     "value": 165.48,
+     "confidence": 0.98
+    },
+    "vat": {
+     "value": 24.82,
+     "confidence": 0.98
+    },
+    "total": {
+     "value": 190.3,
+     "confidence": 0.98
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "صدور دجاج",
+       "confidence": 0.95
+      },
+      "qty": {
+       "value": 7,
+       "confidence": 0.98
+      },
+      "unit": {
+       "value": "kg",
+       "confidence": 0.98
+      },
+      "unit_price": {
+       "value": 23.64,
+       "confidence": 0.98
+      },
+      "line_total": {
+       "value": 165.48,
+       "confidence": 0.98
+      }
+     }
+    ]
+   },
+   "flagged": true
+  },
+  {
+   "file": "inv-13-printed_en.png",
+   "kind": "printed_en",
+   "photo": false,
+   "fields": 10,
+   "right": 10,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 0,
+   "quality": 1,
+   "review": true,
+   "signals": [
+    "price_change"
+   ],
+   "ms": 37971,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "Sahra Poultry",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "POU-66916",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-23",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 100.68,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 15.1,
+     "confidence": 1
+    },
+    "total": {
+     "value": 115.78,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "CHICKEN BREAST FILLET",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 4,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "kg",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 25.17,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 100.68,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": true
+  },
+  {
+   "file": "inv-14-printed_ar-photo.png",
+   "kind": "printed_ar",
+   "photo": true,
+   "fields": 14,
+   "right": 14,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 0,
+   "quality": 1,
+   "review": false,
+   "signals": [],
+   "ms": 3310,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "صندوق للتغليف",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "PAC-53386",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-22",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 863.49,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 129.52,
+     "confidence": 1
+    },
+    "total": {
+     "value": 993.01,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "أكواب سفري",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 1,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 349.91,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 349.91,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "علب برجر",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 2,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 256.79,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 513.58,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": false
+  },
+  {
+   "file": "inv-15-handwritten_en-photo.png",
+   "kind": "handwritten_en",
+   "photo": true,
+   "fields": 14,
+   "right": 14,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 0,
+   "quality": 1,
+   "review": true,
+   "signals": [
+    "price_change"
+   ],
+   "ms": 2443,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "Qasr Dry Goods",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "DRY-17224",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-04",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 1492.55,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 223.88,
+     "confidence": 1
+    },
+    "total": {
+     "value": 1716.43,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "FLOUR NO.1 45KG",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 8,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "bag",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 147.23,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 1177.84,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "PENNE 5KG",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 11,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "bag",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 28.61,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 314.71,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": true
+  },
+  {
+   "file": "inv-16-handwritten_ar-photo.png",
+   "kind": "handwritten_ar",
+   "photo": true,
+   "fields": 14,
+   "right": 12,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 2,
+   "quality": 0.98,
+   "review": false,
+   "signals": [],
+   "ms": 39250,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "ألبان الوادي",
+     "confidence": 0.95
+    },
+    "invoice_no": {
+     "value": "DAI-15506",
+     "confidence": 0.95
+    },
+    "invoice_date": {
+     "value": "2026-11-10",
+     "confidence": 0.95
+    },
+    "subtotal": {
+     "value": 4972.44,
+     "confidence": 0.95
+    },
+    "vat": {
+     "value": 745.87,
+     "confidence": 0.95
+    },
+    "total": {
+     "value": 5718.31,
+     "confidence": 0.95
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "كرمة طح",
+       "confidence": 0.9
+      },
+      "qty": {
+       "value": 6,
+       "confidence": 0.95
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 0.95
+      },
+      "unit_price": {
+       "value": 195.34,
+       "confidence": 0.95
+      },
+      "line_total": {
+       "value": 1172.04,
+       "confidence": 0.95
+      }
+     },
+     {
+      "desc": {
+       "value": "جبين موزاريلا ٢ كغم",
+       "confidence": 0.9
+      },
+      "qty": {
+       "value": 10,
+       "confidence": 0.95
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 0.95
+      },
+      "unit_price": {
+       "value": 380.04,
+       "confidence": 0.95
+      },
+      "line_total": {
+       "value": 3800.4,
+       "confidence": 0.95
+      }
+     }
+    ]
+   },
+   "flagged": false
+  },
+  {
+   "file": "inv-17-printed_en-photo.png",
+   "kind": "printed_en",
+   "photo": true,
+   "fields": 14,
+   "right": 13,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 1,
+   "quality": 1,
+   "review": true,
+   "signals": [],
+   "ms": 2571,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "Sundoog Packaging",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "PAC-17027",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-04",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 926.13,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 138.92,
+     "confidence": 1
+    },
+    "total": {
+     "value": 1065.05,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "TAKEAWAY CUP 12OZ X1000",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 2,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 336.78,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 673.56,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "BURGER BOX X500",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 1,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 252.57,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 252.57,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": false
+  },
+  {
+   "file": "inv-18-printed_ar-photo.png",
+   "kind": "printed_ar",
+   "photo": true,
+   "fields": 14,
+   "right": 14,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 0,
+   "quality": 1,
+   "review": false,
+   "signals": [],
+   "ms": 1982,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "مخبز الفرن",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "BAK-10553",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-01",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 73.4,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 11.01,
+     "confidence": 1
+    },
+    "total": {
+     "value": 84.41,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "خبز صاج",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 12,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "pack",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 5.75,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 69,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "خبز برجر",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 5,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "pcs",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 0.88,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 4.4,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": false
+  },
+  {
+   "file": "inv-19-handwritten_en.png",
+   "kind": "handwritten_en",
+   "photo": false,
+   "fields": 14,
+   "right": 14,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 0,
+   "quality": 1,
+   "review": false,
+   "signals": [],
+   "ms": 2292,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "Wadi Dairy",
+     "confidence": 1
+    },
+    "invoice_no": {
+     "value": "DAI-61067",
+     "confidence": 1
+    },
+    "invoice_date": {
+     "value": "2026-11-12",
+     "confidence": 1
+    },
+    "subtotal": {
+     "value": 4566.52,
+     "confidence": 1
+    },
+    "vat": {
+     "value": 684.98,
+     "confidence": 1
+    },
+    "total": {
+     "value": 5251.5,
+     "confidence": 1
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "MOZZ BLOCK 2KG X6",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 7,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 378.16,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 2647.12,
+       "confidence": 1
+      }
+     },
+     {
+      "desc": {
+       "value": "MOZZARELLA 2KG BLOCK",
+       "confidence": 1
+      },
+      "qty": {
+       "value": 5,
+       "confidence": 1
+      },
+      "unit": {
+       "value": "ctn",
+       "confidence": 1
+      },
+      "unit_price": {
+       "value": 383.88,
+       "confidence": 1
+      },
+      "line_total": {
+       "value": 1919.4,
+       "confidence": 1
+      }
+     }
+    ]
+   },
+   "flagged": false
+  },
+  {
+   "file": "inv-20-handwritten_ar.png",
+   "kind": "handwritten_ar",
+   "photo": false,
+   "fields": 14,
+   "right": 12,
+   "empty": 0,
+   "wrong_flagged": 0,
+   "wrong_confident": 2,
+   "quality": 0.97,
+   "review": false,
+   "signals": [],
+   "ms": 39077,
+   "got": {
+    "adapter": "vision",
+    "model": "qwen/qwen3.8-27b",
+    "supplier_name": {
+     "value": "مخبز الفرن",
+     "confidence": 0.95
+    },
+    "invoice_no": {
+     "value": "BAK-8467",
+     "confidence": 0.95
+    },
+    "invoice_date": {
+     "value": "2026-11-12",
+     "confidence": 0.95
+    },
+    "subtotal": {
+     "value": 81.75,
+     "confidence": 0.95
+    },
+    "vat": {
+     "value": 12.26,
+     "confidence": 0.95
+    },
+    "total": {
+     "value": 94.01,
+     "confidence": 0.95
+    },
+    "lines": [
+     {
+      "desc": {
+       "value": "خبز بربر",
+       "confidence": 0.9
+      },
+      "qty": {
+       "value": 11,
+       "confidence": 0.9
+      },
+      "unit": {
+       "value": "pcs",
+       "confidence": 0.9
+      },
+      "unit_price": {
+       "value": 0.93,
+       "confidence": 0.9
+      },
+      "line_total": {
+       "value": 10.23,
+       "confidence": 0.9
+      }
+     },
+     {
+      "desc": {
+       "value": "خبز صاج",
+       "confidence": 0.9
+      },
+      "qty": {
+       "value": 12,
+       "confidence": 0.9
+      },
+      "unit": {
+       "value": "pack",
+       "confidence": 0.9
+      },
+      "unit_price": {
+       "value": 5.96,
+       "confidence": 0.9
+      },
+      "line_total": {
+       "value": 71.52,
+       "confidence": 0.9
+      }
+     }
+    ]
+   },
+   "flagged": false
+  }
+ ]
+}

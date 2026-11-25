@@ -21,7 +21,8 @@ for (let n = FIRST; n < FIRST + N; n++) {
   rows.push({ ...r, ms: Date.now() - t0 });
   add(agg.ai, r.ai_score); add(agg.ai_unguarded, r.ai_unguarded_score); add(agg.rules_all, r.rules_score); add(agg.rules_moderate_up, r.rules_strong_score);
   const f = (xs) => xs.map((x) => x.cause + (x.item_id ? ':' + x.item_id : '')).join(' ');
-  console.log(`case ${n} ${r.loc} truth[${f(r.truth)}] ai[${f(r.ai)}] ${Date.now() - t0}ms`);
+  console.log(`case ${n} ${r.loc} truth[${f(r.truth)}] ai[${f(r.ai)}] ${r.model} ${Date.now() - t0}ms`);
+  if (process.env.PACE_MS) await new Promise((ok) => setTimeout(ok, Number(process.env.PACE_MS))); // free-tier rate limits
 }
 const rate = (a) => ({ cases: a.cases, recall_cause: a.truth ? +(a.cause_hit / a.truth * 100).toFixed(1) : null, recall_cause_and_item: a.truth ? +(a.exact_hit / a.truth * 100).toFixed(1) : null,
   precision_cause: a.claimed ? +((a.claimed - a.false_causes) / a.claimed * 100).toFixed(1) : null, top1_correct: a.cases ? +(a.top1 / a.cases * 100).toFixed(1) : null });

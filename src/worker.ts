@@ -32,6 +32,7 @@ import { usersRoutes } from './routes/users.ts';
 import { saasRoutes } from './routes/saas.ts';
 import { insightsRoutes } from './routes/insights.ts';
 import { opsRoutes } from './routes/ops.ts';
+import { replenishRoutes } from './routes/replenish.ts';
 import { alertable, opsStatus } from './ops.ts';
 import { supplierRoutes } from './supplierlink.ts';
 import { idempotent, purgeReceipts } from './idempotency.ts';
@@ -44,7 +45,7 @@ export { uploadMime };
 
 /** Computations in progress in this isolate, by company, cache key and data version (single flight). */
 const INFLIGHT = new Map<string, Promise<string | null>>();
-const ROUTES: Route[] = [closeRoutes, procurementRoutes, usersRoutes, saasRoutes, insightsRoutes, opsRoutes, sessionRoutes, dashboardsRoutes, invoicesRoutes, masterRoutes, transfersRoutes, operationsRoutes, countsRoutes, recipesRoutes, purchasingRoutes, assistantRoutes, autopilotRoutes, aiRoutes, settingsRoutes];
+const ROUTES: Route[] = [replenishRoutes, closeRoutes, procurementRoutes, usersRoutes, saasRoutes, insightsRoutes, opsRoutes, sessionRoutes, dashboardsRoutes, invoicesRoutes, masterRoutes, transfersRoutes, operationsRoutes, countsRoutes, recipesRoutes, purchasingRoutes, assistantRoutes, autopilotRoutes, aiRoutes, settingsRoutes];
 
 export default {
   async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {

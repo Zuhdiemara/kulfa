@@ -90,7 +90,7 @@ export function capabilityReport(env: LlmEnv & { VISION_CHAIN?: string }, cap: C
 }
 export function modelFor(env: LlmEnv & { GROQ_VISION_MODEL?: string; AI_VISION_MODEL?: string }, id: string, cap: Capability): string | null {
   const m: Record<string, Partial<Record<Capability, string | undefined>>> = {
-    groq: { llm: env.GROQ_MODEL || 'openai/gpt-oss-120b', vision: env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct', speech: 'whisper-large-v3-turbo' },
+    groq: { llm: env.GROQ_MODEL || 'openai/gpt-oss-120b', vision: env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b', speech: 'whisper-large-v3-turbo' },
     'workers-ai': { llm: env.AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', vision: env.AI_VISION_MODEL || '@cf/meta/llama-4-scout-17b-16e-instruct', speech: '@cf/openai/whisper-large-v3-turbo', embed: '@cf/baai/bge-m3' },
     openai: { llm: env.OPENAI_MODEL || 'gpt-5-mini', vision: env.OPENAI_VISION_MODEL || env.OPENAI_MODEL || 'gpt-5-mini', speech: env.OPENAI_STT_MODEL || 'gpt-4o-mini-transcribe', embed: env.OPENAI_EMBED_MODEL || 'text-embedding-3-small' },
     'azure-openai': { llm: env.AZURE_OPENAI_DEPLOYMENT, vision: env.AZURE_OPENAI_DEPLOYMENT },
