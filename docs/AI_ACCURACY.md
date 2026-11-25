@@ -25,6 +25,8 @@ and item matching) with `@cf/baai/bge-m3` embeddings. Runs of 24–25 November 2
 
 Development set (cases 0–19, Workers AI Llama 3.3 70B): 85% of causes found, 89% precision, against rules 67% / 57%.
 
+Rerun of the same 40 test cases on 25 November after two changes (a larger output allowance, because the reasoning model sometimes ran out of room and returned nothing, and a check-wording rule): 97.1% of causes found, 93.1% with the right item, 100% precision. Because the test set had then been run once before, the first-run figures above remain the ones quoted.
+
 **What the misses were.** Diagnosis: every missed cause was a supplier price rise whose effect on food cost was tiny
 (0.02 points for milk or flour); the model judged it immaterial. In the full system price rises are never missed:
 the rules raise a price alert on every invoice above the threshold. Invoices: of 7 readings with an error, 4 were

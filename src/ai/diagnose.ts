@@ -76,7 +76,7 @@ Rules:
 - For an item used above its recipes, compare over_pct with other_branch_over_pct: if BOTH are 8% or more, the cause is recipe_wrong; if only this branch is, it is local_overuse.
 - price_rise needs the item in price_changes with a positive change_pct.
 - Give at most 6 findings, most likely first. confidence is 0 to 1.
-- evidence: one short sentence quoting numbers from the evidence. check: one short sentence on how a manager confirms it.
+- evidence: one short sentence quoting numbers from the evidence. check: one short instruction starting with a verb (for example "Weigh five portions at the pass this week"); never say that anything was already checked, confirmed or reported.
 Reply with JSON only: {"findings":[{"cause":"...","item_id":"..."|null,"confidence":0.0,"evidence":"...","check":"..."}]}`;
 
 /** Numbers quoted by the model must appear in the evidence (allowing rounding), or the sentence is marked unverified. */
@@ -109,7 +109,10 @@ export function validateFindings(raw: any, pack: ReturnType<typeof evidencePack>
       excess_voids: pack.voids_median_all_cashiers_sar > 0 && maxVoid >= 2 * pack.voids_median_all_cashiers_sar,
     };
     if (guard && !backed[cause]) continue;
-    const evidence = plainWords(String(f.evidence || '')).slice(0, 300), check = plainWords(String(f.check || '')).slice(0, 300);
+    const evidence = plainWords(String(f.evidence || '')).slice(0, 300);
+    // Guardrail: a check is an instruction; a claim that something was already confirmed is invented, so it is replaced.
+    const said = plainWords(String(f.check || '')).slice(0, 300);
+    const check = !said || /\b(confirmed|noted|reported|observed|verified|acknowledged|admitted|found that)\b/i.test(said) ? CHECK[cause] : said;
     out.push({ cause, item_id: item, confidence: Math.max(0, Math.min(1, Number(f.confidence) || 0.5)), evidence, check, verified: numbersBacked(evidence, pack) });
   }
   return out.sort((a, b) => b.confidence - a.confidence).slice(0, 8);
@@ -119,6 +122,16 @@ export function validateFindings(raw: any, pack: ReturnType<typeof evidencePack>
 const WORDS: [RegExp, string][] = [[/other_branch_over_pct/g, 'the other branch'], [/over_pct/g, 'over the recipes'], [/variance_sar/g, 'variance SAR'], [/recorded_waste_sar/g, 'recorded waste SAR'],
   [/change_pct/g, 'price change'], [/voids_median_all_cashiers_sar/g, 'the typical cashier'], [/voids_by_cashier_sar/g, 'voids'], [/dishes_without_recipe/g, 'dishes without a recipe'], [/short_deliveries/g, 'short deliveries'], [/similar_item_codes/g, 'similar item codes'], [/_/g, ' ']];
 export const plainWords = (t: string) => WORDS.reduce((s, [re, w]) => s.replace(re, w), t);
+
+const CHECK: Record<Cause, string> = {
+  local_overuse: 'Weigh five portions at the pass this week and spot-count the item daily for three days.',
+  recipe_wrong: 'Re-test the recipe standard with the head chef: weigh what a portion really uses, then update the recipe version.',
+  price_rise: 'Compare the new price with the supplier\'s last invoices and a second supplier\'s quote.',
+  duplicate_code: 'Open the merge proposal for the two codes and approve it if they are the same product.',
+  missing_recipe: 'Add a recipe for each event or party menu, dated from when it was first sold.',
+  transfer_shortage: 'Confirm what arrived with the branch and close the transfer short, or record the missing quantity.',
+  excess_voids: 'Review that cashier\'s voids with the branch manager against the shift reports.',
+};
 
 const TITLE: Record<Cause, (n: string) => string> = {
   local_overuse: (n) => `${n}: used above its recipes at this branch only`, recipe_wrong: (n) => `${n}: above its recipes at every branch, so the recipe standard may be wrong`,
