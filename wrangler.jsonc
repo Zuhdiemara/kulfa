@@ -22,7 +22,7 @@
     "GROQ_MODEL": "openai/gpt-oss-120b",
     "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "VISION_CHAIN": "groq,workers-ai",
-    "GROQ_VISION_MODEL": "meta-llama/llama-4-scout-17b-16e-instruct",
+    "GROQ_VISION_MODEL": "qwen/qwen3.8-27b",
     "AI_VISION_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct",
     "AI_DAILY_CAP": "150",
     "DEMO_RETENTION_HOURS": "48"
@@ -53,7 +53,7 @@
         "AI_DAILY_CAP": "3000",
         "GROQ_MODEL": "openai/gpt-oss-120b",
         "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-        "GROQ_VISION_MODEL": "meta-llama/llama-4-scout-17b-16e-instruct",
+        "GROQ_VISION_MODEL": "qwen/qwen3.8-27b",
         "AI_VISION_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct",
         "DEMO_RETENTION_HOURS": "48",
         "EVENTS": "invoice.approved,transfer.received,alert.created,policy.changed"
@@ -83,7 +83,7 @@
         "AI_DAILY_CAP": "10000",
         "GROQ_MODEL": "openai/gpt-oss-120b",
         "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-        "GROQ_VISION_MODEL": "meta-llama/llama-4-scout-17b-16e-instruct",
+        "GROQ_VISION_MODEL": "qwen/qwen3.8-27b",
         "AI_VISION_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct",
         "DEMO_RETENTION_HOURS": "48",
         "SESSION_HOURS": "8",
