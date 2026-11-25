@@ -40,7 +40,8 @@ export function readCardRules(d: Data, text: string): RecipeDraft {
   return finish(d, { dish, menu_item_id: null, portions, lines: out, by: 'rules', warnings: [] });
 }
 function finish(d: Data, r: RecipeDraft): RecipeDraft {
-  const best = r.dish ? d.menu.map((m) => ({ m, s: Math.max(similarity(toEnglishWords(r.dish!), m.name_en), similarity(r.dish!, m.name_ar)) })).sort((a, b) => b.s - a.s)[0] : null;
+  const name = r.dish ? r.dish.replace(/\(.*?\)/g, '').trim() : null; // notes in brackets are not part of the name
+  const best = name ? d.menu.map((m) => ({ m, s: Math.max(similarity(toEnglishWords(name), m.name_en), similarity(name, m.name_ar)) })).sort((a, b) => b.s - a.s)[0] : null;
   r.menu_item_id = best && best.s >= 0.45 ? best.m.id : null;
   if (!r.menu_item_id) r.warnings.push('The dish is not on the menu yet: add the menu item in the POS first, or choose an existing one.');
   if (r.lines.some((l) => !l.item_id || l.qty_base == null)) r.warnings.push('Some lines need a person: an item or a quantity could not be read.');
@@ -60,7 +61,10 @@ export async function readCard(env: VisionEnv & { AI_OFF?: boolean }, d: Data, i
       const qty = typeof l.qty === 'number' && isFinite(l.qty) && l.qty >= 0 ? l.qty : null;
       return mapLine(d, String(l.ingredient || l.text || '').slice(0, 120), qty, typeof l.unit === 'string' ? l.unit : null, portions, typeof l.confidence === 'number' ? Math.max(0, Math.min(1, l.confidence)) : 0.7);
     });
-    return finish(d, { dish: typeof raw.dish === 'string' ? raw.dish.slice(0, 120) : null, menu_item_id: null, portions, lines, by, warnings: [] });
+    const draft = finish(d, { dish: typeof raw.dish === 'string' ? raw.dish.slice(0, 120) : null, menu_item_id: null, portions, lines, by, warnings: [] });
+    // Guardrail: when the model's dish name does not match the menu, the card's own first line is tried (typed cards).
+    if (!draft.menu_item_id && input.text) { const rules = readCardRules(d, input.text); if (rules.menu_item_id) { draft.menu_item_id = rules.menu_item_id; draft.warnings = draft.warnings.filter((w) => !w.startsWith('The dish is not on the menu')); } }
+    return draft;
   }
   if (input.text) return readCardRules(d, input.text);
   return { dish: null, menu_item_id: null, portions: 1, lines: [], by: 'none', warnings: ['No reader was available for the photo. Type the card instead.'] };
