@@ -126,7 +126,7 @@ const groq = (env: LlmEnv & { GROQ_VISION_MODEL?: string }, fast = false): Chat 
     for (const model of models) {
       const res = await F(env)('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ model, messages: userWithImage(messages, image), temperature: image ? 0 : 0.1, max_tokens: image ? 1500 : 600, ...(image ? {} : { reasoning_effort: 'low' }), ...(json ? { response_format: { type: 'json_object' } } : {}) }),
+        body: JSON.stringify({ model, messages: userWithImage(messages, image), temperature: image ? 0 : 0.1, max_tokens: image ? 1500 : 1500, ...(image ? {} : { reasoning_effort: 'low' }), ...(json ? { response_format: { type: 'json_object' } } : {}) }),
       }).catch(() => null);
       if (!res?.ok) { console.error(JSON.stringify({ at: 'llm', provider: 'groq', key: i + 1, model, status: res?.status ?? 'network' })); if (res?.status === 401 || res?.status === 429) break; continue; }
       const j = await res.json(), t = text(j);
@@ -139,7 +139,7 @@ const groq = (env: LlmEnv & { GROQ_VISION_MODEL?: string }, fast = false): Chat 
 const workersAi = (env: LlmEnv & { AI_VISION_MODEL?: string }): Chat | null => !env.AI ? null : async (messages, _json, image) => {
   const model = modelFor(env, 'workers-ai', image ? 'vision' : 'llm')!;
   try {
-    const out: any = await env.AI!.run(model as any, { messages: userWithImage(messages, image), max_tokens: image ? 1500 : 600, temperature: image ? 0 : 0.1 } as any);
+    const out: any = await env.AI!.run(model as any, { messages: userWithImage(messages, image), max_tokens: image ? 1500 : 1500, temperature: image ? 0 : 0.1 } as any);
     const t = typeof out?.response === 'string' ? out.response : out?.response ? JSON.stringify(out.response) : '';
     return t.trim() ? { text: t, model, provider: 'workers-ai', usage: usageOf(out) } : null;
   } catch (e) { console.error(JSON.stringify({ at: 'llm', provider: 'workers-ai', error: String(e) })); return null; }
@@ -208,6 +208,10 @@ export function complete(env: LlmEnv, opts: { fast?: boolean } = {}) {
   };
 }
 
+/** A copy of an env with a few settings changed. The env reaching routes inherits its bindings through its prototype
+ *  (see withMeter), so a spread `{ ...env }` would silently drop keys, chains and the AI binding. */
+export const envWith = <E extends object>(env: E, extra: Record<string, unknown>): E => Object.assign(Object.create(env), extra);
+
 /** First JSON object in a model reply (models sometimes wrap it in prose or a code fence). */
 export function firstJson(text: string): any {
   const m = text.match(/\{[\s\S]*\}/);
@@ -217,7 +221,7 @@ export function firstJson(text: string): any {
 /** Vision extraction through VISION_CHAIN. Returns the raw JSON text and the model that produced it. */
 export interface VisionEnv extends LlmEnv { VISION_CHAIN?: string; GROQ_VISION_MODEL?: string; AI_VISION_MODEL?: string }
 export async function vision(env: VisionEnv, prompt: string, mime: string, b64: string, f?: typeof fetch): Promise<Completion | null> {
-  const e = f ? { ...env, FETCH: f } : env, all = adapters(e), t0 = Date.now();
+  const e = f ? envWith(env, { FETCH: f }) : env, all = adapters(e), t0 = Date.now();
   for (const id of chain(e, 'vision')) {
     const r = await all[id]?.([{ role: 'user', content: prompt }], true, { mime, b64 }).catch(() => null);
     if (r) { meter(e, 'vision', r, prompt.length, t0, true); return r; }
@@ -228,7 +232,7 @@ export async function vision(env: VisionEnv, prompt: string, mime: string, b64: 
 
 /** Speech to text through SPEECH_CHAIN. Null when no provider is available. */
 export async function transcribe(env: LlmEnv, audio: Blob, f?: typeof fetch): Promise<Completion | null> {
-  const e = f ? { ...env, FETCH: f } : env, t0 = Date.now();
+  const e = f ? envWith(env, { FETCH: f }) : env, t0 = Date.now();
   for (const id of chain(e, 'speech')) {
     const r = await stt(e, id, audio).catch(() => null);
     // Speech is billed by audio length: the meter's input field carries the audio seconds (≈ 16 kB a second of webm/opus).

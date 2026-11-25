@@ -109,11 +109,16 @@ export function validateFindings(raw: any, pack: ReturnType<typeof evidencePack>
       excess_voids: pack.voids_median_all_cashiers_sar > 0 && maxVoid >= 2 * pack.voids_median_all_cashiers_sar,
     };
     if (guard && !backed[cause]) continue;
-    const evidence = String(f.evidence || '').slice(0, 300), check = String(f.check || '').slice(0, 300);
+    const evidence = plainWords(String(f.evidence || '')).slice(0, 300), check = plainWords(String(f.check || '')).slice(0, 300);
     out.push({ cause, item_id: item, confidence: Math.max(0, Math.min(1, Number(f.confidence) || 0.5)), evidence, check, verified: numbersBacked(evidence, pack) });
   }
-  return out.sort((a, b) => b.confidence - a.confidence).slice(0, 6);
+  return out.sort((a, b) => b.confidence - a.confidence).slice(0, 8);
 }
+
+/** The model sometimes quotes the evidence's field names; people read plain words. */
+const WORDS: [RegExp, string][] = [[/other_branch_over_pct/g, 'the other branch'], [/over_pct/g, 'over the recipes'], [/variance_sar/g, 'variance SAR'], [/recorded_waste_sar/g, 'recorded waste SAR'],
+  [/change_pct/g, 'price change'], [/voids_median_all_cashiers_sar/g, 'the typical cashier'], [/voids_by_cashier_sar/g, 'voids'], [/dishes_without_recipe/g, 'dishes without a recipe'], [/short_deliveries/g, 'short deliveries'], [/similar_item_codes/g, 'similar item codes'], [/_/g, ' ']];
+export const plainWords = (t: string) => WORDS.reduce((s, [re, w]) => s.replace(re, w), t);
 
 const TITLE: Record<Cause, (n: string) => string> = {
   local_overuse: (n) => `${n}: used above its recipes at this branch only`, recipe_wrong: (n) => `${n}: above its recipes at every branch, so the recipe standard may be wrong`,
