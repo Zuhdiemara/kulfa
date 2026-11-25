@@ -5,12 +5,34 @@ that needs judgement — reading invoices, matching supplier wording to stock it
 Every AI output is checked by rules before anyone acts on it, and a person approves every posting.
 This page records how accurate the AI is, how it was measured, and what the numbers do not show.
 
-All data here is fictional. Models: Cloudflare Workers AI free tier — `@cf/meta/llama-3.3-70b-instruct-fp8-fast`
-(text), `@cf/meta/llama-4-scout-17b-16e-instruct` (vision), `@cf/baai/bge-m3` (embeddings).
+All data here is fictional. Free-tier models were used: Groq `openai/gpt-oss-120b` (diagnosis, test set) and
+`qwen/qwen3.8-27b` (invoice vision); Cloudflare Workers AI `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (development set
+and item matching) with `@cf/baai/bge-m3` embeddings. Runs of 24–25 November 2026.
 
 ## Results
 
-RESULTS_TABLE
+| Task | AI | Rules (same cases) | Cases |
+| --- | --- | --- | --- |
+| Root cause: planted causes found | **91.2%** | 76.5% | 40 held-out (test set) |
+| Root cause: right cause and right item | **84.3%** | 54.9% | same |
+| Root cause: claims that were planted (precision) | **100%** | 64.5% | same |
+| Root cause: top-ranked cause correct | **100%** | 80% | same |
+| Item matching: right item or right "not in catalogue" | **96.7%**, no wrong picks | 53.3% (embeddings alone 51.7%) | 60 hand-labelled |
+| Invoice reading: fields right | **93.6%** | — | 20 generated images |
+| — printed English / printed Arabic | 98.8% / 98.5% | — | 5 + 5 |
+| — handwritten English / handwritten Arabic | 100% / 78.2% | — | 5 + 5 |
+| Invoice reading: wrong and confident | 6.4% of fields (21.8% in handwritten Arabic, 0–1.5% in the others) | — | same |
+
+Development set (cases 0–19, Workers AI Llama 3.3 70B): 85% of causes found, 89% precision, against rules 67% / 57%.
+
+**What the misses were.** Diagnosis: every missed cause was a supplier price rise whose effect on food cost was tiny
+(0.02 points for milk or flour); the model judged it immaterial. In the full system price rises are never missed:
+the rules raise a price alert on every invoice above the threshold. Invoices: of 7 readings with an error, 4 were
+names only (two caught because the supplier did not match, item names go through AI matching), 1 was an invoice
+number, and 2 had wrong amounts, both handwritten Arabic; the price-history check flagged one, the other was
+internally consistent and passed every check. That is why every invoice needs a second person's approval with the
+photo shown beside the fields, and why handwritten Arabic should go to a stronger vision model (escalation is built in:
+`VISION_STRONG_CHAIN`) and be re-measured on the client's own invoices before it is trusted.
 
 ## How it was measured
 
