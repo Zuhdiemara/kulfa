@@ -437,8 +437,19 @@ export function seed(today: string, sc: Scenario = DEFAULT_SCENARIO): Data {
     // Portion checks weighed at the pass (Branch A's pizza cheese is heavy, as its variance suggests).
     portionChecks: sc !== DEFAULT_SCENARIO ? [] : [196, 208, 189, 214, 201, 199, 163, 158, 166].map((g, i) => ({ id: `PC-${i + 1}`, location_id: i < 6 ? 'B1' : 'B2', menu_item_id: 'M-PIZ', item_id: i < 6 ? 'I-MOZ' : 'I-MOZ2', standard_g: 160, measured_g: g, method: 'scale' as const, confidence: 1, at: at(addDays(today, -1 - (i % 5)), '13:30'), by: i < 6 ? 'U-BM1' : 'U-BM2', note: null })),
     today, period_from: from, period_to: to, locations: LOCATIONS, brands: BRANDS, users: USERS, suppliers: SUPPLIERS, items, supplierItems: SUPPLIER_ITEMS, merges: [],
-    prices, menu, recipes, movements, transfers, sales, counts, waste, batches, invoices, orders: [], policy: structuredClone(DEFAULT_POLICY),
+    prices, menu, recipes, movements, transfers, sales, counts, waste, batches, invoices, orders: [], policy: demoPolicy(today),
   };
+}
+
+/** The demo company's policy: the defaults plus fictional finance inputs (fixed costs for break-even) and six months of
+ *  fictional target vs actual history, the kind of baseline the client shares for the diagnostic. */
+function demoPolicy(today: string) {
+  const p = structuredClone(DEFAULT_POLICY);
+  p.fixed_costs = { B1: 96000, B2: 71000 }; p.other_variable_pct = { B1: 12, B2: 12 };
+  const month = (k: number) => { const [y, m] = today.slice(0, 7).split('-').map(Number), t = y * 12 + (m - 1) - k; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; };
+  const actual: Record<string, number[]> = { B1: [36.8, 37.4, 35.9, 36.2, 34.8, 33.9], B2: [30.1, 29.6, 30.4, 29.2, 28.9, 28.6] };
+  p.history = [6, 5, 4, 3, 2, 1].flatMap((k, i) => ['B1', 'B2'].map((loc) => ({ month: month(k), location_id: loc, target_pct: 27, actual_pct: actual[loc][i] })));
+  return p;
 }
 
 const cache = new Map<string, Data>();

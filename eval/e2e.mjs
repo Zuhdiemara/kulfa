@@ -138,7 +138,8 @@ await step('12. Purchase recommendations stay drafts until procurement approves;
 await step('13. Policies: only the cost controller changes them; break-even appears only with approved inputs', async () => {
   await as('U-BM1'); await call('/api/settings', { fixed_costs: { B1: 90000 } }, 403);
   await as('U-CC');
-  ok((await call('/api/cost?loc=B1')).break_even.available === false, 'missing at first');
+  await call('/api/settings', { fixed_costs: { B1: null, B2: null }, other_variable_pct: { B1: null, B2: null } }); // the demo ships fictional values
+  ok((await call('/api/cost?loc=B1')).break_even.available === false, 'missing when finance has not provided them');
   await call('/api/settings', { fixed_costs: { B1: 90000, B2: null }, other_variable_pct: { B1: 18, B2: null } });
   const be = (await call('/api/cost?loc=B1')).break_even;
   ok(be.available && be.break_even_monthly > 0, JSON.stringify(be));
