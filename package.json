@@ -6,10 +6,12 @@
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc -p .",
     "check": "npm run typecheck && npm run typecheck:client && npm test",
+    "check:security": "npm audit --audit-level=high",
+    "check:all": "npm run check && npm run check:security",
     "typecheck:client": "tsc --noEmit --allowJs --checkJs --module ESNext --target ES2022 --moduleResolution Bundler --lib ES2022,DOM,DOM.Iterable --skipLibCheck public/js/*.js public/js/views/*.js",
     "test:browser": "playwright test",
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "wrangler deploy --env=\"\"",
     "e2e": "node eval/e2e.mjs"
   },
   "devDependencies": {

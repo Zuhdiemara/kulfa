@@ -1,0 +1,708 @@
+KULFA PROJECT FILE GUIDE
+========================
+
+Document date: 23 November 2026
+Project root: /Users/zuhdiemara2/Desktop/Zohdi Projects/kulfa
+
+
+1. PURPOSE AND SCOPE
+--------------------
+
+This document explains the maintained files in the Kulfa project, what each file
+does, and how the files work together. Kulfa is a bilingual Arabic/English food-
+cost, inventory, purchasing, and supply-chain control application for multi-site
+restaurant operations. It runs primarily as a Cloudflare Worker with a D1
+database and a buildless browser frontend.
+
+The inventory covers 92 maintained files that existed when this guide was
+written. It includes source code, tests, migrations, configuration, scripts,
+documentation, public assets, and the separate UI redesign prototype.
+
+The following generated or machine-managed content is intentionally not listed
+file by file:
+
+- node_modules/: installed third-party packages.
+- .git/ and projects/kulfa-redesign/.git/: Git objects, logs, hooks, and indexes.
+- .wrangler/, .d1-*/, and .playwright-d1/: local Cloudflare/D1 runtime data.
+- test-results/ and playwright-report/: generated browser-test reports.
+- work/*.tar.gz: generated deployment archives.
+- Operating-system metadata and temporary files.
+
+These exclusions are not application source files and should not be edited as
+part of normal development.
+
+
+2. SYSTEM OVERVIEW
+------------------
+
+The major runtime path is:
+
+Browser
+  -> public/index.html, public/css/app.css, public/js/*.js
+  -> HTTPS requests to /api/*
+  -> src/worker.ts
+  -> authentication and authorization in src/sso.ts and src/auth.ts
+  -> domain rules in cost, invoice, ledger, transfer, forecast, and AI modules
+  -> persistence through src/store.ts
+  -> Cloudflare D1 schema defined by migrations/*.sql
+  -> optional external services through src/llm.ts and src/integrations.ts
+
+Important architectural principles:
+
+- Deterministic TypeScript rules calculate stock, cost, recommendations, and
+  financial values. Language models may read, classify, rank, or rewrite, but
+  do not own the accounting calculations.
+- Consequential actions require an authorized human and server-side permission
+  checks. The UI is not trusted to enforce permissions.
+- Stock movements are append-only. Corrections use reversals instead of editing
+  historical movements.
+- Requests use role and location scope. Invoice uploaders cannot approve their
+  own invoices, and other separation-of-duty rules are enforced in code.
+- Monetary totals are persisted as integer halalas and fine-grained unit costs
+  as integer micro-riyals to avoid floating-point accounting errors.
+- The application supports a fictional demo dataset and imported tenant data.
+- English and Arabic, including RTL presentation, are first-class UI concerns.
+
+
+3. ROOT FILES AND PROJECT CONFIGURATION
+---------------------------------------
+
+.dev.vars.example
+  A safe template for local secrets and environment variables. It lists OIDC
+  settings, role mappings, AI-provider keys, POS and invoice hook secrets,
+  outbound webhooks, WhatsApp settings, Sentry, malware scanning, and rate-limit
+  values. Developers copy it to an uncommitted .dev.vars file.
+
+.github/workflows/ci.yml
+  The GitHub Actions continuous-integration pipeline. On pushes and pull
+  requests it installs pinned dependencies, runs server/client type checks and
+  unit tests, installs Chromium, migrates two fresh local D1 databases, starts
+  demo and pilot Workers, runs API and pilot end-to-end tests, and finally runs
+  desktop/mobile Playwright tests.
+
+.gitignore
+  Declares local, generated, secret, database, Playwright, and deployment files
+  that Git must not track. This protects credentials and keeps build/test output
+  out of the source history.
+
+README.md
+  The main project introduction and developer quick start. It describes the MVP
+  acceptance criteria, all 13 AI features, Autopilot, Profit Studio, the system
+  architecture, local run/deploy commands, test counts, and known limitations.
+
+package.json
+  Defines the Node/ES-module project, commands, and dependencies. Important
+  commands are npm run check, npm test, npm run test:browser, npm run dev,
+  npm run deploy, and npm run e2e. It pins Wrangler, Playwright, Axe, Cloudflare
+  types, TypeScript, wait-on, and the Anthropic SDK.
+
+package-lock.json
+  npm's generated dependency lock. It records exact package versions and
+  integrity hashes so local machines and CI install the same dependency graph.
+  It should be changed through npm rather than edited manually.
+
+playwright.config.ts
+  Browser-test configuration. It defines desktop Chromium and iPhone-sized
+  mobile projects, starts a locally migrated Worker on port 8815, uses reduced
+  motion for stable tests, retains traces on failure, and enables CI retries and
+  reports.
+
+tsconfig.json
+  TypeScript compiler settings. It uses strict ES2022 module checking, Cloudflare
+  Worker and Node types, no code emission, TypeScript-extension imports, and
+  includes the src and test trees.
+
+wrangler.jsonc
+  The Cloudflare deployment configuration. It identifies src/worker.ts as the
+  Worker entry point, binds static assets, D1, Workers AI, and production R2
+  buckets, defines scheduled jobs, and provides separate demo, pilot, and
+  production variables. Real D1 IDs and secrets must be supplied before deploy.
+
+
+4. PROJECT DOCUMENTATION
+------------------------
+
+docs/CONFIGURATION.md
+  Production configuration reference. It distinguishes required production
+  values from optional AI/integration settings and documents preflight checks.
+
+docs/DEPLOYMENT.md
+  Release guide for demo, pilot, and production. It covers environment setup,
+  migrations, deployment order, verification, rollback considerations, Saudi-
+  hosted alternatives, and release gates.
+
+docs/INFRASTRUCTURE_AND_PRICING.md
+  Infrastructure decision guide and cost model. It compares hosting, databases,
+  identity, AI, vision, speech, embeddings, notifications, POS integration,
+  malware scanning, monitoring, backups, and CI/CD options. It also discusses
+  data residency in Saudi Arabia and records recommended option sets.
+
+docs/INTEGRATIONS.md
+  Integration contract documentation. It describes signed inbound requests,
+  the POS sales endpoint, supplier/e-invoice ingestion, outbound event delivery,
+  accounting journal export, and the steps for adding providers.
+
+docs/RUNBOOK.md
+  Operational response manual. It defines service objectives, incident steps,
+  encrypted backup/restore procedures, outbox recovery, and capacity testing.
+
+docs/SECURITY.md
+  Threat and control model. It explains trust boundaries, authentication,
+  authorization, upload controls, rate limits, auditability, data handling, and
+  remaining work required before production.
+
+docs/open-questions.md
+  Client decision register. It records assumptions made by the demo and the
+  unresolved business questions that can change policies, approval matrices,
+  thresholds, accounting treatment, integrations, and production behavior.
+
+docs/readiness/build.mjs
+  Builds the production-readiness page from the same pricing definitions used by
+  the app and pricing documentation. This prevents infrastructure numbers from
+  drifting between outputs.
+
+docs/readiness/template.html
+  Styled HTML template for the generated readiness page. It presents readiness
+  gates, architecture, cost options, KSA hosting, and next steps. The build
+  script injects current structured pricing data into this template.
+
+
+5. DATABASE MIGRATIONS
+----------------------
+
+migrations/0001_init.sql
+  Creates the core D1 schema. It includes sandboxes, locations, users,
+  suppliers, items, supplier mappings, duplicate proposals, price history, menu
+  items, recipes and versions, documents, invoices and lines, review actions,
+  transfers and lines, stock movements, counts, POS imports, sales, production,
+  waste, cost runs, purchase orders, recommendations, alerts, settings, agent
+  runs, audit events, and AI usage. It also creates uniqueness and lookup indexes.
+
+migrations/0002_ai.sql
+  Adds records used by assisted workflows: planned events/bookings and portion
+  checks from scales or photo-assisted estimates.
+
+migrations/0003_autopilot.sql
+  Adds the role-specific task inbox and Autopilot run history. Stable daily task
+  IDs prevent duplicate preparation when a stage is run again.
+
+migrations/0004_platform.sql
+  Adds demo/tenant sandbox types, versioned tenant master-data storage, and
+  idempotent inbound integration-event receipts.
+
+migrations/0005_financial_hardening.sql
+  Adds exact integer monetary fields, optimistic versions for invoices and
+  transfers, operation receipts, the reliable outbound-event outbox, request
+  rate-limit buckets, and operational indexes. Existing decimal values are
+  backfilled into halalas or micro-riyals.
+
+
+6. CLOUDFLARE WORKER AND CORE DOMAIN SOURCE
+-------------------------------------------
+
+src/worker.ts
+  Main application entry point and HTTP router. It serves assets, applies
+  security headers, assigns request IDs, validates request size/origin/rate
+  limits, establishes sandbox/tenant/user context, dispatches API routes, and
+  reports errors. It implements invoice, transfer, inventory, count, waste,
+  production, purchasing, policy, assistant, AI, Autopilot, reports, audit,
+  health, readiness, and scheduled-job routes. It also validates upload magic
+  bytes and coordinates malware scanning and outbox delivery.
+
+src/types.ts
+  Shared domain model. It defines roles, users, locations, suppliers, items,
+  recipes, movements, transfers, sales, counts, waste, batches, invoices,
+  purchase orders, policies, application Data, POS events, planned events, and
+  portion checks. Nearly every domain module imports these contracts.
+
+src/auth.ts
+  Role-based and location-based authorization. It maps roles to allowed actions,
+  checks location visibility, exposes a require guard, and implements separation
+  of duties such as preventing a creator from approving their own record.
+
+src/sso.ts
+  Authentication implementation for demo, generic OIDC, and Cloudflare Access.
+  It signs sessions, verifies JWTs and JWKS claims, maps identity-provider groups
+  to Kulfa roles/locations, performs OIDC login/callback flows, and reports
+  incomplete authentication configuration.
+
+src/platform.ts
+  Production platform routes surrounding the domain API. It handles sign-in
+  routes, signed POS/invoice hooks, tenant context, imported-company data,
+  provider overrides, platform/readiness reports, integration tests, templates,
+  accounting exports, and operational environment information.
+
+src/store.ts
+  D1 persistence adapter. It creates and loads demo or tenant sandboxes,
+  hydrates domain Data from overlay tables, produces prepared statements for
+  invoices, transfers, movements, prices, alerts, audit, and outbox records,
+  purges expired sandboxes, enforces the AI budget, and reads/writes tenant
+  master data. Money reads prefer the exact integer columns.
+
+src/tenant.ts
+  Tenant master-data import layer. It supplies CSV templates, parses CSV safely,
+  validates required fields and cross-record references, builds domain Data from
+  imported company records, and reports gaps that stop a pilot from being ready.
+
+src/seed.ts
+  Deterministic fictional demo-data generator. It defines locations, personas,
+  suppliers, raw/prepared items, menu items, recipes, prices, policies, sales,
+  counts, transfers, invoices, waste, events, and deliberately planted issues.
+  Its planted anomalies allow demos and tests to find known results reliably.
+
+src/dates.ts
+  Small UTC/KSA date utilities: add days, calculate differences, determine
+  weekday, combine a date and time, calculate hours, and return KSA-local time.
+
+src/money.ts
+  Exact-money conversion helpers. It converts SAR totals to/from integer halalas,
+  unit costs to/from micro-riyals, and provides consistent two-decimal rounding.
+
+src/cost.ts
+  The deterministic food-cost engine. It chooses effective recipe versions and
+  valuation methods, computes actual and theoretical usage, waste, values,
+  confidence and missing inputs, consolidates group results without double
+  counting, ranks variance drivers, and calculates break-even when approved
+  inputs are available. It labels calculations with engine version cost-1.0.
+
+src/ledger.ts
+  Append-only stock ledger calculations. It maps movement types to on-hand,
+  reserved, available, and in-transit effects; calculates item/location
+  positions; prevents duplicate idempotency keys; and validates reversals.
+
+src/transfers.ts
+  Transfer state machine. It defines allowed transitions for approval,
+  allocation, dispatch, receipt, close-short, rejection, and cancellation;
+  creates the matching ledger movements; protects against replays; and calculates
+  overdue receipts and confirmation performance.
+
+src/invoice.ts
+  Invoice intelligence and control rules. It defines the extraction contract,
+  normalizes untrusted model output, provides demo samples/manual fallbacks,
+  maps extraction to invoices, validates arithmetic/dates/VAT/duplicates/
+  confidence/suspicious instructions, calculates price impact, and creates
+  controlled posting movements.
+
+src/matching.ts
+  Item matching. It normalizes Arabic/English strings, calculates lexical
+  similarity, uses supplier-specific mappings, proposes likely duplicates, and
+  optionally uses embeddings for semantic matching while keeping results as
+  suggestions until a person confirms them.
+
+src/forecast.ts
+  Demand forecasting and purchase recommendations. It constructs daily usage,
+  compares moving-average and same-weekday forecasts, reports forecast error,
+  and creates supplier/location recommendations that respect stock, lead time,
+  pack size, MOQ, cash policy, and planned events.
+
+src/anomalies.ts
+  Cross-domain anomaly detector. It returns severity-ranked, scoped findings
+  with evidence, notes, and source references for human investigation.
+
+src/assistant.ts
+  Read-only operational assistant. It defines typed tools, scopes tool results to
+  the user, routes questions to intents, refuses requested writes, generates
+  rule-based answers with citations, optionally asks a model to reword them, and
+  rejects model text containing numbers not grounded in the source results.
+
+src/llm.ts
+  Switchable AI-provider layer. It describes provider capabilities/residency,
+  builds text/vision/speech/embedding chains, supports Groq, Workers AI, OpenAI,
+  Anthropic, Gemini, Azure, and compatible endpoints, rotates keys/falls back,
+  extracts JSON, runs capability probes, and exposes cosine similarity. Domain
+  modules depend on this adapter rather than directly on a vendor.
+
+src/integrations.ts
+  External integration utilities. It signs/verifies webhook bodies, validates POS
+  lines, parses ZATCA UBL and JSON invoices, emits signed webhooks/WhatsApp
+  templates, drains the reliable outbox with retries, produces balanced
+  accounting journal rows, and reports sanitized errors to Sentry.
+
+src/pricing.ts
+  Structured infrastructure price model. It defines pilot/production workloads,
+  component/provider options, pricing basis and residency, scenario picks, and
+  total estimates. Documentation and readiness tooling consume this same source.
+
+src/samples.ts
+  Generates safe SVG representations of fictional sample invoices/documents used
+  in the demo without storing real supplier documents.
+
+
+7. AI-ASSISTED DOMAIN MODULES
+-----------------------------
+
+src/ai/autopilot.ts
+  Builds stable, role/location-scoped daily tasks across operations, counts,
+  kitchen, expiry, purchasing, suppliers, insight, and profit stages. It prepares
+  work but does not post stock or money.
+
+src/ai/countplan.ts
+  Scores and ranks items for spot counting using unexplained usage, value, time
+  since last count, stock position, and risk category. It returns bilingual
+  reasons for every suggestion.
+
+src/ai/events.ts
+  Converts Arabic/English event-booking text into a costed draft with date,
+  guests, dishes, portions, ingredients, warnings, quote, and planned demand.
+  It has a rules-only parser and an optional model-assisted path.
+
+src/ai/expiry.ts
+  Identifies inventory likely to expire before normal consumption. It estimates
+  daily use, surplus, age, shelf life, and days remaining, then suggests a dish
+  or transfer rather than merely raising an alert.
+
+src/ai/investigate.ts
+  Creates ranked variance hypotheses. It cross-checks source evidence and gives a
+  concrete verification step for portioning, yield, waste, transfers, duplicate
+  codes, price movements, and other likely causes.
+
+src/ai/lexicon.ts
+  Arabic/English parsing vocabulary. It converts Arabic/Persian digits, extracts
+  written and numeric quantities, converts units to base units, and maps common
+  Arabic kitchen words into matching-friendly English terms.
+
+src/ai/menu.ts
+  Menu engineering. It calculates dish cost, margin, volume, mix, and Star/
+  Plowhorse/Puzzle/Dog classification, with optional ingredient-price scenarios.
+
+src/ai/message.ts
+  Produces the bilingual morning brief from cost-engine facts. A model may improve
+  wording, but the grounded-writing guard prevents new numbers.
+
+src/ai/portion.ts
+  Calculates recipe-standard portion weights, summarizes measured checks, and
+  handles scale or photo estimates. Low-confidence photo estimates are explicitly
+  inconclusive rather than treated as facts.
+
+src/ai/pos.ts
+  Detects statistically unusual void/refund/comp patterns using exact Poisson
+  comparisons. It is role-scoped, pseudonymous, and disabled until the required
+  HR policy is confirmed.
+
+src/ai/profit.ts
+  Profit Studio engine. It calculates branch P&L, add-on gaps, price tests, menu-
+  mix opportunities, waste, production plans, quality signals, and a ranked
+  opportunity portfolio. Its simulator deduplicates overlapping savings and
+  separates one-off value from monthly value.
+
+src/ai/recipecard.ts
+  Converts a recipe card's text or photo into a reviewable draft. It parses
+  ingredients/quantities, maps items, normalizes units, attaches confidence and
+  warnings, and never silently invents unreadable quantities.
+
+src/ai/seasonal.ts
+  Saudi-aware demand forecasting. It identifies Hijri calendar flags, Ramadan,
+  Eid, salary days, and weekdays; fits a small regularized regression; compares
+  it with simpler baselines; and only selects the calendar model when it performs
+  better.
+
+src/ai/suppliers.ts
+  Supplier price benchmarking and negotiation support. It finds comparable
+  quotes and slow price creep, then drafts grounded Arabic/English negotiation
+  messages without changing supplier data automatically.
+
+src/ai/voice.ts
+  Parses Arabic/English spoken or typed operational statements into waste or
+  receipt drafts. It recognizes intent, items, quantities, units, shortages, and
+  damage, and can combine deterministic parsing with optional transcription/LLM
+  help.
+
+src/ai/write.ts
+  Shared grounded-writing guard. It lets a model rewrite facts for readability
+  only when the result remains numerically grounded; otherwise it returns a safe
+  deterministic fallback.
+
+
+8. MAIN BROWSER APPLICATION
+---------------------------
+
+public/index.html
+  Main browser shell. It defines the header, role switcher, desktop/mobile
+  navigation containers, command palette, content region, toast area, accessible
+  drawer/dialog, manifest, stylesheet, and JavaScript entry point.
+
+public/css/app.css
+  Complete main-app visual system: dark product theme, cards, tables, forms,
+  status pills, drawers, loading skeletons, responsive breakpoints, mobile
+  navigation, touch targets, RTL behavior, focus states, and reduced-motion rules.
+
+public/js/app.js
+  Main buildless frontend controller. It loads session data, calls the API,
+  renders role-permitted navigation and every product view, handles route
+  cancellation and failures, opens workflows/drawers, manages focus and keyboard
+  shortcuts, submits user actions, displays notifications, starts background
+  Autopilot work, and registers offline behavior.
+
+public/js/i18n.js
+  English/Arabic interface dictionary and formatting helpers for language,
+  direction, localized names, numbers, percentages, and Saudi-riyal values.
+
+public/js/icons.js
+  Self-hosted Lucide SVG path library and icon-rendering helper. Keeping the
+  icons in the project allows a strict Content Security Policy with no external
+  runtime script dependency.
+
+public/js/LUCIDE-LICENSE.txt
+  The required ISC license notice for the inlined Lucide icon assets.
+
+public/_headers
+  Cloudflare static-asset response headers. It sets nosniff, referrer policy,
+  frame denial, camera/microphone/geolocation policy, a self-only CSP, and no-
+  cache behavior for the service worker.
+
+public/manifest.webmanifest
+  Progressive Web App metadata: product name, start route, standalone display,
+  theme colors, language/direction behavior, and install icon.
+
+public/icons/kulfa.svg
+  Scalable Kulfa application icon used for browser/PWA installation, including
+  maskable-icon support.
+
+public/sw.js
+  Service worker for an offline application shell. It versions/caches static
+  assets, refreshes them safely, and deliberately avoids caching API responses so
+  operational data is never served stale.
+
+
+9. AUTOMATION AND OPERATIONAL SCRIPTS
+-------------------------------------
+
+scripts/backup.sh
+  Production/pilot D1 backup script. It validates the target environment,
+  exports SQL, encrypts the backup with age, refuses plaintext retention, can
+  upload the encrypted artifact to an R2 backup bucket, and prints restore steps.
+
+scripts/pricing-doc.mjs
+  Regenerates pricing tables in docs/INFRASTRUCTURE_AND_PRICING.md directly from
+  src/pricing.ts so documentation, the app, and readiness material agree.
+
+
+10. END-TO-END AND PILOT EVALUATION
+-----------------------------------
+
+eval/e2e.mjs
+  Full HTTP acceptance journey against a running demo Worker. It manages session
+  cookies, switches roles, performs invoice/transfer/count/recipe/production/
+  purchasing/AI/profit/Autopilot/platform actions, verifies authorization and
+  audit behavior, and reports the 44 end-to-end scenarios.
+
+eval/pilot.mjs
+  Tenant-data pilot journey. It imports a small company master dataset, sends a
+  signed POS hook, and verifies cost, inventory, and Autopilot using tenant data
+  instead of the fictional seed.
+
+
+11. AUTOMATED TESTS
+-------------------
+
+test/helpers.ts
+  Shared test factory. It creates deterministic seeded Data and retrieves named
+  personas so individual tests stay concise and consistent.
+
+test/cost.test.ts
+  Verifies formulas, cutoffs, valuation and policy effects, missing-data
+  confidence, uncovered sales, break-even rules, planted variance drivers, group
+  consolidation, duplicate-item effects, and kitchen yield.
+
+test/invoice.test.ts
+  Tests invoice extraction normalization, unreadable values, suspicious text,
+  duplicates, arithmetic, future dates, VAT rules, permissions, matching,
+  separation of duties, and inventory/recipe price impact.
+
+test/ledger.test.ts
+  Tests ledger conservation, the complete transfer lifecycle, partial allocation,
+  location authorization, idempotency, replay permissions, reversals, shortages,
+  and transfer SLA statistics.
+
+test/money.test.ts
+  Proves that totals use exact integer halalas and unit costs preserve six decimal
+  places through micro-riyal conversion.
+
+test/assistant.test.ts
+  Tests assistant routing, typed read-only tools, role/location scope, evidence,
+  refusal of write requests, profit questions, and rejection of invented numbers.
+
+test/ai.test.ts
+  Tests the 13 assisted features in rules-only and simulated-model modes,
+  including bilingual parsing, forecasts, matching, grounding, confidence, and
+  human-confirmation guardrails.
+
+test/autopilot.test.ts
+  Tests every Autopilot stage, task coverage, stable task IDs, role visibility,
+  switches, safe one-tap actions, and bilingual task text.
+
+test/platform.test.ts
+  Tests provider chains, provider reporting, OpenAI-compatible/Azure/Anthropic
+  adapters, speech/embeddings, tenant overrides, signed sessions, OIDC/JWT,
+  integration hook signatures, POS validation, ZATCA UBL, upload magic bytes,
+  outbound events, accounting journals, Sentry, CSV import, and pilot readiness.
+
+test/profit.test.ts
+  Tests branch economics, add-on benchmarks, price and mix scenarios, waste,
+  production, quality guardrails, opportunity ranking/deduplication, what-if
+  simulation, and assistant access to the profit plan.
+
+test/browser/app.spec.ts
+  Playwright/Axe browser tests. It checks serious/critical accessibility issues,
+  Arabic language and RTL direction, keyboard-accessible variance lineage and
+  drawers, and mobile navigation behavior.
+
+
+12. SEPARATE PROFESSIONAL UI REDESIGN PROJECT
+---------------------------------------------
+
+projects/kulfa-redesign/.openai/hosting.json
+  Hosting manifest for the separately deployed private prototype. It contains
+  the opaque Sites project ID and identifies dist as the static output directory.
+  It is project metadata, not a secret or part of the main Worker runtime.
+
+projects/kulfa-redesign/README.md
+  Local run instructions and a summary of the prototype's interactions, motion,
+  icon system, responsive behavior, 20 application areas, and 13 AI workflows.
+
+projects/kulfa-redesign/dist/index.html
+  Static shell for the professional action-first concept. It defines the dark
+  sidebar, top bar, search/command surface, main content area, mobile navigation,
+  dialogs, toast, and initial loading treatment.
+
+projects/kulfa-redesign/dist/styles.css
+  Standalone design system for the prototype. It contains the dark-teal/orange
+  brand direction, card/table/chart/Kanban/settings layouts, responsive mobile
+  treatment, RTL rules, route/dialog/chart/micro-interaction animations, focus
+  behavior, and reduced-motion accessibility support.
+
+projects/kulfa-redesign/dist/app.js
+  Interactive prototype logic. It embeds a consistent line-icon set, describes
+  and renders all 20 product areas, shows all 13 AI tools, implements dashboards,
+  tables, transfers, command search, quick creation, guided invoice/receipt/
+  count/waste/production/recipe flows, mobile navigation, English/Arabic RTL,
+  dialogs, and notifications. It uses fictional static data and does not call the
+  main Kulfa backend.
+
+Important distinction: projects/kulfa-redesign is a presentation prototype. The
+production-capable implementation remains public/ plus src/. Visual ideas should
+be migrated intentionally rather than assuming the prototype already has live
+business logic.
+
+
+13. DESIGN-PROPOSAL WORK FILE
+-----------------------------
+
+work/kulfa-ui-proposal.html
+  Interactive design-comparison document created before the standalone
+  prototype. It presents Action-first, Control room, and Guided operations
+  concepts and was used to choose the final product direction. It is not loaded
+  by the main app or production prototype.
+
+
+14. HOW THE MAIN BUSINESS FLOWS MAP TO FILES
+--------------------------------------------
+
+Invoice flow
+  public/js/app.js collects a sample/photo/manual input.
+  src/worker.ts accepts and validates the request and upload.
+  src/llm.ts may read the document; src/invoice.ts normalizes and validates it.
+  src/matching.ts suggests item mappings.
+  src/auth.ts enforces review/approval permissions and separation of duties.
+  src/invoice.ts creates postings; src/store.ts persists invoice and movements.
+  src/ledger.ts makes the movements visible in stock positions.
+  src/integrations.ts queues/delivers the approved event.
+
+Transfer flow
+  public/js/app.js presents request, allocate, dispatch, and receipt screens.
+  src/worker.ts authenticates each action.
+  src/transfers.ts validates the state transition and creates movements.
+  src/ledger.ts derives reserved, available, on-hand, and in-transit balances.
+  src/store.ts persists the versioned transfer and append-only movements.
+
+Food-cost flow
+  src/seed.ts or src/tenant.ts supplies master and operational data.
+  src/store.ts adds the tenant/sandbox overlay.
+  src/cost.ts resolves recipes and valuation, then computes actual/theoretical
+  values, gaps, confidence, and drivers.
+  src/anomalies.ts and src/ai/investigate.ts turn the result into findings.
+  src/assistant.ts explains the same results without gaining write access.
+  public/js/app.js displays overview, brief, variance, and source lineage.
+
+Purchasing flow
+  src/forecast.ts forecasts usage and produces rule-based recommendations.
+  src/ai/events.ts adds planned event demand.
+  src/ai/expiry.ts prevents buying when surplus is likely to expire.
+  src/ai/suppliers.ts compares supplier prices.
+  src/auth.ts and src/worker.ts require procurement approval before a purchase
+  order is recorded by src/store.ts.
+
+Autopilot flow
+  A scheduled event enters src/worker.ts.
+  src/ai/autopilot.ts runs short stages and creates stable, scoped tasks.
+  migrations/0003_autopilot.sql supplies task/run storage.
+  src/store.ts persists tasks; public/js/app.js displays each user's inbox.
+  The task may link to a normal checked workflow but does not bypass it.
+
+AI flow
+  A domain module first creates a deterministic result or safe fallback.
+  src/llm.ts selects configured providers and handles fallbacks.
+  src/ai/write.ts and src/assistant.ts enforce numerical grounding.
+  src/worker.ts applies role scope, request limits, and the daily AI budget.
+  The user reviews any proposed record before the normal API posts it.
+
+
+15. SAFE EDITING GUIDE
+----------------------
+
+When changing a domain rule:
+  Update the relevant src module, add or update its unit test, confirm API
+  behavior in eval/e2e.mjs when user-visible, and update documentation if the
+  rule or policy changed.
+
+When changing database persistence:
+  Add a new numbered migration rather than rewriting a deployed migration,
+  update src/store.ts, preserve compatibility during rollout, and test a fresh
+  database plus an upgraded database.
+
+When changing authorization:
+  Update src/auth.ts and/or src/sso.ts, test both allowed and denied roles, and
+  remember that hiding a frontend button is not an authorization control.
+
+When adding an AI provider:
+  Add it through src/llm.ts, document configuration/residency, add provider tests,
+  and preserve a rules-only or manual fallback.
+
+When changing the main UI:
+  Edit public/index.html, public/css/app.css, public/js/app.js, i18n.js, and/or
+  icons.js as appropriate. Run client type checking and desktop/mobile browser
+  tests, and test both English LTR and Arabic RTL.
+
+When changing the redesign prototype:
+  Work only under projects/kulfa-redesign. It is separately hosted and has no
+  live backend connection. Do not mistake prototype data for production logic.
+
+
+16. STANDARD VERIFICATION COMMANDS
+----------------------------------
+
+Install dependencies:
+  npm install
+
+Run server and client type checks plus unit tests:
+  npm run check
+
+Run browser tests:
+  npx playwright install chromium
+  npm run test:browser
+
+Apply local migrations:
+  npx wrangler d1 migrations apply kulfa --local
+
+Run the Worker locally:
+  npm run dev
+
+Run HTTP end-to-end tests against the local Worker:
+  npm run e2e
+
+The CI workflow is the final reference for the complete automated verification
+sequence used on pushes and pull requests.
+
+
+END OF PROJECT FILE GUIDE
+=========================
