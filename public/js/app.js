@@ -8,6 +8,7 @@ import * as operations from './views/operations.js';
 import * as aiViews from './views/ai.js';
 import * as adminViews from './views/admin.js';
 import { autopilot, inbox, INBOX } from './views/inbox.js';
+import { agent } from './views/agent.js';
 import { ordersView } from './views/orders.js';
 import { returnsView, suppliersView } from './views/suppliers.js';
 import { peopleView } from './views/people.js';
@@ -32,13 +33,13 @@ document.addEventListener('keydown', (e) => {
 /** Every screen, by its route name. Screens live in public/js/views/; this file is the shell. */
 const VIEWS = { overview: dashboards.overview, brief: dashboards.brief, variance: dashboards.variance, reports: dashboards.reports, anomalies: dashboards.anomalies,
   invoices: operations.invoices, master: operations.master, inventory: operations.inventory, transfers: operations.transfers, production: operations.production, waste: operations.waste, purchasing: operations.purchasing, recipes: operations.recipes,
-  assistant: aiViews.assistant, ai: aiViews.ai, profit: aiViews.profit, inbox, audit: adminViews.audit, settings: adminViews.settings, platform: adminViews.platform,
+  agent, assistant: aiViews.assistant, ai: aiViews.ai, profit: aiViews.profit, inbox, audit: adminViews.audit, settings: adminViews.settings, platform: adminViews.platform,
   close: closeView, orders: ordersView, suppliers: suppliersView, returns: returnsView, people: peopleView, service: serviceView };
 
 // --- Navigation -------------------------------------------------------------------------------------------------------
 /** @type {any[]} */
 const NAV = [
-  ['inbox', () => true], ['brief', () => S.user.role !== 'driver' && S.user.role !== 'admin'],
+  ['agent', () => can('view_group') || can('policy_edit')], ['inbox', () => true], ['brief', () => S.user.role !== 'driver' && S.user.role !== 'admin'],
   ['sep_perf'],
   ['overview', () => can('view_group')], ['variance', () => !['driver', 'receiver', 'admin'].includes(S.user.role)], ['profit', () => can('view_group') || S.user.role === 'branch_manager'],
   ['reports', () => can('view_group')], ['anomalies', () => can('view_group') || S.user.role === 'branch_manager'],
@@ -55,7 +56,7 @@ const NAV = [
   ['sep_admin'],
   ['people', () => can('user_admin')], ['settings', () => can('policy_edit') || can('view_group')], ['platform', () => can('view_group') || can('policy_edit')], ['service', () => can('view_group') || can('policy_edit') || can('user_admin')], ['audit', () => can('audit_view')],
 ];
-const HOME = { ceo: 'overview', cost_controller: 'inbox', procurement: 'inbox', warehouse: 'inbox', branch_manager: 'inbox', receiver: 'inbox', driver: 'inbox', kitchen: 'inbox', admin: 'settings' };
+const HOME = { ceo: 'agent', cost_controller: 'inbox', procurement: 'inbox', warehouse: 'inbox', branch_manager: 'inbox', receiver: 'inbox', driver: 'inbox', kitchen: 'inbox', admin: 'settings' };
 function renderNav(cur) {
   const groups = { sep_perf: A('Performance', 'الأداء'), sep_supply: A('Supply chain', 'سلسلة الإمداد'), sep_stock: A('Stock & kitchen', 'المخزون والمطبخ'), sep_finance: A('Finance', 'المالية'), sep_ai: A('AI', 'الذكاء الاصطناعي'), sep_admin: A('Administration', 'الإدارة') };
   // A group heading shows only when at least one of its screens is visible to this role.

@@ -78,6 +78,44 @@ export async function aiRoutes(c: Ctx): Promise<Response | null> {
       const ai = on ? (await aiMatch(env, d, [desc]).catch(() => null)) : null;
       return ok({ ai: ai?.results[0] ?? null, ai_model: ai?.model ?? null, lexical, semantic: sem, note: ai?.results[0]?.via === 'ai' ? 'AI pick from the shortlist: a suggestion for the reviewer, not a mapping.' : sem ? 'Embeddings: a suggestion for the reviewer, not a mapping.' : 'AI unavailable: word and vocabulary matching only.' });
     }
+    // The Kulfa agent: a goal → a plan of steps → each step run as its own request → ranked actions → one-tap approval.
+    if (p.startsWith('/api/ai/agent/')) {
+      if (!can(user, 'view_group') && !can(user, 'policy_edit')) return bad('The agent works for the owner and the cost controller.', 403);
+      const A = await import('../ai/agent.ts');
+      const goalOf = (g: unknown) => (A.GOALS.some((x) => x.id === g) ? g : 'money') as any;
+      if (p === '/api/ai/agent/goals') return ok({ goals: A.GOALS });
+      if (p === '/api/ai/agent/plan' && M === 'POST') { const b = await body(req); return ok({ goal: goalOf(b.goal), steps: A.planFor(d, goalOf(b.goal)), ai: await aiOn() }); }
+      if (p === '/api/ai/agent/step' && M === 'POST') {
+        const b = await body(req), step = String(b.step || ''), t0 = Date.now();
+        let r;
+        if (step === 'scan') r = A.scan(d);
+        else if (step === 'suppliers') r = A.suppliersStep(d);
+        else if (step === 'profit') r = A.profitStep(d);
+        else if (step.startsWith('diagnose:')) { const l = step.slice(9); if (!loc(l) || !sees(user, l)) return bad('Unknown or hidden location', 403); r = await A.diagnoseStep(await aiEnv(), d, l); }
+        else return bad('Unknown step');
+        const res = ok({ ...r, ms: r.ms ?? Date.now() - t0 }); res.headers.set('x-kulfa-no-store', '1'); return res;
+      }
+      // The diagnosis findings come back from the browser: only their shape is trusted (known cause, location and item);
+      // they add explanation, never money. Every SAR figure is recomputed here by the engine.
+      const cleanFindings = (xs: unknown) => (Array.isArray(xs) ? xs : []).slice(0, 30).map((f: any) => ({ location: String(f?.location || ''), cause: String(f?.cause || '') as any, item_id: f?.item_id ? String(f.item_id) : null,
+        evidence: String(f?.evidence || '').slice(0, 300), check: String(f?.check || '').slice(0, 300) })).filter((f) => loc(f.location) && f.cause in (A as any).CAUSE_KEYS && (!f.item_id || d.items.some((i) => i.id === f.item_id)));
+      if (p === '/api/ai/agent/actions' && M === 'POST') {
+        const b = await body(req), acts = A.actions(d, cleanFindings(b.findings), goalOf(b.goal));
+        const br = await A.brief(await aiEnv(), d, acts, lang);
+        const open = new Set((await db.prepare("SELECT id FROM tasks WHERE sb = ? AND day = ? AND kind = 'agent_action'").bind(S, d.today).all<any>()).results.map((r) => r.id));
+        const res = ok({ actions: acts.map((a) => ({ ...a, approved: open.has(`${d.today}:agent:${a.id}`) })), brief: br, period: [d.period_from, d.period_to], note: 'Every SAR figure is computed by the cost engine from fictional demo data; the diagnosis and the brief are written by AI and checked against that evidence.' });
+        res.headers.set('x-kulfa-no-store', '1'); return res;
+      }
+      if (p === '/api/ai/agent/approve' && M === 'POST') {
+        const b = await body(req), acts = A.actions(d, cleanFindings(b.findings), goalOf(b.goal)), a = acts.find((x) => x.id === String(b.id || ''));
+        if (!a) return bad('That action is no longer in the plan.', 404);
+        const t = A.toTask(d, a, user.name || user.id);
+        await db.batch([db.prepare('INSERT INTO tasks (sb, id, day, kind, payload, status, created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT (sb, id) DO NOTHING').bind(S, t.id, d.today, t.kind, JSON.stringify(t), 'open', at),
+          audit(db, S, user, 'agent_approve', 'task', t.id, { action: a.id, sar_month: a.sar_month })]);
+        return ok({ task: t });
+      }
+      return bad('Not found', 404);
+    }
     // 6. Variance investigator
     if (p === '/api/ai/investigate') {
       if (!can(user, 'assistant') && !can(user, 'view_group')) return bad('Your role cannot investigate variances.', 403);
