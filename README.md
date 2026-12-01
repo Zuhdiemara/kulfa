@@ -1,5 +1,7 @@
 # Kulfa · كلفة — daily food-cost control (working demo, $0 stack)
 
+**Live demo:** https://kulfa.zohdi-portfolio.workers.dev
+
 A vertical slice of an AI-assisted food-cost and supply-chain platform for a multi-branch restaurant group in Saudi Arabia: one central warehouse, one central kitchen, two branches. **All data is fictional**: every company, supplier, person and number is invented, and the UI says so on every screen.
 
 The principle: **AI reads, matches, forecasts and drafts. Deterministic rules compute every riyal. People approve every consequential action.**
@@ -19,7 +21,7 @@ The principle: **AI reads, matches, forecasts and drafts. Deterministic rules co
 | Assistant explains a variance from engine outputs with references | Assistant | e2e 10 · `assistant.test.ts` |
 | Unauthorised users can't approve or post | Switch role in the header and try | e2e 2, 5, 7, 12, 13, 15, 17 · `auth.ts` |
 | Mobile spot counts, approved by someone else | Inventory → Count items here | e2e 16b |
-| Critical formulas and state transitions tested | — | 84 unit tests, 44 end-to-end steps |
+| Critical formulas and state transitions tested | — | 128 unit tests, 44 core end-to-end steps, 33 integrity/close/procurement/admin/insights/security checks, 18 browser flows |
 
 Planted in the fictional data for the demo to find: Branch A over-portions mozzarella and cooked chicken; Branch B's mozzarella sits under a duplicate item code (merge it and the "variance" disappears); the poultry supplier raised chicken 15%; two event platters have no recipe; one kitchen-to-branch transfer was only partly received; the kitchen uses more raw chicken than its recipe (yield).
 
@@ -96,7 +98,8 @@ Documents: `docs/CONFIGURATION.md`, `docs/DEPLOYMENT.md`, `docs/SECURITY.md`, `d
 
 ```bash
 npm install
-npm run check                       # types (server and client) + 109 unit tests
+npm run check                       # server/client types + 128 unit tests
+npm run check:security              # dependency vulnerability gate
 npx wrangler d1 migrations apply kulfa --local
 npx wrangler dev --port 8812 --var LLM_CHAIN:none --var VISION_CHAIN:none
 for s in e2e integrity close procurement admin insights security; do node eval/$s.mjs http://127.0.0.1:8812; done
@@ -122,7 +125,8 @@ Every variable is listed in `docs/CONFIGURATION.md`.
 
 - **Demo sign-in** is choosing a role in the header. Pilot and production use the client's identity provider with MFA.
 - **Invoice reading accuracy on real Saudi supplier invoices has not been measured.** The evaluation harness is ready (`eval/invoice-eval.mjs`); it needs provider keys and anonymised client invoices. Sample invoices in the demo use recorded extractions and say so. PDFs need a document-AI service.
-- **Not deployed yet.** No environment exists; the deploy, the provider keys, the PDPL decisions and an independent penetration test are open (see `docs/DEPLOYMENT.md → Deployment gates`).
+- **The public demo uses fictional data only.** A client pilot still requires SSO/MFA, approved provider keys, PDPL and residency decisions, a restore exercise, load testing in the selected environment, and an independent penetration test (see `docs/DEPLOYMENT.md → Deployment gates`).
+- **Scheduled demo cleanup is awaiting Cloudflare cron capacity.** The Worker is live and interactive cleanup paths remain safe, but the account's five free cron slots are currently used by other projects. Enable Kulfa's configured nightly schedule after freeing a slot or upgrading the account.
 - **Load figures are from one laptop** (`docs/TESTING.md`); re-run `eval/load.mjs` against the pilot environment. One Node instance queues heavy reads under frequent writes; run at least two.
 - **The container image** is built in CI; it was not built locally (Docker was not running). The same code ran directly under Node against PostgreSQL 17 and passed every suite.
 - **Front end**: new screens are separate modules (`public/js/views/`) on a shared core (`public/js/core.js`); the original screens are still in `public/js/app.js` and can be moved into modules one by one.

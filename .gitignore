@@ -2,9 +2,16 @@ node_modules
 .wrangler
 .dev.vars
 backups/
+.DS_Store
+**/.DS_Store
 .playwright-d1/
 playwright-report/
 test-results/
+
+# Local design explorations and generated handoff archives. The maintained
+# application is under public/ and src/; these remain available locally.
+projects/
+work/*.tar.gz
 
 # Invoice evaluation: client documents and run results stay local
 eval/invoices/cases/*
