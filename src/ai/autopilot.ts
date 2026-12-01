@@ -15,7 +15,7 @@ import { opportunities, productionPlan } from './profit.ts';
 import { benchmark } from './suppliers.ts';
 
 export type TaskKind = 'dispatch' | 'confirm_receipt' | 'overdue_receipt' | 'review_invoices' | 'missing_inputs' | 'count_today' | 'production_plan' | 'use_before_expiry'
-  | 'approve_purchases' | 'supplier_price' | 'merge_duplicates' | 'recipe_missing' | 'investigate_variance' | 'profit_digest' | 'pos_patterns';
+  | 'approve_purchases' | 'supplier_price' | 'merge_duplicates' | 'recipe_missing' | 'investigate_variance' | 'profit_digest' | 'pos_patterns' | 'agent_action';
 export interface Task {
   id: string; kind: TaskKind; roles: Role[]; location: string | null; priority: 1 | 2 | 3;
   title_en: string; title_ar: string; detail_en: string; detail_ar: string; link: string; quick?: 'receive_all' | 'approve_clean_invoices' | null; data?: unknown;

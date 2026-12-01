@@ -248,3 +248,43 @@ tr.click:hover td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
   button, .side a { min-height: 44px; }
   .drawer-card { padding: 58px 16px 24px; }
 }
+
+/* --- Kulfa agent ------------------------------------------------------------------------------------------------------ */
+.agent-goal-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.goal { background: var(--sub); color: var(--ink2); border: 1px solid var(--line); box-shadow: none; font-weight: 500; text-align: start; }
+.goal.on { background: var(--accent-bg); color: var(--ink); border-color: var(--accent); }
+.agent-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; margin-top: 16px; align-items: start; }
+@media (max-width: 1000px) { .agent-grid { grid-template-columns: 1fr; } }
+.ag-steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.ag-step { border: 1px solid var(--line2); border-radius: var(--r-s); padding: 10px 12px; background: var(--sub); transition: border-color .3s, background .3s; }
+.ag-step.run { border-color: var(--accent); background: var(--accent-bg); }
+.ag-step.done { border-color: var(--line); }
+.ag-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ag-head b { flex: 1; min-width: 160px; }
+.ag-dot { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--line); color: var(--ink); flex: none; }
+.ag-step.run .ag-dot { background: var(--accent); color: #111; animation: agpulse 1s ease-in-out infinite; }
+.ag-step.done .ag-dot { background: var(--good); color: #062; }
+@keyframes agpulse { 50% { box-shadow: 0 0 0 6px var(--accent-bg); } }
+.ag-obs { margin: 8px 0 0; padding-inline-start: 18px; display: grid; gap: 4px; font-size: 13.5px; }
+.ag-obs li { animation: rise .4s var(--ease) both; }
+.ag-obs li::marker { color: var(--muted); }
+.ag-obs .tone-bad::marker { color: var(--bad); } .ag-obs .tone-warn::marker { color: var(--warn); } .ag-obs .tone-good::marker { color: var(--good); }
+.ag-concl { margin: 8px 0 0; font-weight: 600; display: flex; gap: 6px; align-items: flex-start; }
+.ag-concl .ic { color: var(--accent); flex: none; margin-top: 3px; }
+.ag-money { position: relative; overflow: hidden; }
+.ag-money::after { content: ''; position: absolute; inset: auto -20% -60% auto; width: 60%; height: 140%; background: radial-gradient(closest-side, var(--accent-bg), transparent); pointer-events: none; }
+.ag-big { font-size: clamp(34px, 5vw, 54px); font-weight: 800; letter-spacing: -.02em; line-height: 1.05; margin: 4px 0; font-variant-numeric: tabular-nums; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ag-brief { font-size: 16px; line-height: 1.6; margin: 12px 0; max-width: 70ch; }
+.ag-actions { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 10px; }
+.ag-act { animation: rise .45s var(--ease) both; }
+.ag-act-head { display: flex; gap: 12px; align-items: flex-start; }
+.ag-act-title { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.ag-rank { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; background: var(--accent-bg); color: var(--accent); flex: none; }
+.ag-sar { text-align: end; display: grid; font-variant-numeric: tabular-nums; flex: none; }
+.ag-sar b { font-size: 18px; }
+.ag-act details { margin: 8px 0 4px; }
+@media (prefers-reduced-motion: reduce) { .ag-step.run .ag-dot, .ag-obs li, .ag-act { animation: none; } }
+.ag-group { margin-top: 18px; }
+.ag-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ag-group-head h2 { margin: 0; }
+.ag-group > p { margin: 4px 0 0; }
