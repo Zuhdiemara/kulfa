@@ -13,10 +13,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: End-to-end (demo) and pilot checks against local Workers
         run: |
-          npx wrangler d1 migrations apply kulfa --local --persist-to .d1-demo >/dev/null
-          npx wrangler dev --port 8812 --persist-to .d1-demo --var LLM_CHAIN:none --var VISION_CHAIN:none &
-          npx wrangler d1 migrations apply kulfa --local --persist-to .d1-pilot >/dev/null
-          npx wrangler dev --port 8813 --inspector-port 9230 --persist-to .d1-pilot --var LLM_CHAIN:none --var VISION_CHAIN:none --var DATA_SOURCE:tenant --var HOOK_SECRET_POS:ci-secret &
+          npx wrangler d1 migrations apply kulfa --config wrangler.test.jsonc --local --persist-to .d1-demo >/dev/null
+          npx wrangler dev --config wrangler.test.jsonc --port 8812 --persist-to .d1-demo &
+          npx wrangler d1 migrations apply kulfa --config wrangler.test.jsonc --local --persist-to .d1-pilot >/dev/null
+          npx wrangler dev --config wrangler.test.jsonc --port 8813 --inspector-port 9230 --persist-to .d1-pilot --var DATA_SOURCE:tenant --var HOOK_SECRET_POS:ci-secret &
           npx wait-on -t 60000 http://127.0.0.1:8812/api/health http://127.0.0.1:8813/api/health
           node eval/e2e.mjs http://127.0.0.1:8812
           node eval/pilot.mjs http://127.0.0.1:8813 ci-secret
