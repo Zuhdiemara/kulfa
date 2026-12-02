@@ -1,11 +1,15 @@
 # Every push and pull request: types, unit tests, then the end-to-end and pilot checks against a local Worker.
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [master]
+  pull_request:
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - run: npm ci
@@ -24,7 +28,7 @@ jobs:
           node eval/invoice-eval.mjs --mode fake && node eval/invoice-eval.mjs --mode noisy
       - run: npm run test:browser
       - name: Secret scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
       - run: npm audit --omit=dev --audit-level=high
 
@@ -38,7 +42,7 @@ jobs:
         ports: ['5432:5432']
         options: --health-cmd "pg_isready -U kulfa" --health-interval 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - run: npm ci
