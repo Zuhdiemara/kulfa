@@ -249,7 +249,15 @@ async function oaTranscribe(env: LlmEnv, tag: string, url: string, key: string |
   return t ? { text: t, model, provider: tag } : null;
 }
 async function stt(env: LlmEnv, id: string, audio: Blob): Promise<Completion | null> {
-  if (id === 'groq') { for (const key of groqKeys(env)) { const r = await oaTranscribe(env, 'groq', 'https://api.groq.com/openai/v1/audio/transcriptions', key, 'whisper-large-v3-turbo', audio); if (r) return r; } return null; }
+  if (id === 'groq') {
+    const endpoint = 'https://api.groq.com/openai/v1/audio/transcriptions';
+    const model = 'whisper-large-v3-turbo';
+    for (const key of groqKeys(env)) {
+      const r = await oaTranscribe(env, 'groq', endpoint, key, model, audio);
+      if (r) return r;
+    }
+    return null;
+  }
   if (id === 'openai' && env.OPENAI_API_KEY) return oaTranscribe(env, 'openai', `${(env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '')}/audio/transcriptions`, env.OPENAI_API_KEY, modelFor(env, 'openai', 'speech')!, audio);
   if (id === 'compat' && env.COMPAT_BASE_URL && env.COMPAT_STT_MODEL) return oaTranscribe(env, 'compat', `${env.COMPAT_BASE_URL.replace(/\/$/, '')}/audio/transcriptions`, env.COMPAT_API_KEY, env.COMPAT_STT_MODEL, audio);
   if (id === 'workers-ai' && env.AI) {

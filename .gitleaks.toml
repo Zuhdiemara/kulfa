@@ -1,0 +1,7 @@
+title = "Kulfa secret scanning"
+
+[allowlist]
+description = "Environment template contains variable names only; every value is empty."
+paths = [
+  '''^\.dev\.vars\.example$'''
+]
