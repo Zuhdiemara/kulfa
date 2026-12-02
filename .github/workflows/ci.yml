@@ -1,6 +1,9 @@
 # Every push and pull request: types, unit tests, then the end-to-end and pilot checks against a local Worker.
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [master]
+  pull_request:
 jobs:
   test:
     runs-on: ubuntu-latest
