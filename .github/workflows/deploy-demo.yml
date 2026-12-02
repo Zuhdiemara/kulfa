@@ -29,7 +29,7 @@ jobs:
       url: https://kulfa.zohdi-portfolio.workers.dev
     steps:
       - name: Check out the CI-verified revision
-        uses: actions/checkout@v5
+        uses: actions/checkout@v6
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
