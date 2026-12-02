@@ -40,6 +40,17 @@ npx wrangler secret put SESSION_SECRET --env pilot
 npx wrangler deploy --env pilot
 ```
 
+### Automated demo deployment
+
+`.github/workflows/deploy-demo.yml` deploys the exact revision that passed the `ci` workflow on `master`. It applies pending demo D1 migrations, deploys the Worker and verifies the public health endpoint. The deployment job is intentionally disabled until both repository secrets exist:
+
+- `CLOUDFLARE_API_TOKEN`: a scoped **Edit Cloudflare Workers** token for the Kulfa account
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account identifier
+
+Set the repository variable `CLOUDFLARE_DEPLOY_ENABLED=true` only after those secrets are present. The local `wrangler login` credential is interactive and temporary; never copy it into GitHub Actions.
+
+The demo configuration currently omits a cron trigger because this Cloudflare account is already at its free-plan five-trigger limit. Interactive cleanup remains enabled. Restore the demo trigger only after capacity is available; pilot and production keep their explicit schedules.
+
 ## Container path (in-Kingdom)
 
 1. Provision managed PostgreSQL 15+ (HA for production), a private object storage bucket with S3-compatible keys, a container service with at least **two instances** (one Node process queues heavy reads behind each other; see `docs/TESTING.md`), and a load balancer with TLS.

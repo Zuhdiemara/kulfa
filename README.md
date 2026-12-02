@@ -121,12 +121,14 @@ npx wrangler deploy
 
 Every variable is listed in `docs/CONFIGURATION.md`.
 
+After a successful CI run on `master`, `.github/workflows/deploy-demo.yml` can apply pending demo migrations, deploy the verified revision and check the live health endpoint. It remains safely disabled until the scoped Cloudflare token described in `docs/DEPLOYMENT.md` is stored in GitHub.
+
 ## Known limitations (honest list)
 
 - **Demo sign-in** is choosing a role in the header. Pilot and production use the client's identity provider with MFA.
 - **Invoice reading accuracy on real Saudi supplier invoices has not been measured.** The evaluation harness is ready (`eval/invoice-eval.mjs`); it needs provider keys and anonymised client invoices. Sample invoices in the demo use recorded extractions and say so. PDFs need a document-AI service.
 - **The public demo uses fictional data only.** A client pilot still requires SSO/MFA, approved provider keys, PDPL and residency decisions, a restore exercise, load testing in the selected environment, and an independent penetration test (see `docs/DEPLOYMENT.md → Deployment gates`).
-- **Scheduled demo cleanup is awaiting Cloudflare cron capacity.** The Worker is live and interactive cleanup paths remain safe, but the account's five free cron slots are currently used by other projects. Enable Kulfa's configured nightly schedule after freeing a slot or upgrading the account.
+- **Scheduled demo cleanup is awaiting Cloudflare cron capacity.** The Worker is live and interactive cleanup paths remain safe, but the account's five free cron slots are currently used by other projects. The demo config deliberately omits its trigger so ordinary deployments remain reliable; restore it after freeing a slot or upgrading the account.
 - **Load figures are from one laptop** (`docs/TESTING.md`); re-run `eval/load.mjs` against the pilot environment. One Node instance queues heavy reads under frequent writes; run at least two.
 - **The container image** is built in CI; it was not built locally (Docker was not running). The same code ran directly under Node against PostgreSQL 17 and passed every suite.
 - **Front end**: new screens are separate modules (`public/js/views/`) on a shared core (`public/js/core.js`); the original screens are still in `public/js/app.js` and can be moved into modules one by one.

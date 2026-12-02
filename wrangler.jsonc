@@ -13,7 +13,6 @@
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"], "html_handling": "auto-trailing-slash" },
   "ai": { "binding": "AI" },
   "d1_databases": [{ "binding": "DB", "database_name": "kulfa", "database_id": "af7deec0-80a5-4540-a730-0774fcf6afed", "migrations_dir": "migrations" }],
-  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "APP_ENV": "demo",
     "AUTH_MODE": "demo",
